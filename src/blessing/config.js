@@ -150,7 +150,7 @@ export const BLESSINGS = [
     icon: "Damage Reduction",
     cardIcon: "fa-solid fa-shield",
     description: "-15 % damage taken for this run.",
-    effect: { kind: "run", bonus: "reduction", amount: 0.15 },
+    effect: { kind: "run", bonus: "reduction", amount: -0.15 },
   },
   {
     id: "runner_legs",
