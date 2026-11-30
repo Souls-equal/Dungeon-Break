@@ -1262,6 +1262,10 @@ function completeFinishCountdown(playerId) {
   const pidStr = String(playerId);
   const countdown = finishCountdowns[pidStr];
   if (!countdown || countdown.completed) return;
+  // mort sur Finish Block → pas de récompense (évite le bug où cancelFinish donnait le gold dans la grace-window)
+  try { if (typeof api.getHealth === "function") { const h = api.getHealth(playerId); if (Number.isFinite(h) && h <= 0) { delete finishCountdowns[pidStr]; delete finishPadState[pidStr]; clearFinishHud(playerId); return; } } } catch(_){}
+  try { if (isDowned(pidStr)) { delete finishCountdowns[pidStr]; delete finishPadState[pidStr]; clearFinishHud(playerId); return; } } catch(_){}
+  if (!service().inDungeon(playerId)) return;
   if (countdown.timer) try { countdown.timer.stop(); } catch(_){}
   if (countdown.cancelTimer) try { countdown.cancelTimer.stop(); } catch(_){}
   countdown.completed = true;
@@ -1298,7 +1302,10 @@ function deferFinishCancellation(playerId, countdown) {
     // si le joueur est encore sur au moins un Finish Block, on n'annule pas (changement de bloc)
     const pads = finishPadState[String(playerId)];
     if (pads && pads.size > 0) return;
-    if (countdown.secondsLeft <= 1) { completeFinishCountdown(playerId); return; }
+    if (countdown.secondsLeft <= 1) {
+      try { if (typeof api.getHealth === "function") { const h = api.getHealth(playerId); if (Number.isFinite(h) && h <= 0) { delete finishCountdowns[String(playerId)]; delete finishPadState[String(playerId)]; clearFinishHud(playerId); return; } } } catch(_){}
+      try { if (isDowned(String(playerId))) { delete finishCountdowns[String(playerId)]; delete finishPadState[String(playerId)]; clearFinishHud(playerId); return; } } catch(_){}
+      completeFinishCountdown(playerId); return; }
     try { countdown.timer.stop(); } catch(_){}
     delete finishCountdowns[String(playerId)];
     // pads déjà vide, mais on nettoie
@@ -1310,6 +1317,8 @@ function deferFinishCancellation(playerId, countdown) {
 function startFinishCountdown(playerId, x, y, z, blockName) {
   if (!isFinishBlock(blockName)) return false;
   if (!service().inDungeon(playerId)) return false;
+  try { if (typeof api.getHealth === "function") { const h = api.getHealth(playerId); if (Number.isFinite(h) && h <= 0) return false; } } catch(_){}
+  try { if (isDowned(String(playerId))) return false; } catch(_){}
   const pidStr = String(playerId);
   const key = padKey(x, y, z);
   let pads = finishPadState[pidStr];
@@ -1372,7 +1381,10 @@ function cancelFinishCountdown(playerId, x, y, z, blockName) {
   const remainingPads = finishPadState[pidStr];
   if (remainingPads && remainingPads.size > 0) return true;
   // final-tick grace: if at 1s left, still complete instead of cancelling (same as lobby pads)
-  if (countdown.secondsLeft <= 1) { completeFinishCountdown(playerId); return true; }
+  if (countdown.secondsLeft <= 1) {
+    try { if (typeof api.getHealth === "function") { const h = api.getHealth(playerId); if (Number.isFinite(h) && h <= 0) { delete finishCountdowns[pidStr]; delete finishPadState[pidStr]; clearFinishHud(playerId); return true; } } } catch(_){}
+    try { if (isDowned(pidStr)) { delete finishCountdowns[pidStr]; delete finishPadState[pidStr]; clearFinishHud(playerId); return true; } } catch(_){}
+    completeFinishCountdown(playerId); return true; }
   deferFinishCancellation(playerId, countdown);
   return true;
 }
