@@ -115,12 +115,12 @@ export const VANILLA_CRAFTS = [
   craft("Diamond Crossbow", "Workbench", [{ items: ["Diamond"], amt: 4 }, { items: ["Cotton"], amt: 1 }, { items: ["Stick"], amt: 2 }, { items: ["Iron Bar"], amt: 2 }]),
 
   // ────────────────────────── SPEARS / DAGGERS / MACES / CLUBS / WHIPS / BOOMERANGS ──────────────────────────
-  craft("Wood Spear", "Workbench", [{ items: WOOD_ING, amt: 1 }, { items: ["Stick"], amt: 2 }]),
-  craft("Stone Spear", "Workbench", [{ items: STONE_ING, amt: 1 }, { items: ["Stick"], amt: 2 }]),
-  craft("Iron Spear", "Workbench", [{ items: ["Iron Bar"], amt: 1 }, { items: ["Stick"], amt: 2 }]),
-  craft("Gold Spear", "Workbench", [{ items: ["Gold Bar"], amt: 1 }, { items: ["Stick"], amt: 2 }]),
-  craft("Diamond Spear", "Workbench", [{ items: ["Diamond"], amt: 1 }, { items: ["Stick"], amt: 2 }]),
-  craft("Moonstone Spear", "Workbench", [{ items: ["Moonstone"], amt: 1 }, { items: ["Stick"], amt: 2 }]),
+  craft("Wood Spear", "Workbench", [{ items: WOOD_ING, amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }]),
+  craft("Stone Spear", "Workbench", [{ items: STONE_ING, amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }]),
+  craft("Iron Spear", "Workbench", [{ items: ["Iron Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }]),
+  craft("Gold Spear", "Workbench", [{ items: ["Gold Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }]),
+  craft("Diamond Spear", "Workbench", [{ items: ["Diamond"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }]),
+  craft("Moonstone Spear", "Workbench", [{ items: ["Moonstone"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }]),
 
   craft("Wood Dagger", "Workbench", [{ items: WOOD_ING, amt: 1 }, { items: ["Stick"], amt: 1 }]),
   craft("Stone Dagger", "Workbench", [{ items: STONE_ING, amt: 1 }, { items: ["Stick"], amt: 1 }]),

@@ -247,12 +247,12 @@ export const CRAFTS = [
 // Each weapon follows the player's dealingDamageMultiplier via
 // - the client option dealingDamageMultiplier (Bloxd already applies the multiplier to weapon damage)
 // - the onPlayerDamagingMob hook that multiplies returned damage (fallback / custom mobs)
-// Costs inspired by vanilla: Sword 2+1, Dagger 1+1, Spear 1+2, Club 3+1, Mace 2+1+1, Whip 1+1, Bow 3+1+2, Crossbow 4+1+2+2, Boomerang 2+1, Staff 2+2+1
+// Costs inspired by vanilla: Sword 2+1, Dagger 1+1, Spear 2+1+1 (nerfed from 1+2 to fix dupe — resell > cost), Club 3+1, Mace 2+1+1, Whip 1+1, Bow 3+1+2, Crossbow 4+1+2+2, Boomerang 2+1, Staff 2+2+1
 export const WEAPON_CRAFTS = [
   // Amethite — Workbench (Tier 1)
   { isStarterRecipe: true, result: "Amethite Sword", produces: 1, station: "Workbench", requires: [{ items: ["Amethite"], amt: 2 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Amethite Dagger", produces: 1, station: "Workbench", requires: [{ items: ["Amethite"], amt: 1 }, { items: ["Stick"], amt: 1 }] },
-  { isStarterRecipe: true, result: "Amethite Spear", produces: 1, station: "Workbench", requires: [{ items: ["Amethite"], amt: 1 }, { items: ["Stick"], amt: 2 }] },
+  { isStarterRecipe: true, result: "Amethite Spear", produces: 1, station: "Workbench", requires: [{ items: ["Amethite"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
   { isStarterRecipe: true, result: "Amethite Club", produces: 1, station: "Workbench", requires: [{ items: ["Amethite"], amt: 3 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Amethite Mace", produces: 1, station: "Workbench", requires: [{ items: ["Amethite"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Iron Bar"], amt: 1 }] },
   { isStarterRecipe: true, result: "Amethite Whip", produces: 1, station: "Workbench", requires: [{ items: ["Amethite"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
@@ -262,7 +262,7 @@ export const WEAPON_CRAFTS = [
   // Magmasteel — Workbench
   { isStarterRecipe: true, result: "Magmasteel Sword", produces: 1, station: "Workbench", requires: [{ items: ["Magmasteel"], amt: 2 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Magmasteel Dagger", produces: 1, station: "Workbench", requires: [{ items: ["Magmasteel"], amt: 1 }, { items: ["Stick"], amt: 1 }] },
-  { isStarterRecipe: true, result: "Magmasteel Spear", produces: 1, station: "Workbench", requires: [{ items: ["Magmasteel"], amt: 1 }, { items: ["Stick"], amt: 2 }] },
+  { isStarterRecipe: true, result: "Magmasteel Spear", produces: 1, station: "Workbench", requires: [{ items: ["Magmasteel"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
   { isStarterRecipe: true, result: "Magmasteel Club", produces: 1, station: "Workbench", requires: [{ items: ["Magmasteel"], amt: 3 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Magmasteel Mace", produces: 1, station: "Workbench", requires: [{ items: ["Magmasteel"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Iron Bar"], amt: 1 }] },
   { isStarterRecipe: true, result: "Magmasteel Whip", produces: 1, station: "Workbench", requires: [{ items: ["Magmasteel"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
@@ -272,7 +272,7 @@ export const WEAPON_CRAFTS = [
   // Rubellite — Workbench
   { isStarterRecipe: true, result: "Rubellite Sword", produces: 1, station: "Workbench", requires: [{ items: ["Rubellite"], amt: 2 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Rubellite Dagger", produces: 1, station: "Workbench", requires: [{ items: ["Rubellite"], amt: 1 }, { items: ["Stick"], amt: 1 }] },
-  { isStarterRecipe: true, result: "Rubellite Spear", produces: 1, station: "Workbench", requires: [{ items: ["Rubellite"], amt: 1 }, { items: ["Stick"], amt: 2 }] },
+  { isStarterRecipe: true, result: "Rubellite Spear", produces: 1, station: "Workbench", requires: [{ items: ["Rubellite"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
   { isStarterRecipe: true, result: "Rubellite Club", produces: 1, station: "Workbench", requires: [{ items: ["Rubellite"], amt: 3 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Rubellite Mace", produces: 1, station: "Workbench", requires: [{ items: ["Rubellite"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Iron Bar"], amt: 1 }] },
   { isStarterRecipe: true, result: "Rubellite Whip", produces: 1, station: "Workbench", requires: [{ items: ["Rubellite"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
@@ -282,7 +282,7 @@ export const WEAPON_CRAFTS = [
   // Serpentite — Workbench
   { isStarterRecipe: true, result: "Serpentite Sword", produces: 1, station: "Workbench", requires: [{ items: ["Serpentite"], amt: 2 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Serpentite Dagger", produces: 1, station: "Workbench", requires: [{ items: ["Serpentite"], amt: 1 }, { items: ["Stick"], amt: 1 }] },
-  { isStarterRecipe: true, result: "Serpentite Spear", produces: 1, station: "Workbench", requires: [{ items: ["Serpentite"], amt: 1 }, { items: ["Stick"], amt: 2 }] },
+  { isStarterRecipe: true, result: "Serpentite Spear", produces: 1, station: "Workbench", requires: [{ items: ["Serpentite"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
   { isStarterRecipe: true, result: "Serpentite Club", produces: 1, station: "Workbench", requires: [{ items: ["Serpentite"], amt: 3 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Serpentite Mace", produces: 1, station: "Workbench", requires: [{ items: ["Serpentite"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Iron Bar"], amt: 1 }] },
   { isStarterRecipe: true, result: "Serpentite Whip", produces: 1, station: "Workbench", requires: [{ items: ["Serpentite"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
@@ -292,7 +292,7 @@ export const WEAPON_CRAFTS = [
   // Sanguine — Artisan Bench (Steel Bar = Sanguine Alloy)
   { isStarterRecipe: true, result: "Sanguine Sword", produces: 1, station: "Workbench", requires: [{ items: ["Steel Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Sanguine Dagger", produces: 1, station: "Workbench", requires: [{ items: ["Steel Bar"], amt: 1 }, { items: ["Stick"], amt: 1 }] },
-  { isStarterRecipe: true, result: "Sanguine Spear", produces: 1, station: "Workbench", requires: [{ items: ["Steel Bar"], amt: 1 }, { items: ["Stick"], amt: 2 }] },
+  { isStarterRecipe: true, result: "Sanguine Spear", produces: 1, station: "Workbench", requires: [{ items: ["Steel Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
   { isStarterRecipe: true, result: "Sanguine Club", produces: 1, station: "Workbench", requires: [{ items: ["Steel Bar"], amt: 3 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Sanguine Mace", produces: 1, station: "Workbench", requires: [{ items: ["Steel Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Iron Bar"], amt: 1 }] },
   { isStarterRecipe: true, result: "Sanguine Whip", produces: 1, station: "Workbench", requires: [{ items: ["Steel Bar"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
@@ -302,7 +302,7 @@ export const WEAPON_CRAFTS = [
   // Spectral — Artisan Bench (Logic Board = Spectral Essence)
   { isStarterRecipe: true, result: "Spectral Sword", produces: 1, station: "Workbench", requires: [{ items: ["Logic Board"], amt: 2 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Spectral Dagger", produces: 1, station: "Workbench", requires: [{ items: ["Logic Board"], amt: 1 }, { items: ["Stick"], amt: 1 }] },
-  { isStarterRecipe: true, result: "Spectral Spear", produces: 1, station: "Workbench", requires: [{ items: ["Logic Board"], amt: 1 }, { items: ["Stick"], amt: 2 }] },
+  { isStarterRecipe: true, result: "Spectral Spear", produces: 1, station: "Workbench", requires: [{ items: ["Logic Board"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
   { isStarterRecipe: true, result: "Spectral Club", produces: 1, station: "Workbench", requires: [{ items: ["Logic Board"], amt: 3 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Spectral Mace", produces: 1, station: "Workbench", requires: [{ items: ["Logic Board"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Iron Bar"], amt: 1 }] },
   { isStarterRecipe: true, result: "Spectral Whip", produces: 1, station: "Workbench", requires: [{ items: ["Logic Board"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
@@ -312,7 +312,7 @@ export const WEAPON_CRAFTS = [
   // Geo — Artisan Bench (Copper Bar = Geo Core)
   { isStarterRecipe: true, result: "Geo Sword", produces: 1, station: "Workbench", requires: [{ items: ["Copper Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Geo Dagger", produces: 1, station: "Workbench", requires: [{ items: ["Copper Bar"], amt: 1 }, { items: ["Stick"], amt: 1 }] },
-  { isStarterRecipe: true, result: "Geo Spear", produces: 1, station: "Workbench", requires: [{ items: ["Copper Bar"], amt: 1 }, { items: ["Stick"], amt: 2 }] },
+  { isStarterRecipe: true, result: "Geo Spear", produces: 1, station: "Workbench", requires: [{ items: ["Copper Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
   { isStarterRecipe: true, result: "Geo Club", produces: 1, station: "Workbench", requires: [{ items: ["Copper Bar"], amt: 3 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Geo Mace", produces: 1, station: "Workbench", requires: [{ items: ["Copper Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Iron Bar"], amt: 1 }] },
   { isStarterRecipe: true, result: "Geo Whip", produces: 1, station: "Workbench", requires: [{ items: ["Copper Bar"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
@@ -322,7 +322,7 @@ export const WEAPON_CRAFTS = [
   // Astral — Artisan Bench (Star Alloy = Astral Essence)
   { isStarterRecipe: true, result: "Astral Sword", produces: 1, station: "Workbench", requires: [{ items: ["Star Alloy"], amt: 2 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Astral Dagger", produces: 1, station: "Workbench", requires: [{ items: ["Star Alloy"], amt: 1 }, { items: ["Stick"], amt: 1 }] },
-  { isStarterRecipe: true, result: "Astral Spear", produces: 1, station: "Workbench", requires: [{ items: ["Star Alloy"], amt: 1 }, { items: ["Stick"], amt: 2 }] },
+  { isStarterRecipe: true, result: "Astral Spear", produces: 1, station: "Workbench", requires: [{ items: ["Star Alloy"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },
   { isStarterRecipe: true, result: "Astral Club", produces: 1, station: "Workbench", requires: [{ items: ["Star Alloy"], amt: 3 }, { items: ["Stick"], amt: 1 }] },
   { isStarterRecipe: true, result: "Astral Mace", produces: 1, station: "Workbench", requires: [{ items: ["Star Alloy"], amt: 2 }, { items: ["Stick"], amt: 1 }, { items: ["Iron Bar"], amt: 1 }] },
   { isStarterRecipe: true, result: "Astral Whip", produces: 1, station: "Workbench", requires: [{ items: ["Star Alloy"], amt: 1 }, { items: ["Cotton"], amt: 1 }] },

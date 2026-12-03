@@ -94,8 +94,8 @@ export const QUEST_TEMPLATES = [
   {
     id: "treasure_hunter",
     title: "Treasure Hunter",
-    description: (target) => `Open ${target} treasure chests`,
-    detail: (progress, target) => `${progress}/${target} chests`,
+    description: (target) => `Open ${target} crates`,
+    detail: (progress, target) => `${progress}/${target} crates`,
     type: "crate",
     baseTarget: 3,
     reward: (target) => ({
@@ -110,8 +110,8 @@ export const QUEST_TEMPLATES = [
   {
     id: "collector",
     title: "Collector",
-    description: (target) => `Loot ${target} ancient chests`,
-    detail: (progress, target) => `${progress}/${target} looted`,
+    description: (target) => `Loot ${target} crates`,
+    detail: (progress, target) => `${progress}/${target} crates looted`,
     type: "crate",
     baseTarget: 5,
     reward: (target) => ({
