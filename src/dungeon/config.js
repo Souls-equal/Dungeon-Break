@@ -332,9 +332,14 @@ export const CHEST_KEYS = [
 
 // Endless scaling: +2% per room (linear)
 export const ENDLESS_SCALING = 0.02;
+export const ENDLESS_XP_CAP_FACTOR = 3; // x3 Hell → 60/salle, 36/mob (cap à depth 100)
 export function endlessFactor(depth) {
   const d = Math.max(0, Number(depth) || 0);
   return 1 + ENDLESS_SCALING * d;
+}
+export function endlessXpFactor(depth) {
+  const d = Math.max(0, Number(depth) || 0);
+  return Math.min(ENDLESS_XP_CAP_FACTOR, 1 + ENDLESS_SCALING * d);
 }
 // steps without endless, so Hell stays at x2 even after adding Endless
 function baseSteps() {
@@ -352,9 +357,9 @@ function baseSteps() {
 export function roomAuraFor(difficulty, endlessDepth = 0) {
   if (!difficulty || !difficulty.id) return DUNGEON_CONFIG.roomAura;
   if (difficulty.id === "endless") {
-    // base = Hell value (20), then +2% per room
+    // base = Hell value (20), then +2% per room, cappé x3 (60 max)
     const hellAura = Math.round(DUNGEON_CONFIG.roomAura * 2); // 10*2=20
-    return Math.round(hellAura * endlessFactor(endlessDepth));
+    return Math.round(hellAura * endlessXpFactor(endlessDepth));
   }
   const rank = DIFFICULTIES.findIndex((entry) => entry.id === difficulty.id);
   const level = rank < 0 ? 0 : rank;
@@ -365,7 +370,7 @@ export function mobAuraFor(difficulty, endlessDepth = 0) {
   if (!difficulty || !difficulty.id) return 3;
   if (difficulty.id === "endless") {
     const hellMob = Math.round(3 * 4); // 12 at Hell
-    return Math.round(hellMob * endlessFactor(endlessDepth));
+    return Math.round(hellMob * endlessXpFactor(endlessDepth));
   }
   const rank = DIFFICULTIES.findIndex((entry) => entry.id === difficulty.id);
   const level = rank < 0 ? 0 : rank;
