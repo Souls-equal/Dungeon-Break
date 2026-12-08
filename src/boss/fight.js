@@ -231,9 +231,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
           try {
             const curSpd = api.getMobSetting(mobId, "baseWalkingSpeed", true);
             if (Number.isFinite(curSpd)) {
-              // Boss speed floor: ensure at least 0.70 walk / 1.00 run even if base is low — boss must traverse 40r arena
-              const walk = Math.max(0.70, curSpd * 2.2);
-              const run = Math.max(1.00, (api.getMobSetting(mobId, "baseRunningSpeed", true) || curSpd * 1.2) * 2.2);
+              // Boss speed floor: ensure at least 6 walk / 7.5 run — player slowest walk is 6
+              const walk = Math.max(6, curSpd * 6);
+              const run = Math.max(7.5, (api.getMobSetting(mobId, "baseRunningSpeed", true) || curSpd * 1.2) * 6);
               doSet("baseWalkingSpeed", Math.round(walk * 100) / 100);
               doSet("baseRunningSpeed", Math.round(run * 100) / 100);
               // Helpful for walkingToPosition / following if fallback is used
@@ -241,9 +241,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
               try { api.setMobSetting(mobId, "minFollowingDistance", 2.0); } catch(_){}
               try { api.setMobSetting(mobId, "maxFollowingDistance", 32); } catch(_){}
             } else {
-              // If no base, set absolute combat speeds
-              doSet("baseWalkingSpeed", 0.72);
-              doSet("baseRunningSpeed", 1.02);
+              // If no base, set absolute combat speeds — match player walk 6
+              doSet("baseWalkingSpeed", 6.2);
+              doSet("baseRunningSpeed", 7.8);
             }
           } catch (_) {}
         }

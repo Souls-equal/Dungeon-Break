@@ -82,8 +82,8 @@ export class GolemGuardian extends BossBase {
 
   _ensureCombatSpeed(enraged = false) {
     if (!this.mobId) return;
-    const walk = enraged ? 0.92 : 0.72;
-    const run = enraged ? 1.28 : 1.02;
+    const walk = enraged ? 8 : 6.2;
+    const run = enraged ? 9.5 : 7.8;
     try { if (typeof this.api.setMobSetting === "function") {
       this.api.setMobSetting(this.mobId, "baseWalkingSpeed", walk);
       this.api.setMobSetting(this.mobId, "baseRunningSpeed", run);
