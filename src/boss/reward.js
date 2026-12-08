@@ -28,23 +28,21 @@ export const BOSS_RARITIES = [
 
 const RARITY_BY_ID = Object.fromEntries(BOSS_RARITIES.map((r) => [r.id, r]));
 
-// ── Boss specials — noms qui existent dans le jeu comme overrides
-// On utilise des combinaisons set+type qui n'ont pas d'entrée itemStats mais
-// qui sont des items valides (le craft existe ou l'item est spawnable).
-// Pour V1 basique: on prend 10 specials avec un DMG boosté et une couleur or.
+// ── Boss specials — only craftable weapons (see crafting/config.js WEAPON_CRAFTS)
+// Previous Cursemetal/Voltplate/Kingly weapons had no recipe -> giveItem silently failed -> no physical drop
 export const BOSS_SPECIALS = [
-  { name: "Cursemetal Sword",    setName: "Cursemetal",    type: "Sword",    tier: 2, baseDamage: 42, color: "#5D4037" },
-  { name: "Cursemetal Bow",      setName: "Cursemetal",    type: "Bow",      tier: 2, baseDamage: 34, color: "#5D4037" },
-  { name: "Kingly Diamond Sword",setName: "Kingly Diamond",type: "Sword",    tier: 2, baseDamage: 44, color: "#BDC3C7" },
-  { name: "Kingly Diamond Bow",  setName: "Kingly Diamond",type: "Bow",      tier: 2, baseDamage: 36, color: "#BDC3C7" },
-  { name: "Kingly Amethite Sword",setName: "Kingly Amethite",type: "Sword",  tier: 2, baseDamage: 43, color: "#FFD700" },
-  { name: "Voltplate Sword",     setName: "Voltplate",     type: "Sword",    tier: 4, baseDamage: 50, color: "#00E5FF" },
-  { name: "Voltplate Crossbow",  setName: "Voltplate",     type: "Crossbow", tier: 4, baseDamage: 48, color: "#00E5FF" },
-  { name: "Nova Blade",          setName: "Nova",          type: "Blade",    tier: 6, baseDamage: 68, color: "#00FFFF" },
-  { name: "Sanguine Staff",      setName: "Sanguine",      type: "Staff",    tier: 3, baseDamage: 38, color: "#8B0000" },
-  { name: "Spectral Staff",      setName: "Spectral",      type: "Staff",    tier: 3, baseDamage: 40, color: "#00D4C8" },
-  { name: "Geo Staff",           setName: "Geo",           type: "Staff",    tier: 3, baseDamage: 41, color: "#D4A574" },
-  { name: "Astral Staff",        setName: "Astral",        type: "Staff",    tier: 4, baseDamage: 45, color: "#8A2BE2" },
+  { name: "Sanguine Sword",  setName: "Sanguine", type: "Sword", tier: 3, baseDamage: 42, color: "#8B0000" },
+  { name: "Spectral Sword",  setName: "Spectral", type: "Sword", tier: 3, baseDamage: 44, color: "#00D4C8" },
+  { name: "Geo Sword",       setName: "Geo",      type: "Sword", tier: 3, baseDamage: 45, color: "#D4A574" },
+  { name: "Astral Sword",    setName: "Astral",   type: "Sword", tier: 4, baseDamage: 50, color: "#8A2BE2" },
+  { name: "Moonstone Sword", setName: "Moonstone",type: "Sword", tier: 5, baseDamage: 52, color: "#88CCFF" },
+  { name: "Nova Blade",      setName: "Nova",     type: "Blade", tier: 6, baseDamage: 68, color: "#00FFFF" },
+  { name: "Sanguine Staff",  setName: "Sanguine", type: "Staff", tier: 3, baseDamage: 38, color: "#8B0000" },
+  { name: "Spectral Staff",  setName: "Spectral", type: "Staff", tier: 3, baseDamage: 40, color: "#00D4C8" },
+  { name: "Geo Staff",       setName: "Geo",      type: "Staff", tier: 3, baseDamage: 41, color: "#D4A574" },
+  { name: "Astral Staff",    setName: "Astral",   type: "Staff", tier: 4, baseDamage: 45, color: "#8A2BE2" },
+  { name: "Astral Bow",      setName: "Astral",   type: "Bow",   tier: 4, baseDamage: 40, color: "#8A2BE2" },
+  { name: "Spectral Bow",    setName: "Spectral", type: "Bow",   tier: 3, baseDamage: 36, color: "#00D4C8" },
 ];
 
 const BOSS_SPECIAL_NAMES = new Set(BOSS_SPECIALS.map((s) => s.name));
