@@ -4,17 +4,18 @@
  *
  * MCP-enhanced visuals (bloxd-mcp v5.1.0):
  * - Mesh telegraphs: floor decals (51-box stomp ring + 44-box slam corridor)
- *   generated via Mesh Studio & exported as Box entities with emissive glow.
- * - Particle FX: 7 custom PRESETS in particles/config.js (golemStompCharge etc.)
- *   authored from Particle Studio shapes (circle, dashed-circle, ring-of-stars...).
+ * - Particle FX: 7 custom PRESETS in particles/config.js
  *
  * Mechanics:
  * 1. Seismic Stomp — circular AoE radius 8, 2s telegraph
  * 2. Frontal Slam — corridor 12x4, 1s telegraph, aimed at closest player / facing
- * Enrage <50% HP: faster cooldowns.
+ * Enrage <50% HP: faster cooldowns + faster movement.
  *
- * No chat messages. English only. Visual communication via:
- *   meshes + particles + flyingMiddleMessage + sounds
+ * Movement AI (round arena):
+ * - Uses Mob AI states: chasing / walkingToPosition / idle / disabled
+ * - When free: chasing closest player in arena (live pursuit)
+ * - When no target: patrols to arena center
+ * - During casts: disabled+hold to root, restores speed+chase after.
  */
 
 import { BossBase } from "./base.js";
@@ -41,6 +42,9 @@ export class GolemGuardian extends BossBase {
     this.activeMeshIds = [];
     this.slamDir = null;
     this._pulse = 0;
+    // Movement
+    this._lastTarget = null;
+    this._nextMoveTick = 0;
   }
 
   // ── helper: flying text only (no chat) ──────────────────────────
@@ -53,7 +57,6 @@ export class GolemGuardian extends BossBase {
         } else if (typeof this.api.sendFlyingMessage === "function") {
           this.api.sendFlyingMessage(pid, text);
         } else {
-          // fallback: middleText (still not chat)
           this.api.setClientOption(pid, "middleTextUpper", [{ str: text, style: { color, fontWeight: "bold" } }]);
           scheduleTimeout(() => { try{ this.api.setClientOption(pid, "middleTextUpper","");}catch(_){} }, Math.round(lifetimeMs/50));
         }
@@ -61,30 +64,154 @@ export class GolemGuardian extends BossBase {
     }
   }
 
+  // ── AI helpers ──────────────────────────────────────────────────
+  _logAi(where, err) {
+    try { this.api.log(`[GolemAI][${where}] ${err && err.stack ? err.stack : err}`); } catch(_){}
+  }
+
+  _safeSetAi(state, params, opts) {
+    if (!this.mobId || typeof this.api.setMobAiState !== "function") return false;
+    try {
+      this.api.setMobAiState(this.mobId, state, params, opts);
+      return true;
+    } catch (e) {
+      this._logAi(`setAi ${state}`, e && e.message ? e.message : e);
+      return false;
+    }
+  }
+
+  _ensureCombatSpeed(enraged = false) {
+    if (!this.mobId) return;
+    const walk = enraged ? 0.58 : 0.44;
+    const run = enraged ? 0.82 : 0.62;
+    try { if (typeof this.api.setMobSetting === "function") {
+      this.api.setMobSetting(this.mobId, "baseWalkingSpeed", walk);
+      this.api.setMobSetting(this.mobId, "baseRunningSpeed", run);
+      // Ensure stoppingRadius sane for walkingToPosition fallback
+      try { this.api.setMobSetting(this.mobId, "stoppingRadius", 1.2); } catch(_){}
+      try { this.api.setMobSetting(this.mobId, "minFollowingDistance", 2.0); } catch(_){}
+      try { this.api.setMobSetting(this.mobId, "maxFollowingDistance", 32); } catch(_){}
+    }} catch(e){ this._logAi("ensureSpeed", e); }
+  }
+
+  _rootBoss() {
+    // Root via both speed 0 and disabled hold (most reliable)
+    try { if (typeof this.api.setMobSetting === "function") {
+      this.api.setMobSetting(this.mobId, "baseWalkingSpeed", 0);
+      this.api.setMobSetting(this.mobId, "baseRunningSpeed", 0);
+    }} catch(_){}
+    // disabled = no awareness, won't chase even if hit
+    if (!this._safeSetAi("disabled", null, { hold: true })) {
+      this._safeSetAi("idle", null, { hold: true });
+    }
+  }
+
+  _releaseBoss(enraged = false) {
+    this._ensureCombatSpeed(enraged);
+    // Release hold — set to idle briefly then chase on next movement tick
+    try {
+      if (typeof this.api.setMobAiState === "function") {
+        // Clear hold by setting a normal state
+        this._safeSetAi("idle", null, null);
+      }
+    } catch(_){}
+    this._nextMoveTick = this.fight.fightTick + 1; // re-chase immediately
+  }
+
+  _pickClosestTarget() {
+    try {
+      const players = this.fight.getArenaPlayerIds();
+      if (!players || players.length === 0) return null;
+      let best = null, bestDist = Infinity;
+      const bpos = this.getBossPos();
+      for (const pid of players) {
+        try {
+          const pp = this.api.getPosition(pid);
+          if (!pp) continue;
+          const dx = pp[0] - bpos[0], dz = pp[2] - bpos[2];
+          const d = dx*dx + dz*dz; // ignore y for chase
+          if (d < bestDist) { bestDist = d; best = pid; }
+        } catch(_){}
+      }
+      return best;
+    } catch(_){ return null; }
+  }
+
+  _updateMovement(enraged = false) {
+    if (!this.mobId) return;
+    if (this.isCasting) return; // don't move while casting
+    const t = this.fight.fightTick;
+    if (t < this._nextMoveTick) return;
+    this._nextMoveTick = t + 12; // re-evaluate every 0.6s
+
+    const target = this._pickClosestTarget();
+    if (!target) {
+      // Patrol to center if no players (shouldn't happen, but keeps boss moving for visuals)
+      const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.bossSpawn;
+      // walkingToPosition needs pos: [x,y,z]
+      if (!this._safeSetAi("walkingToPosition", { pos: center }, null)) {
+        this._safeSetAi("idle", null, null);
+      }
+      this._lastTarget = null;
+      return;
+    }
+    // Chase live target — best for round arena, dodgeable
+    if (target !== this._lastTarget || t % 24 === 0) {
+      // Try chasing first, fallback to following / runningToPosition
+      let ok = this._safeSetAi("chasing", { targetId: target }, null);
+      if (!ok) ok = this._safeSetAi("following", { targetId: target }, null);
+      if (!ok) {
+        try {
+          const tp = this.api.getPosition(target);
+          if (tp) ok = this._safeSetAi("runningToPosition", { pos: tp }, null);
+        } catch(_){}
+      }
+      if (ok) this._lastTarget = target;
+    }
+    // Ensure speed stays correct (in case something reset it)
+    this._ensureCombatSpeed(enraged);
+  }
+
   onSpawn(mobId) {
     super.onSpawn(mobId);
     this.nextStompTick = this.fight.fightTick + 120;
     this.nextSlamTick = this.fight.fightTick + 80;
+    this._lastTarget = null;
+    this._nextMoveTick = this.fight.fightTick + 10;
 
     const players = this.fight.getArenaPlayerIds();
-    // Intro flying message (English only)
     for (const pid of players) {
       try { this._flying(pid, "Golem Guardian awakens!", "#8B7355", 1800); } catch(_){}
       try { this.api.playSound(pid, "entity.iron_golem.hurt", 1, 0.6); } catch(_){}
       try { this.api.playSound(pid, "block.stone.place", 1, 0.7); } catch(_){}
     }
-    // Intro stone burst at spawn
     try { stompChargeFX(this.api, this.getBossPos()); } catch(_){}
     try { stompWarningFX(this.api, this.getBossPos()); } catch(_){}
 
-    // Brief root for intro
+    // Init speed + AI after 1 tick (mob exists then) — ensure movement immediately
+    scheduleTimeout(() => {
+      try {
+        this._ensureCombatSpeed(false);
+        // Kickstart chase
+        this._nextMoveTick = this.fight.fightTick;
+        this._updateMovement(false);
+      } catch(e){ this._logAi("onSpawn speed/ai", e); }
+    }, 15);
+
+    // Brief intro root (0.8s) then release
     try {
-      this.api.setMobSetting(mobId, "baseWalkingSpeed", 0);
+      this._rootBoss();
       scheduleTimeout(() => {
-        try { this.api.setMobSetting(mobId, "baseWalkingSpeed", 0.32 * 0.9); } catch(_) {}
-        try { this.api.setMobSetting(mobId, "baseRunningSpeed", 0.35 * 0.9); } catch(_) {}
-      }, 30);
-    } catch(_) {}
+        try { this._releaseBoss(false); } catch(_){}
+      }, 16);
+    } catch(_){
+      try {
+        this.api.setMobSetting(mobId, "baseWalkingSpeed", 0);
+        scheduleTimeout(() => {
+          try { this._ensureCombatSpeed(false); } catch(_){}
+        }, 16);
+      } catch(_){}
+    }
   }
 
   tick() {
@@ -92,7 +219,10 @@ export class GolemGuardian extends BossBase {
     if (!this.mobId) return;
     const t = this.fight.fightTick;
 
-    // Pulse visuals during cast (so player sees it animate)
+    const hpPct = this.getHpPct();
+    const enraged = hpPct !== null && hpPct < 0.5;
+
+    // Pulse visuals during cast
     if (this.isCasting) {
       this._pulse++;
       if (this.castType === "stomp" && this._pulse % 10 === 0) {
@@ -102,17 +232,20 @@ export class GolemGuardian extends BossBase {
       if (this.castType === "slam" && this._pulse % 7 === 0) {
         try { if(this.slamDir) slamTelegraphFX(this.api, this.getBossPos(), this.slamDir); } catch(_){}
       }
-      if (t < this.castEndTick) return;
       if (t >= this.castEndTick) {
         this.executeCast();
         this.isCasting = false;
         this.castType = null;
         this._pulse = 0;
+        this._releaseBoss(enraged);
+      } else {
+        return; // stay rooted
       }
     }
 
-    const hpPct = this.getHpPct();
-    const enraged = hpPct !== null && hpPct < 0.5;
+    // Movement heartbeat when not casting
+    this._updateMovement(enraged);
+
     const stompCd = enraged ? 120 : this.stompCooldown;
     const slamCd = enraged ? 100 : this.slamCooldown;
 
@@ -158,29 +291,23 @@ export class GolemGuardian extends BossBase {
     const pos = this.getBossPos();
     const players = this.fight.getArenaPlayerIds();
 
-    // Flying warning (English only)
     this._flying(players, "SEISMIC STOMP!", "#FF1A1A", 1500);
 
-    // Sounds
     for (const pid of players) {
       try { this.api.playSound(pid, "entity.ender_dragon.growl", 1, 0.55); } catch(_){}
       try { this.api.playSound(pid, "block.anvil.land", 1, 0.7); } catch(_){}
       try { this.api.playSound(pid, "block.stone.break", 0.8, 0.6); } catch(_){}
     }
 
-    // Mesh telegraph: MCP ring (51 boxes) at boss feet
     try {
-      // Clear any previous
       clearTelegraphMeshes(this.api, this.activeMeshIds);
       this.activeMeshIds = spawnStompTelegraph(this.api, pos);
     } catch(e){ try{ this.api.log(`[Golem] stomp mesh fail: ${e && e.message?e.message:e}`);}catch(_){} }
 
-    // Particle telegraph: outer ring + charge core
     try { stompChargeFX(this.api, pos); } catch(_){}
     try { stompWarningFX(this.api, pos); } catch(_){}
 
-    // Root boss during windup
-    try { this.api.setMobSetting(this.mobId, "baseWalkingSpeed", 0); } catch(_){}
+    this._rootBoss();
   }
 
   executeStomp() {
@@ -188,14 +315,12 @@ export class GolemGuardian extends BossBase {
     const radius = 8;
     const damage = 14;
 
-    // Clear telegraph
     try { clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; } catch(_){}
 
-    // Restore speed
-    try { this.api.setMobSetting(this.mobId, "baseWalkingSpeed", 0.32 * 0.9); } catch(_){}
-    try { this.api.setMobSetting(this.mobId, "baseRunningSpeed", 0.35 * 0.9); } catch(_){}
+    const hpPct = this.getHpPct();
+    const enraged = hpPct !== null && hpPct < 0.5;
+    this._ensureCombatSpeed(enraged);
 
-    // Impact FX: MCP particles + sound
     try { stompImpactFX(this.api, pos); } catch(_){}
     const players = this.fight.getArenaPlayerIds();
     for (const pid of players) {
@@ -204,7 +329,6 @@ export class GolemGuardian extends BossBase {
       try { this.api.playSound(pid, "entity.iron_golem.hurt", 0.7, 0.8); } catch(_){}
     }
 
-    // Damage: all in radius receive knockback away from center
     for (const pid of players) {
       try {
         const pp = this.api.getPosition(pid);
@@ -215,10 +339,9 @@ export class GolemGuardian extends BossBase {
           this.dealDamageTo(pid, damage);
           const nx = dx / (dist || 1), nz = dz / (dist || 1);
           try {
-            if (typeof this.api.applyImpulse === "function") this.api.applyImpulse(pid, nx * 1.25, 0.55, nz * 1.25);
-            else if (typeof this.api.setVelocity === "function") this.api.setVelocity(pid, nx * 1.25, 0.55, nz * 1.25);
+            if (typeof this.api.applyImpulse === "function") this.api.applyImpulse(pid, nx * 1.35, 0.58, nz * 1.35);
+            else if (typeof this.api.setVelocity === "function") this.api.setVelocity(pid, nx * 1.35, 0.58, nz * 1.35);
           } catch(_){}
-          // Small hit blink via flying number (optional) — keep minimal
           try { this._flying(pid, `-${damage}`, "#FF3B30", 700); } catch(_){}
         }
       } catch(_){}
@@ -244,7 +367,6 @@ export class GolemGuardian extends BossBase {
       try { this.api.playSound(pid, "block.wood.break", 0.8, 1.0); } catch(_){}
     }
 
-    // Mesh telegraph: MCP corridor 12x4 with chevrons, rotated to dir
     try {
       clearTelegraphMeshes(this.api, this.activeMeshIds);
       this.activeMeshIds = spawnSlamTelegraph(this.api, pos, dir);
@@ -252,23 +374,23 @@ export class GolemGuardian extends BossBase {
 
     try { slamTelegraphFX(this.api, pos, dir); } catch(_){}
 
-    try { this.api.setMobSetting(this.mobId, "baseWalkingSpeed", 0); } catch(_){}
+    this._rootBoss();
   }
 
   executeSlam() {
     const pos = this.getBossPos();
     const damage = 10;
     const range = 12;
-    const width = 2; // half-width = 2 => total 4
+    const width = 2;
 
     try { clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; } catch(_){}
-    try { this.api.setMobSetting(this.mobId, "baseWalkingSpeed", 0.32 * 0.9); } catch(_){}
-    try { this.api.setMobSetting(this.mobId, "baseRunningSpeed", 0.35 * 0.9); } catch(_){}
+    const hpPct = this.getHpPct();
+    const enraged = hpPct !== null && hpPct < 0.5;
+    this._ensureCombatSpeed(enraged);
 
     let dir = this.slamDir || this.getBossDirection();
     if (!dir) dir = [0,0,1];
 
-    // Impact FX
     try { slamImpactFX(this.api, pos, dir); } catch(_){}
 
     const players = this.fight.getArenaPlayerIds();
@@ -283,7 +405,7 @@ export class GolemGuardian extends BossBase {
         const lateral = Math.abs(vx * perpX + vz * perpZ);
         if (lateral > width) continue;
         this.dealDamageTo(pid, damage);
-        try { if (typeof this.api.applyImpulse === "function") this.api.applyImpulse(pid, dir[0]*1.0, 0.45, dir[2]*1.0); } catch(_){}
+        try { if (typeof this.api.applyImpulse === "function") this.api.applyImpulse(pid, dir[0]*1.2, 0.48, dir[2]*1.2); } catch(_){}
         try { this._flying(pid, `-${damage}`, "#FF6B00", 700); } catch(_){}
       } catch(_){}
     }
@@ -346,14 +468,14 @@ export class GolemGuardian extends BossBase {
       try { this.api.playSound(pid, "entity.wither.death", 1, 0.8); } catch(_){}
       try { this.api.playSound(pid, "block.stone.break", 1, 0.5); } catch(_){}
     }
-    // Cleanup
     try { clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; } catch(_){}
-    // Death burst
     try { stompImpactFX(this.api, this.getBossPos()); } catch(_){}
+    // Release AI cleanly
+    try { this._safeSetAi("idle", null, null); } catch(_){}
   }
 
-  // Ensure meshes cleaned if despawned externally
   onDespawn(){
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
+    try { this._safeSetAi("idle", null, null); } catch(_){}
   }
 }
