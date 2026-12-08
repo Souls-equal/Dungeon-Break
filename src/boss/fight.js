@@ -216,44 +216,51 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     pendingTuning = null;
     try {
       const curMax = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "maxHealth", true) : null;
+      const doSet = (k, v) => { try { api.setMobSetting(mobId, k, v); } catch (_) {} };
       if (Number.isFinite(curMax) && curMax > 0) {
-        // scale proportional
+        // scale proportional — set max + current health (sinon le boss reste à 800 HP)
         const factor = health / curMax;
         if (factor !== 1) {
-          const doSet = (k, v) => { try { api.setMobSetting(mobId, k, v); } catch (_) {} };
           doSet("maxHealth", Math.round(health));
           doSet("initialHealth", Math.round(health));
-          // damage
-          try {
-            const curDmg = api.getMobSetting(mobId, "attackDamage", true);
-            if (Number.isFinite(curDmg)) doSet("attackDamage", Math.round(curDmg * 1.2 * 100) / 100);
-          } catch (_) {}
-          // speed — boosted for arena combat (boss must visibly move in 40r round room)
-          try {
-            const curSpd = api.getMobSetting(mobId, "baseWalkingSpeed", true);
-            if (Number.isFinite(curSpd)) {
-              // Boss speed floor: ensure at least 6 walk / 7.5 run — player slowest walk is 6
-              const walk = Math.max(6, curSpd * 6);
-              const run = Math.max(7.5, (api.getMobSetting(mobId, "baseRunningSpeed", true) || curSpd * 1.2) * 6);
-              doSet("baseWalkingSpeed", Math.round(walk * 100) / 100);
-              doSet("baseRunningSpeed", Math.round(run * 100) / 100);
-              // Helpful for walkingToPosition / following if fallback is used
-              try { api.setMobSetting(mobId, "stoppingRadius", 1.2); } catch(_){}
-              try { api.setMobSetting(mobId, "minFollowingDistance", 2.0); } catch(_){}
-              try { api.setMobSetting(mobId, "maxFollowingDistance", 32); } catch(_){}
-            } else {
-              // If no base, set absolute combat speeds — match player walk 6
-              doSet("baseWalkingSpeed", 6.2);
-              doSet("baseRunningSpeed", 7.8);
-            }
-          } catch (_) {}
+          // current health must be set explicitly — maxHealth alone ne heal pas
+          try { if (typeof api.setHealth === "function") api.setHealth(mobId, Math.round(health)); else doSet("health", Math.round(health)); } catch(_){}
+          try { if (typeof api.setMobSetting === "function") api.setMobSetting(mobId, "health", Math.round(health)); } catch(_){}
         }
+        // damage & speed tuning — toujours, même si HP déjà bon
+        try {
+          const curDmg = api.getMobSetting(mobId, "attackDamage", true);
+          if (Number.isFinite(curDmg)) doSet("attackDamage", Math.round(curDmg * 1.2 * 100) / 100);
+        } catch (_) {}
+        try {
+          const curSpd = api.getMobSetting(mobId, "baseWalkingSpeed", true);
+          if (Number.isFinite(curSpd)) {
+            const walk = Math.max(6, curSpd * 6);
+            const run = Math.max(7.5, (api.getMobSetting(mobId, "baseRunningSpeed", true) || curSpd * 1.2) * 6);
+            doSet("baseWalkingSpeed", Math.round(walk * 100) / 100);
+            doSet("baseRunningSpeed", Math.round(run * 100) / 100);
+            try { api.setMobSetting(mobId, "stoppingRadius", 1.2); } catch(_){}
+            try { api.setMobSetting(mobId, "minFollowingDistance", 2.0); } catch(_){}
+            try { api.setMobSetting(mobId, "maxFollowingDistance", 32); } catch(_){}
+          } else {
+            doSet("baseWalkingSpeed", 6.2);
+            doSet("baseRunningSpeed", 7.8);
+          }
+        } catch (_) {}
       } else {
         // Fallback: set direct
-        try { api.setMobSetting(mobId, "maxHealth", Math.round(health)); } catch (_) {}
-        try { api.setMobSetting(mobId, "initialHealth", Math.round(health)); } catch (_) {}
+        doSet("maxHealth", Math.round(health));
+        doSet("initialHealth", Math.round(health));
+        try { if (typeof api.setHealth === "function") api.setHealth(mobId, Math.round(health)); else doSet("health", Math.round(health)); } catch(_){}
+        try { api.setMobSetting(mobId, "health", Math.round(health)); } catch(_){}
       }
-      api.log(`[BossFight] tuning applied hp=${health} for ${mobId}`);
+      try { api.log(`[BossFight] tuning applied hp=${health} curMax=${curMax} for ${mobId}`); } catch(_){}
+      // log actual health after tuning for debug
+      try {
+        const afterMax = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "maxHealth", true) : null;
+        const afterHp = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "health", false) : (typeof api.getHealth === "function" ? api.getHealth(mobId) : null);
+        api.log(`[BossFight] after tuning max=${afterMax} hp=${afterHp} for ${mobId}`);
+      } catch(_){}
     } catch (e) {
       try { api.log(`[BossFight] tuning failed: ${e && e.message ? e.message : e}`); } catch (_) {}
     }
