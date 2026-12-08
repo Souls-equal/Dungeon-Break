@@ -101,8 +101,8 @@ export class GolemGuardian extends BossBase {
       this.api.setMobSetting(this.mobId, "baseRunningSpeed", 0);
     }} catch(_){}
     // disabled = no awareness, won't chase even if hit
-    if (!this._safeSetAi("disabled", null, { hold: true })) {
-      this._safeSetAi("idle", null, { hold: true });
+    if (!this._safeSetAi("disabled", {}, { hold: true })) {
+      this._safeSetAi("idle", {}, { hold: true });
     }
   }
 
@@ -112,7 +112,7 @@ export class GolemGuardian extends BossBase {
     try {
       if (typeof this.api.setMobAiState === "function") {
         // Clear hold by setting a normal state
-        this._safeSetAi("idle", null, null);
+        this._safeSetAi("idle", {}, {});
       }
     } catch(_){}
     this._nextMoveTick = this.fight.fightTick + 1; // re-chase immediately
@@ -149,8 +149,8 @@ export class GolemGuardian extends BossBase {
       // Patrol to center if no players (shouldn't happen, but keeps boss moving for visuals)
       const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.bossSpawn;
       // walkingToPosition needs pos: [x,y,z]
-      if (!this._safeSetAi("walkingToPosition", { pos: center }, null)) {
-        this._safeSetAi("idle", null, null);
+      if (!this._safeSetAi("walkingToPosition", { pos: center }, {})) {
+        this._safeSetAi("idle", {}, {});
       }
       this._lastTarget = null;
       return;
@@ -158,12 +158,12 @@ export class GolemGuardian extends BossBase {
     // Chase live target — best for round arena, dodgeable
     if (target !== this._lastTarget || t % 24 === 0) {
       // Try chasing first, fallback to following / runningToPosition
-      let ok = this._safeSetAi("chasing", { targetId: target }, null);
-      if (!ok) ok = this._safeSetAi("following", { targetId: target }, null);
+      let ok = this._safeSetAi("chasing", { targetId: target }, {});
+      if (!ok) ok = this._safeSetAi("following", { targetId: target }, {});
       if (!ok) {
         try {
           const tp = this.api.getPosition(target);
-          if (tp) ok = this._safeSetAi("runningToPosition", { pos: tp }, null);
+          if (tp) ok = this._safeSetAi("runningToPosition", { pos: tp }, {});
         } catch(_){}
       }
       if (ok) this._lastTarget = target;
@@ -471,11 +471,11 @@ export class GolemGuardian extends BossBase {
     try { clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; } catch(_){}
     try { stompImpactFX(this.api, this.getBossPos()); } catch(_){}
     // Release AI cleanly
-    try { this._safeSetAi("idle", null, null); } catch(_){}
+    try { this._safeSetAi("idle", {}, {}); } catch(_){}
   }
 
   onDespawn(){
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
-    try { this._safeSetAi("idle", null, null); } catch(_){}
+    try { this._safeSetAi("idle", {}, {}); } catch(_){}
   }
 }

@@ -292,12 +292,35 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     const name = reward.name;
     const amount = 1;
 
-    // Give
+    // Give — robust fallback chain, logs to owner on failure
+    let gave=false;
+    let giveErr=null;
     try {
-      if (typeof api.giveItem === "function") api.giveItem(playerId, name, amount);
-      else if (typeof api.giveItemStack === "function") api.giveItemStack(playerId, name, amount);
-      else if (typeof api.giveItemStack === "function") api.giveItemStack(playerId, name, amount);
-    } catch (_) {}
+      if (typeof api.giveItem === "function") { api.giveItem(playerId, name, amount); gave=true; }
+      else if (typeof api.giveItemStack === "function") { api.giveItemStack(playerId, name, amount); gave=true; }
+      else if (typeof api.giveItemToPlayer === "function") { api.giveItemToPlayer(playerId, name, amount); gave=true; }
+      else if (typeof api.addItemToInventory === "function") { api.addItemToInventory(playerId, name, amount); gave=true; }
+      else if (typeof api.createItemDrop === "function") {
+        const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
+        if (pos) api.createItemDrop(pos[0], pos[1]+1, pos[2], name, amount, false);
+        else api.createItemDrop(0,0,0, name, amount, false);
+        gave=true;
+      } else if (typeof api.setItemSlot === "function") {
+        for (let i=0;i<60;i++){ try{ const it=api.getItemSlot(playerId,i); if(!it||!it.name||it.name==="Air"){ api.setItemSlot(playerId,i,name,amount); gave=true; break; } }catch(_){} }
+      }
+    } catch(e){ giveErr=e; }
+    if (!gave) {
+      try{ logToOwner(giveErr||new Error(`give failed no API for ${name}`), `giveReward ${pidStr} ${name}`); }catch(_){}
+      try{ api.log(`[Boss] give failed ${pidStr} ${name}: ${giveErr? (giveErr.message||String(giveErr)) : "no giveItem API"}`); }catch(_){}
+      // Fallback drop even if gave claimed false? Try drop as last resort
+      try{
+        if (typeof api.createItemDrop === "function") {
+          const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : [0,18,0];
+          api.createItemDrop(pos[0], pos[1]+1, pos[2], name, amount, false);
+          gave=true;
+        }
+      }catch(_){}
+    }
 
     // set damage si modded
     if (reward.effectiveDamage && Number.isFinite(reward.effectiveDamage)) {
@@ -493,32 +516,16 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       return false;
     }
 
-    // Natural boss spawn: reduce ticks to 0, keep full arena lifecycle (no TP)
     try {
       if (bossActive) {
         logToOwner(new Error(`Boss already active (${bossType}), /spawnboss will queue next`), "spawnboss already active");
-        // Queue for next cycle: set forced id and shorten current arena to 2s so next spawns fast
         forcedBossId = entry.id;
-        // Shorten current arena to respawn quickly (optional) — keep normal flow, just queue
         log(`[Owner] /spawnboss ${entry.id} queued (boss already active ${bossType}) by ${playerId}`);
         return true;
       }
-      // Force next spawn to be this boss, ticks -> 0 (natural flow)
       forcedBossId = entry.id;
-      nextBossTick = currentTick; // next tick() will spawn naturally
-      // Also reset any cooldown that would block
-      log(`[Owner] /spawnboss ${entry.id} forced — ticks set to 0 by ${playerId}`);
-      // Immediate spawn on next tick is natural; but to make it feel instant we also call spawnBoss now if tick hasn't run
-      // This keeps full announce/arrow/popup/mobs-in-arena lifecycle
-      // We let tick() handle it next tick, but if we are not in tick loop in test we spawn now:
-      // To guarantee visible result even if tick delayed, schedule spawnBoss on next scheduler tick
-      try {
-        scheduleTimeout(() => {
-          try {
-            if (!bossActive) spawnBoss();
-          } catch(e){ logToOwner(e, "spawnboss scheduleTimeout spawnBoss"); }
-        }, 1);
-      } catch(e){ logToOwner(e, "spawnboss scheduleTimeout"); }
+      nextBossTick = currentTick + 100; // 5s (100 ticks) — natural tick will spawn
+      log(`[Owner] /spawnboss ${entry.id} forced — ticks in 5s (nextTick ${nextBossTick}) by ${playerId}`);
       return true;
     } catch(e){ logToOwner(e, "spawnboss"); return false; }
   }
