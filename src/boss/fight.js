@@ -10,7 +10,7 @@
 
 import { BOSS_CONFIG } from "./config.js";
 import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
-import { getFirstBoss, createBossInstance } from "./bosses/registry.js";
+import { getFirstBoss, getBossEntry, createBossInstance, getEnabledBosses } from "./bosses/registry.js";
 
 export const FIGHT_CONFIG = {
   mobType: "Cave Golem",
@@ -82,8 +82,17 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   function spawnBossMob(bossId = null) {
     if (bossMobId) return bossMobId;
     // Détermine quel boss spawner
-    const entry = bossId ? (() => { try { const { getBossEntry } = require("./bosses/registry.js"); return getBossEntry(bossId); } catch(_) { return getFirstBoss(); } })() : getActiveBossEntry();
-    // fallback direct
+    let entry = null;
+    if (bossId) {
+      entry = getBossEntry(bossId);
+      if (!entry) {
+        // try by name case-insensitive
+        const low = String(bossId).toLowerCase();
+        const all = getEnabledBosses();
+        entry = all.find(b => b.id.toLowerCase() === low || b.name.toLowerCase() === low) || null;
+      }
+    }
+    if (!entry) entry = getActiveBossEntry();
     const bossEntry = entry || getFirstBoss();
     const pos = BOSS_CONFIG.arena.bossSpawn || BOSS_CONFIG.arena.insidePos;
     const x = pos[0], y = pos[1], z = pos[2];
@@ -124,24 +133,16 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     try {
       activeBoss = createBossInstance(activeBossId, { api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => 1 }, config: cfg });
       if (activeBoss) {
-        // inject fight ref réel
         activeBoss.fight = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p || pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), fightTick, getArenaPlayerIds, countPlayersInArena };
       }
     } catch(_) { activeBoss = null; }
 
-    // Fallback: si GolemGuardian class existe, instancie direct
     if (!activeBoss) {
-      try {
-        const { GolemGuardian } = require("./bosses/golemGuardian.js");
-      } catch(_) {}
-      // On tente via registry déjà importé
       try {
         const entry2 = getFirstBoss();
         if (entry2 && entry2.BossClass) {
           activeBoss = new entry2.BossClass({ api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => getBossHpPct(), getArenaPlayerIds, countPlayersInArena }, config: cfg });
           activeBoss.fight = { fightTick, getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), countPlayersInArena, getArenaPlayerIds };
-          // Monkey patch fight reference pour tick
-          const originalTick = activeBoss.tick.bind(activeBoss);
           activeBoss._fightObj = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct() };
         }
       } catch(_) {}

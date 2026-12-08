@@ -15,6 +15,7 @@ import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
 import { pickBossReward, rewardColor, rewardLowerText } from "./reward.js";
 import { createBossFight } from "./fight.js";
 import { startRoulette, cancelAllRoulettes, cancelRouletteFor } from "./roulette.js";
+import { BOSS_REGISTRY, getBossEntry, getFirstBoss, getEnabledBosses } from "./bosses/registry.js";
 
 export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnPosition }) {
   // --- état global
@@ -400,6 +401,97 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     handleVictory(ids, ids[0] || null);
   }
 
+  // ── Owner command: /spawnboss [name] — owner only ────────────────────
+  function handleSpawnBossCommand(playerId, requestedName) {
+    const entry = (() => {
+      if (requestedName) {
+        const low = String(requestedName).toLowerCase().trim();
+        // by id
+        if (BOSS_REGISTRY[low]) return BOSS_REGISTRY[low];
+        // by id case-insensitive / name
+        for (const b of Object.values(BOSS_REGISTRY)) {
+          if (b.disabled) continue;
+          if (b.id.toLowerCase() === low) return b;
+          if (b.name.toLowerCase() === low) return b;
+          if (b.name.toLowerCase().includes(low)) return b;
+        }
+        // fallback: try exact match without spaces
+        const nospace = low.replace(/\s+/g, "");
+        for (const b of Object.values(BOSS_REGISTRY)) {
+          if (b.disabled) continue;
+          if (b.id.toLowerCase().replace(/[^a-z0-9]/g,"") === nospace) return b;
+        }
+        return null;
+      } else {
+        // random among enabled
+        const enabled = getEnabledBosses();
+        if (enabled.length === 0) return getFirstBoss();
+        return enabled[Math.floor(Math.random() * enabled.length)];
+      }
+    })();
+
+    if (!entry) {
+      try { api.sendMessage(playerId, [{ str: `Boss \"${requestedName}\" not found. `, style:{color:"#FF5555"}}, { str: `Available: ${getEnabledBosses().map(b=>b.id).join(", ")}`, style:{color:"#AAAAAA"}}]); } catch(_) {}
+      return false;
+    }
+    if (entry.disabled) {
+      try { api.sendMessage(playerId, [{ str: `Boss ${entry.name} is disabled (WIP).`, style:{color:"#FFAA00"}}]); } catch(_) {}
+      return false;
+    }
+
+    // Si un boss est déjà actif, on le remplace (utile pour tests)
+    if (bossActive) {
+      try { api.sendMessage(playerId, [{ str: `Replacing active boss ${bossType} → ${entry.id}...`, style:{color:"#FFAA00"}}]); } catch(_) {}
+      try { if (fight) fight.despawnBoss("replaced by /spawnboss"); } catch(_) {}
+    }
+
+    // Active l'arène (comme spawnBoss mais avec type choisi)
+    bossActive = true;
+    bossSpawnTick = currentTick;
+    bossType = entry.id;
+    arenaCloseTick = currentTick + BOSS_CONFIG.arenaOpenTicks;
+    fightWon = false;
+    log(`[Owner] /spawnboss ${entry.id} by ${playerId}`);
+
+    // TP owner dans l'arène s'il n'y est pas déjà (confort)
+    try {
+      const pos = api.getPosition(playerId);
+      const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.playerSpawn;
+      if (pos && center) {
+        const dx = pos[0]-center[0], dy = pos[1]-center[1], dz = pos[2]-center[2];
+        const dist2 = dx*dx+dy*dy+dz*dz;
+        const inArena = dist2 <= (BOSS_CONFIG.arena.radius * BOSS_CONFIG.arena.radius + 100);
+        if (!inArena) {
+          try {
+            const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos;
+            api.setPosition(playerId, dest);
+            try { api.sendMessage(playerId, [{ str: `Teleported to boss arena.`, style:{color:"#55FF55"}}]); } catch(_) {}
+          } catch(_) {}
+        }
+      }
+    } catch(_) {}
+
+    // Annonce courte (owner only pour pas spam, mais on broadcast si tu veux)
+    try { api.sendMessage(playerId, [{ str: `Spawning boss: `, style:{color:"#AAAAAA"}}, { str: entry.name, style:{color: entry.color || "#FF3B30", fontWeight:"bold"}}, { str: ` (${entry.id})`, style:{color:"#888888"}}]); } catch(_) {}
+
+    // Spawn le mob après un petit délai pour laisser le TP charger
+    try {
+      scheduleTimeout(() => {
+        try {
+          const f = ensureFight();
+          const mid = f.spawnBossMob(entry.id);
+          if (!mid) {
+            try { api.sendMessage(playerId, [{ str: `Spawn failed for ${entry.id}`, style:{color:"#FF5555"}}]); } catch(_) {}
+          }
+        } catch(e) { try { api.sendMessage(playerId, [{str:`Spawn error: ${e && e.message ? e.message : e}`, style:{color:"#FF5555"}}]); } catch(_) {} }
+      }, 5);
+    } catch(_) {
+      try { const f = ensureFight(); f.spawnBossMob(entry.id); } catch(_) {}
+    }
+
+    return true;
+  }
+
   return {
     tick,
     handlePlayerJoin,
@@ -407,6 +499,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     handleUiResponse,
     handleBlockStand,
     handleMobKilled,
+    handleSpawnBossCommand,
     setBossArrow,
     clearBossArrow,
     sendPopupForPlayer,

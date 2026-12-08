@@ -1638,9 +1638,30 @@ function parseDebugCommand(raw) {
   return null;
 }
 
+function isOwner(playerId) {
+  try { if (String(playerId) === OWNER_NAME) return true; } catch(_) {}
+  try { const n = api.getEntityName(playerId); if (n === OWNER_NAME) return true; } catch(_) {}
+  try { const oid = getOwnerId(); if (oid && String(oid) === String(playerId)) return true; } catch(_) {}
+  return false;
+}
+
 playerCommand = (playerId, command) => {
   const raw = String(command === undefined || command === null ? "" : command).trim();
   const low = raw.toLowerCase();
+  // -- Owner-only: /spawnboss [name] -- aleatoire si pas de name --
+  {
+    const stripped = low.replace(/^[/!]/, "").trim();
+    if (stripped.startsWith("spawnboss")) {
+      if (!isOwner(playerId)) {
+        try { api.sendMessage(playerId, [{ str: "Unknown command.", style:{color:"#FF5555"}}]); } catch(_) {}
+        return true;
+      }
+      const parts = raw.replace(/^[/!]/, "").trim().split(/\s+/);
+      const requestedName = parts.slice(1).join(" ").trim() || null;
+      try { boss().handleSpawnBossCommand(playerId, requestedName); } catch(e) { try { api.sendMessage(playerId, [{str:`[spawnboss] error: ${e && e.message ? e.message : e}`, style:{color:"#FF5555"}}]); } catch(_) {} }
+      return true;
+    }
+  }
   if (low.startsWith("!vider") || low.startsWith("/vider") || low.startsWith("!empty") || low.startsWith("/empty") || low.startsWith("!clear") || low.startsWith("/clear") || low === "vider" || low === "empty" || low === "clear") {
     try {
       const parts = raw.split(/\s+/);
