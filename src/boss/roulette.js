@@ -79,9 +79,6 @@ function clearMiddleText(api, playerId) {
 // Si l'API supporte fontSize, on l'utilise; sinon bold + couleur + texte large suffit.
 // On envoie: [{ icon: rewardIcon, style:{color} }, { str: "  NAME", style:{color, fontWeight:"bold"}}]
 // Mais spec veut juste icône très grand — on fait un str énorme avec emoji arme + nom.
-const TYPE_EMOJI = {
-  Sword: "⚔️", Dagger: "🗡️", Spear: "🔱", Club: "🏏", Mace: "🔨", Whip: "〰️", Bow: "🏹", Crossbow: "🎯", Boomerang: "🪃", Staff: "🔮", Blade: "⚡", Helmet: "⛑️",
-};
 const RARITY_GLOW = {
   Common: "#AAAAAA", Uncommon: "#5DADE2", Rare: "#3498DB", Epic: "#A569BD", Legendary: "#FFD700",
 };
@@ -89,20 +86,10 @@ const RARITY_GLOW = {
 function buildUpperParts(reward) {
   if (!reward) return [{ str: "???", style: { color: "#FFFFFF" } }];
   const color = rewardColor(reward);
-  const emoji = TYPE_EMOJI[reward.type] || "⚔️";
-  // On veut très grand: on répète emoji ou on met string large. Bloxd scale le middleTextUpper déjà grand.
-  // On ajoute une ombre via double entry si supporté.
-  // Tentative: icon field pour l'emoji weapon si l'API a IngameIconName qui correspond — fallback str.
-  // On envoie un str énorme + un icon optionnel pour le glow.
   const iconName = reward.rarity ? reward.rarity.icon : "Damage";
-  // Deux lignes d'effet: on met l'icone rareté + le nom arme.
-  // Pour "très grand", on met le nom avec un style supposé gros; Bloxd n'a pas fontSize mais a scale via length.
-  // On met 3x emoji pour remplir visuellement.
-  const big = `${emoji}  ${reward.name}  ${emoji}`;
   return [
-    // icon en premier (si rendu) puis texte énorme
     { icon: iconName, style: { color } },
-    { str: big, style: { color, fontWeight: "bold" } },
+    { str: reward.name, style: { color, fontWeight: "bold" } },
   ];
 }
 
