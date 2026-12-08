@@ -156,7 +156,7 @@ export class GolemGuardian extends BossBase {
     this._ensureCombatSpeed(enraged);
   }
 
-  // ── Health bar in middleTextUpper ────────────────────────────────
+  // ── Health bar in middleTextTop (au-dessus de Upper, meilleure lisibilité) ──
   _buildBar(hpPct, hpCur, hpMax) {
     const pct = Math.max(0, Math.min(1, hpPct ?? 1));
     const barLen = 20;
@@ -199,7 +199,7 @@ export class GolemGuardian extends BossBase {
     const phaseLabel = this.phase === 1 ? "" : this.phase === 2 ? " — Phase 2" : " — FINAL";
     for (const pid of players) {
       try {
-        this.api.setClientOption(pid, "middleTextUpper", [
+        this.api.setClientOption(pid, "middleTextTop", [
           { str: `${this.name}${phaseLabel} `, style: { color: nameColor, fontWeight: "bold" } },
           { str: bar, style: { color: barColor, fontWeight: "bold" } },
           { str: ` ${pctStr}${hpStr}`, style: { color: "#FFFFFF", fontWeight: "bold" } },
@@ -209,10 +209,11 @@ export class GolemGuardian extends BossBase {
   }
 
   _clearHealthBar() {
-    // Called on death/despawn — clear for arena players
     try {
       const ids = this.fight.getArenaPlayerIds();
       for (const pid of ids) {
+        try { this.api.setClientOption(pid, "middleTextTop", ""); } catch(_){}
+        // also clear old Upper in case leftover
         try { this.api.setClientOption(pid, "middleTextUpper", ""); } catch(_){}
       }
     } catch(_){}
