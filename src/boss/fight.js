@@ -27,12 +27,13 @@ import { getFirstBoss, getBossEntry, createBossInstance, getEnabledBosses } from
 
 export const FIGHT_CONFIG = {
   mobType: "Cave Golem",
-  baseMaxHealth: 800,
-  perPlayerHealth: 400,
-  baseDamage: 12,
-  baseSpeed: 1.35, // boosted so boss visibly traverses round arena (40r)
-  minHealth: 600,
-  maxHealth: 6000,
+  // End-game stats per proposition-boss-endgame.md: 50k–200k HP solo, 400k final. Golem = ~80k base, +15% per player (markdown scalabilité)
+  baseMaxHealth: 80000,
+  perPlayerHealth: 12000, // 15% of base
+  baseDamage: 180, // 100–300 per markdown (4% of 4500 HP → ~180)
+  baseSpeed: 1.35,
+  minHealth: 50000,
+  maxHealth: 200000,
   arenaRadius: 40,
   despawnIfEmptyTicks: 20 * 60, // 60s sans joueur -> despawn
   // Coords fixes de la salle (unique)
