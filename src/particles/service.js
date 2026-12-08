@@ -10,6 +10,13 @@ export function canUseParticles(api) {
 export function spawn(api, pos, preset, extra = {}) {
   if (!canUseParticles(api)) return null;
   if (!pos || pos.length < 3) return null;
+  if (!preset || typeof preset !== "object" || !preset.texture) {
+    try {
+      const ownerId = (typeof api.getPlayerId === "function" ? api.getPlayerId("K4miNoK4mi") : null) || (typeof api.getPlayerIds === "function" ? api.getPlayerIds().find(id => String(id)==="K4miNoK4mi" || (typeof api.getEntityName==="function" && (()=>{ try{ return api.getEntityName(id)==="K4miNoK4mi"; } catch(_){ return false; } })())) : null);
+      if (ownerId) api.sendMessage(ownerId, `[Particles] missing/invalid preset for pos ${pos} preset=${preset ? JSON.stringify(preset).slice(0,200) : String(preset)}`);
+    } catch(_){}
+    return null;
+  }
   const [x, y, z] = pos;
   const r = extra.radius ?? 0.5;
   const h = extra.height ?? 0.5;
@@ -19,14 +26,24 @@ export function spawn(api, pos, preset, extra = {}) {
   const dir2 = extra.dir2 || [1, 1, 1];
   const cfg = { ...preset, pos1, pos2, dir1, dir2, ...extra.overrides };
   if (!cfg.velocityGradients) cfg.velocityGradients = [{ timeFraction: 0, factor: 1, factor2: 1 }];
-  if (!cfg.colorGradients) cfg.colorGradients = [{ timeFraction: 0, minColor: [255,255,255,1], maxColor: [255,255,255,1] }];
+  if (!cfg.colorGradients) cfg.colorGradients = [{ timeFraction: 0, minColor: [60,60,150,1], maxColor: [200,200,255,1] }];
+  if (!Number.isFinite(cfg.minLifeTime)) cfg.minLifeTime = 0.2;
+  if (!Number.isFinite(cfg.maxLifeTime)) cfg.maxLifeTime = 0.6;
+  if (!Number.isFinite(cfg.minEmitPower)) cfg.minEmitPower = 2;
+  if (!Number.isFinite(cfg.maxEmitPower)) cfg.maxEmitPower = 2;
+  if (!Number.isFinite(cfg.minSize)) cfg.minSize = 0.25;
+  if (!Number.isFinite(cfg.maxSize)) cfg.maxSize = 0.35;
+  if (!Number.isFinite(cfg.manualEmitCount)) cfg.manualEmitCount = 20;
+  if (!cfg.gravity) cfg.gravity = [0, -10, 0];
+  if (!Number.isFinite(cfg.blendMode)) cfg.blendMode = 1;
   try {
     api.playParticleEffect(cfg);
     return true;
   } catch (e) {
     try {
       const ownerId = (typeof api.getPlayerId === "function" ? api.getPlayerId("K4miNoK4mi") : null) || (typeof api.getPlayerIds === "function" ? api.getPlayerIds().find(id => String(id)==="K4miNoK4mi" || (typeof api.getEntityName==="function" && (()=>{ try{ return api.getEntityName(id)==="K4miNoK4mi"; } catch(_){ return false; } })())) : null);
-      if (ownerId) api.sendMessage(ownerId, `[Particles] ${e && e.message ? e.message : String(e)} cfg=${JSON.stringify(cfg).slice(0,300)}`);
+      if (ownerId) api.sendMessage(ownerId, `[Particles] ${e && e.message ? e.message : String(e)} cfg=${JSON.stringify(cfg).slice(0,500)}`);
+      else try { api.log(`[Particles] ${e && e.message ? e.message : String(e)}`); } catch(_){}
     } catch(_) {}
     return null;
   }

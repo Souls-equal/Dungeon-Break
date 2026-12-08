@@ -78,40 +78,58 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     const idx = Math.floor(Math.random() * BOSS_TYPES_PLACEHOLDER.length);
     return BOSS_TYPES_PLACEHOLDER[idx] || "generic";
   }
+  // Eligibility gate: hide boss info for <10k aura (prevents one-shot incentive). Entrance via platform still allowed.
+  function getPlayerAuraForBossInfo(playerId) {
+    try {
+      if (typeof api.getAuraInfo === "function") {
+        const info = api.getAuraInfo(playerId);
+        if (info && Number.isFinite(info.totalAura)) return info.totalAura;
+        if (info && Number.isFinite(info.aura)) return info.aura;
+        if (info && Number.isFinite(info.level)) return info.level * 50; // AURA_PER_LEVEL fallback
+      }
+    } catch(e){ logToOwner(e, "getAuraForBossInfo"); }
+    return null;
+  }
+  function isEligibleForBossInfo(playerId) {
+    const aura = getPlayerAuraForBossInfo(playerId);
+    if (aura === null) return true; // tests / no API -> show (fail-open)
+    return aura >= 10000;
+  }
+
   function broadcastAnnouncement() {
     const msg = BOSS_CONFIG.messages.spawnAnnouncement;
     const iconColor = BOSS_CONFIG.arrow.color;
     try {
-      if (typeof api.broadcastMessage === "function") {
-        api.broadcastMessage([{ str: msg, style: { color: iconColor, fontWeight: "bold" } }]);
-      } else if (typeof api.getPlayerIds === "function") {
-        for (const pid of api.getPlayerIds()) {
-          try { api.sendMessage(pid, [{ str: msg, style: { color: iconColor, fontWeight: "bold" } }]); } catch (_) {}
-        }
+      const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
+      for (const pid of ids) {
+        if (!isEligibleForBossInfo(pid)) continue; // hide for <10k
+        try { api.sendMessage(pid, [{ str: msg, style: { color: iconColor, fontWeight: "bold" } }]); } catch(e){ logToOwner(e, "broadcast pid "+String(pid)); }
       }
-    } catch (_) {}
+    } catch(e){ logToOwner(e, "broadcastAnnouncement"); }
   }
   function setBossArrow(playerId) {
+    if (!isEligibleForBossInfo(playerId)) return; // hide for <10k
     const target = BOSS_CONFIG.platform.center;
     const arrowId = BOSS_CONFIG.arrow.id;
     const color = BOSS_CONFIG.arrow.color;
     const title = BOSS_CONFIG.arrow.title;
-    try { if (typeof api.setDirectionArrow === "function") api.setDirectionArrow(playerId, arrowId, target, [{ str: title, style: { color } }], true, { color }); } catch (_) {}
-    try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", { colour: "red", target }); } catch (_) {}
+    try { if (typeof api.setDirectionArrow === "function") api.setDirectionArrow(playerId, arrowId, target, [{ str: title, style: { color } }], true, { color }); } catch(e){ logToOwner(e, "setDirectionArrow"); }
+    // groundArrowPath removed: was toggling visible/hidden causing flicker. DirectionArrow is stable.
     playerArrow.add(String(playerId));
   }
   function clearBossArrow(playerId) {
     const arrowId = BOSS_CONFIG.arrow.id;
-    try { if (typeof api.clearDirectionArrow === "function") { try { api.clearDirectionArrow(playerId, arrowId); } catch (_) {} try { api.clearDirectionArrow(playerId, "boss-platform"); } catch (_) {} } } catch (_) {}
-    try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", null); } catch (_) {}
+    try { if (typeof api.clearDirectionArrow === "function") { try { api.clearDirectionArrow(playerId, arrowId); } catch(e){ logToOwner(e, "clear arrow"); } try { api.clearDirectionArrow(playerId, "boss-platform"); } catch(e){ logToOwner(e, "clear boss-platform"); } } } catch(e){ logToOwner(e, "clearBossArrow outer"); }
+    // No groundArrowPath to clear
     playerArrow.delete(String(playerId));
   }
   function sendPopupForPlayer(playerId) {
+    if (!isEligibleForBossInfo(playerId)) return null; // hide for <10k
     const pidStr = String(playerId);
-    const inDungeon = (() => { try { return !!isInDungeon(playerId); } catch (_) { return false; } })();
+    const inDungeon = (() => { try { return !!isInDungeon(playerId); } catch(e){ logToOwner(e, "isInDungeon "+pidStr); return false; } })();
     const text = inDungeon ? BOSS_CONFIG.messages.dungeonPopup : BOSS_CONFIG.messages.spawnPopup;
     if (!inDungeon) {
-      try { api.sendMessage(playerId, [{ str: text, style: { color: BOSS_CONFIG.arrow.color } }]); } catch (_) {}
+      try { api.sendMessage(playerId, [{ str: text, style: { color: BOSS_CONFIG.arrow.color } }]); } catch(e){ logToOwner(e, "sendPopup non-dungeon "+pidStr); }
       setBossArrow(playerId);
       return null;
     }
