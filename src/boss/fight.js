@@ -218,16 +218,61 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       const curMax = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "maxHealth", true) : null;
       const doSet = (k, v) => { try { api.setMobSetting(mobId, k, v); } catch (_) {} };
       if (Number.isFinite(curMax) && curMax > 0) {
-        // scale proportional — set max + current health (sinon le boss reste à 800 HP)
-        const factor = health / curMax;
-        if (factor !== 1) {
-          doSet("maxHealth", Math.round(health));
-          doSet("initialHealth", Math.round(health));
-          // current health must be set explicitly — maxHealth alone ne heal pas
-          try { if (typeof api.setHealth === "function") api.setHealth(mobId, Math.round(health)); else doSet("health", Math.round(health)); } catch(_){}
-          try { if (typeof api.setMobSetting === "function") api.setMobSetting(mobId, "health", Math.round(health)); } catch(_){}
+        const target = Math.round(health);
+        doSet("maxHealth", target);
+        doSet("initialHealth", target);
+        // maxHealth seul ne heal pas — il faut soigner explicitement le mob
+        // On tente toutes les APIs dispo : setHealth, setMobSetting health/Health, applyHealthChange
+        let curHp = null;
+        try { curHp = api.getMobSetting(mobId, "health", false); } catch(_){}
+        if (!Number.isFinite(curHp)) try { curHp = api.getMobSetting(mobId, "Health", false); } catch(_){}
+        if (!Number.isFinite(curHp)) try { curHp = typeof api.getHealth === "function" ? api.getHealth(mobId) : null; } catch(_){}
+        const needHeal = Number.isFinite(curHp) ? target - curHp : target;
+        if (Number.isFinite(needHeal) && needHeal > 0) {
+          try { doSet("health", target); } catch(_){}
+          try { doSet("Health", target); } catch(_){}
+          try { if (typeof api.setHealth === "function") api.setHealth(mobId, target); } catch(_){}
+          try { if (typeof api.setMobSetting === "function") api.setMobSetting(mobId, "health", target); } catch(_){}
+          try { if (typeof api.setMobSetting === "function") api.setMobSetting(mobId, "Health", target); } catch(_){}
+          // Le plus fiable pour les mobs : applyHealthChange positif
+          try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, needHeal, undefined, false); } catch(_){}
+          try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, needHeal, mobId, false); } catch(_){}
+          // fallback ultime : heal par paliers si cap
+          try {
+            if (typeof api.applyHealthChange === "function") {
+              let remaining = needHeal;
+              let tries = 0;
+              while (remaining > 0 && tries < 5) {
+                const chunk = Math.min(remaining, 20000);
+                api.applyHealthChange(mobId, chunk, undefined, false);
+                remaining -= chunk;
+                tries++;
+              }
+            }
+          } catch(_){}
+        } else {
+          try { doSet("health", target); doSet("Health", target); } catch(_){}
+          try { if (typeof api.setHealth === "function") api.setHealth(mobId, target); } catch(_){}
+          try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, target, undefined, false); } catch(_){}
         }
-        // damage & speed tuning — toujours, même si HP déjà bon
+        // Re-heal différé : maxHealth peut mettre 1 tick à s'appliquer, on re-vérifie à +2 ticks
+        try {
+          scheduleTimeout(() => {
+            try {
+              let cur2 = null;
+              try { cur2 = api.getMobSetting(mobId, "health", false); } catch(_){}
+              if (!Number.isFinite(cur2)) try { cur2 = api.getHealth(mobId); } catch(_){}
+              if (Number.isFinite(cur2) && cur2 < target * 0.95) {
+                const more = target - cur2;
+                try { api.log(`[BossFight] re-heal ${cur2} -> ${target} need ${more} for ${mobId}`); } catch(_){}
+                try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, more, undefined, false); } catch(_){}
+                try { if (typeof api.setHealth === "function") api.setHealth(mobId, target); } catch(_){}
+                try { api.setMobSetting(mobId, "health", target); api.setMobSetting(mobId, "Health", target); } catch(_){}
+              }
+            } catch(_){}
+          }, 2);
+        } catch(_){}
+        // damage & speed tuning — toujours
         try {
           const curDmg = api.getMobSetting(mobId, "attackDamage", true);
           if (Number.isFinite(curDmg)) doSet("attackDamage", Math.round(curDmg * 1.2 * 100) / 100);
@@ -248,11 +293,30 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
           }
         } catch (_) {}
       } else {
-        // Fallback: set direct
-        doSet("maxHealth", Math.round(health));
-        doSet("initialHealth", Math.round(health));
-        try { if (typeof api.setHealth === "function") api.setHealth(mobId, Math.round(health)); else doSet("health", Math.round(health)); } catch(_){}
-        try { api.setMobSetting(mobId, "health", Math.round(health)); } catch(_){}
+        const target = Math.round(health);
+        doSet("maxHealth", target);
+        doSet("initialHealth", target);
+        try { doSet("health", target); doSet("Health", target); } catch(_){}
+        try { if (typeof api.setHealth === "function") api.setHealth(mobId, target); } catch(_){}
+        try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, target, undefined, false); } catch(_){}
+        try { if (typeof api.getHealth === "function" && typeof api.setHealth === "function") {
+          const cur = api.getHealth(mobId);
+          if (Number.isFinite(cur) && cur < target) api.applyHealthChange(mobId, target - cur, undefined, false);
+        }} catch(_){}
+        try {
+          scheduleTimeout(() => {
+            try {
+              let cur2 = null;
+              try { cur2 = api.getMobSetting(mobId, "health", false); } catch(_){}
+              if (!Number.isFinite(cur2)) try { cur2 = api.getHealth(mobId); } catch(_){}
+              if (Number.isFinite(cur2) && cur2 < target * 0.95) {
+                try { api.log(`[BossFight] re-heal fallback ${cur2} -> ${target}`); } catch(_){}
+                try { api.applyHealthChange(mobId, target - cur2, undefined, false); } catch(_){}
+                try { api.setHealth(mobId, target); } catch(_){}
+              }
+            } catch(_){}
+          }, 2);
+        } catch(_){}
       }
       try { api.log(`[BossFight] tuning applied hp=${health} curMax=${curMax} for ${mobId}`); } catch(_){}
       // log actual health after tuning for debug
