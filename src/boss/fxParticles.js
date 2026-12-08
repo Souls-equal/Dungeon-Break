@@ -6,10 +6,37 @@ import { spawn } from "../particles/service.js";
 
 function p(api, pos, presetFn, opts){
   const { PRESETS } = globalThis.__PARTICLE_PRESETS || {};
-  if(!PRESETS || !presetFn) return null;
-  const preset = presetFn(PRESETS);
-  if(!preset) return null;
-  // opts: radius,height,dir1,dir2
+  if(!PRESETS || !presetFn) {
+    // Fallback to engine presetId "stomp" / "aura" if PRESETS missing — guarantees valid particle
+    try {
+      const [x,y,z]=pos; const r=opts?.radius??0.5, h=opts?.height??0.5;
+      api.playParticleEffect({ presetId:"stomp", pos1:[x-r,y,z-r], pos2:[x+r,y+h,z+r], dir1:opts?.dir1||[-1,-1,-1], dir2:opts?.dir2||[1,1,1] });
+    } catch(_){}
+    return null;
+  }
+  let preset=null;
+  try { preset = presetFn(PRESETS); } catch(e){
+    try { api.log(`[BossFX] presetFn threw ${e && e.message?e.message:e}`);} catch(_){}
+  }
+  if(!preset || !preset.texture){
+    // Fallback to direct valid particle using example from docs (bubble blue) tinted
+    try {
+      const [x,y,z]=pos; const r=opts?.radius??0.5, h=opts?.height??0.5;
+      const fallback = opts?.fallbackPresetId || "stomp";
+      // Try presetId first, then generic bubble
+      try { api.playParticleEffect({ presetId: fallback, pos1:[x-r,y,z-r], pos2:[x+r,y+h,z+r], dir1:opts?.dir1||[-1,0,-1], dir2:opts?.dir2||[1,1,1] }); return true; } catch(_){}
+      // Generic valid bubble fallback (from docs example) — always valid
+      const y1=y; // keep exactly as example uses y+=0 logic already in spawn
+      api.playParticleEffect({
+        pos1:[x-r,y1,z-r], pos2:[x+r,y1+h,z+r],
+        dir1:opts?.dir1||[-1,-1,-1], dir2:opts?.dir2||[1,1,1],
+        texture:"bubble", minLifeTime:0.2, maxLifeTime:0.6, minEmitPower:2, maxEmitPower:2, minSize:0.25, maxSize:0.35, manualEmitCount:20, gravity:[0,-10,0],
+        colorGradients:[{timeFraction:0,minColor:[60,60,150,1],maxColor:[200,200,255,1]}],
+        velocityGradients:[{timeFraction:0,factor:1,factor2:1}], blendMode:1
+      });
+    } catch(_){}
+    return null;
+  }
   return spawn(api, pos, preset, opts);
 }
 
