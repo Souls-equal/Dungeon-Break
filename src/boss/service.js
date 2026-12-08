@@ -334,7 +334,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (!bossActive) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style: { color: "#aaaaaa" } }]); } catch (_) {} return true; }
     try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.enteringArena, style: { color: BOSS_CONFIG.arrow.color, fontWeight: "bold" } }]); } catch (_) {}
     try { clearBossArrow(playerId); } catch (_) {}
-    try { const dest = BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { try { api.log(`[Boss] arena teleport failed: ${e && e.message ? e.message : e}`); } catch (_) {} }
+    try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { try { api.log(`[Boss] arena teleport failed: ${e && e.message ? e.message : e}`); } catch (_) {} }
     // track entered
     arenaEntered.add(String(playerId));
     // Si boss mob pas encore spawn, on le spawn maintenant (lazy)

@@ -15,16 +15,20 @@ export const BOSS_CONFIG = {
     radius: 1.5,
   },
 
-  // Arène — pour la V1 la TP est un placeholder. On garde la position
-  // séparée pour ne pas mélanger lobby/donjon et arène.
+  // Arène — salle fixe unique pour tous les bosses (build déjà en place)
   arena: {
-    // Entrée = même plateforme (on y entre depuis le spawn). Si plus tard
-    // l'arène est un chunk copié, on remplacera par un loader dédié.
+    // Entrée = même plateforme (on y entre depuis le spawn).
     entryPos: [10, 18, -128],
-    // Position à l'intérieur de l'arène (où le joueur arrive).
-    insidePos: [10, 21, -140],
-    // Rayon de l'arène pour isInArena / nettoyage
+    // Spawn joueurs dans la salle du boss
+    playerSpawn: [67.5, 36, -160.5],
+    // Spawn boss dans la salle
+    bossSpawn: [67, 35, -185],
+    // Pour compat historique: insidePos = playerSpawn
+    insidePos: [67.5, 36, -160.5],
+    // Rayon de l'arène pour isInArena / nettoyage — distance boss<->joueurs ~25 blocks
     radius: 40,
+    // Centre arène (milieu entre les deux spawns) pour checks
+    center: [67.25, 35.5, -172.75],
   },
 
   // Timer aléatoire après le join du premier joueur dans un lobby non vide.
