@@ -64,12 +64,12 @@ export const BOSS_CONFIG = {
     color: "#FF3B30",
   },
 
-  // Combat basique (V1) — un mob tank
+  // Combat — stats end-game per proposition-boss-endgame.md
   fight: {
     mobType: "Cave Golem",
-    baseMaxHealth: 800,
-    perPlayerHealth: 400,
-    baseDamage: 12,
+    baseMaxHealth: 80000,
+    perPlayerHealth: 12000,
+    baseDamage: 180,
     baseSpeed: 0.9,
   },
 
