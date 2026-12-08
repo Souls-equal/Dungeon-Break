@@ -100,9 +100,9 @@ export class GolemGuardian extends BossBase {
       this.api.setMobSetting(this.mobId, "baseWalkingSpeed", 0);
       this.api.setMobSetting(this.mobId, "baseRunningSpeed", 0);
     }} catch(_){}
-    // disabled = no awareness, won't chase even if hit
-    if (!this._safeSetAi("disabled", {}, { hold: true })) {
-      this._safeSetAi("idle", {}, { hold: true });
+    // disabled = no awareness, won't chase even if hit (params=null per spec)
+    if (!this._safeSetAi("disabled", null, { hold: true })) {
+      this._safeSetAi("idle", null, { hold: true });
     }
   }
 
@@ -111,8 +111,7 @@ export class GolemGuardian extends BossBase {
     // Release hold — set to idle briefly then chase on next movement tick
     try {
       if (typeof this.api.setMobAiState === "function") {
-        // Clear hold by setting a normal state
-        this._safeSetAi("idle", {}, {});
+        this._safeSetAi("idle", null, {});
       }
     } catch(_){}
     this._nextMoveTick = this.fight.fightTick + 1; // re-chase immediately
@@ -150,7 +149,7 @@ export class GolemGuardian extends BossBase {
       const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.bossSpawn;
       // walkingToPosition needs pos: [x,y,z]
       if (!this._safeSetAi("walkingToPosition", { pos: center }, {})) {
-        this._safeSetAi("idle", {}, {});
+        this._safeSetAi("idle", null, {});
       }
       this._lastTarget = null;
       return;
@@ -471,11 +470,11 @@ export class GolemGuardian extends BossBase {
     try { clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; } catch(_){}
     try { stompImpactFX(this.api, this.getBossPos()); } catch(_){}
     // Release AI cleanly
-    try { this._safeSetAi("idle", {}, {}); } catch(_){}
+    try { this._safeSetAi("idle", null, {}); } catch(_){}
   }
 
   onDespawn(){
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
-    try { this._safeSetAi("idle", {}, {}); } catch(_){}
+    try { this._safeSetAi("idle", null, {}); } catch(_){}
   }
 }
