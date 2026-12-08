@@ -227,8 +227,10 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (fightWon) return;
     fightWon = true;
     log(`boss victory! winners=${winners.join(",")} killer=${killerId}`);
+    try { api.log(`[Boss] victory winners=${winners.join(",")} killer=${killerId} count=${winners.length}`); } catch(_){}
     if (!winners || winners.length === 0) {
-      // Personne en arène ? On ferme quand même
+      log(`no winners — closing`);
+      try { api.log(`[Boss] no winners — closing arena`); } catch(_){}
       try { closeBossArena("no winners"); } catch (_) {}
       return;
     }
@@ -254,7 +256,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
 
     // Lancement roulette par joueur
     try {
+      try { api.log(`[Boss] starting roulette for ${winners.length} winners rewards=${Object.keys(rewards).length}`); } catch(_){}
       startRoulette(api, winners, rewards, (playerId, reward) => {
+        try { api.log(`[Boss] roulette finished for ${playerId} reward=${reward&&reward.name}`); } catch(_){}
         // Give item
         try { giveRewardToPlayer(playerId, reward); } catch (e) { try { api.log(`[Boss] give failed ${playerId}: ${e && e.message ? e.message : e}`); } catch (_) {} }
         // Retour spawn après un court délai supplémentaire (le hold de roulette a déjà duré)
@@ -295,9 +299,10 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     // Give — robust fallback chain, logs to owner on failure
     let gave=false;
     let giveErr=null;
+    try { api.log(`[Boss] give attempt ${pidStr} ${name}`); } catch(_){}
     try {
-      if (typeof api.giveItem === "function") { api.giveItem(playerId, name, amount); gave=true; }
-      else if (typeof api.giveItemStack === "function") { api.giveItemStack(playerId, name, amount); gave=true; }
+      if (typeof api.giveItem === "function") { api.giveItem(playerId, name, amount); gave=true; try{api.log(`[Boss] gave via giveItem ${pidStr} ${name}`);}catch(_){} }
+      else if (typeof api.giveItemStack === "function") { api.giveItemStack(playerId, name, amount); gave=true; try{api.log(`[Boss] gave via giveItemStack ${pidStr} ${name}`);}catch(_){} }
       else if (typeof api.giveItemToPlayer === "function") { api.giveItemToPlayer(playerId, name, amount); gave=true; }
       else if (typeof api.addItemToInventory === "function") { api.addItemToInventory(playerId, name, amount); gave=true; }
       else if (typeof api.createItemDrop === "function") {
@@ -308,18 +313,19 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       } else if (typeof api.setItemSlot === "function") {
         for (let i=0;i<60;i++){ try{ const it=api.getItemSlot(playerId,i); if(!it||!it.name||it.name==="Air"){ api.setItemSlot(playerId,i,name,amount); gave=true; break; } }catch(_){} }
       }
-    } catch(e){ giveErr=e; }
+    } catch(e){ giveErr=e; try{ api.log(`[Boss] give threw ${pidStr} ${name}: ${e&&e.message?e.message:e}`);}catch(_){} try{ logToOwner(e, `give ${pidStr} ${name}`);}catch(_){} }
     if (!gave) {
       try{ logToOwner(giveErr||new Error(`give failed no API for ${name}`), `giveReward ${pidStr} ${name}`); }catch(_){}
       try{ api.log(`[Boss] give failed ${pidStr} ${name}: ${giveErr? (giveErr.message||String(giveErr)) : "no giveItem API"}`); }catch(_){}
-      // Fallback drop even if gave claimed false? Try drop as last resort
       try{
         if (typeof api.createItemDrop === "function") {
           const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : [0,18,0];
           api.createItemDrop(pos[0], pos[1]+1, pos[2], name, amount, false);
-          gave=true;
+          gave=true; try{api.log(`[Boss] gave via fallback drop ${pidStr} ${name}`);}catch(_){}
         }
-      }catch(_){}
+      }catch(e){ try{api.log(`[Boss] fallback drop failed ${pidStr}: ${e&&e.message?e.message:e}`);}catch(_){} }
+    } else {
+      try{ api.log(`[Boss] give success ${pidStr} ${name} effective=${reward.effectiveDamage}`);}catch(_){}
     }
 
     // set damage si modded
