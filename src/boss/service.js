@@ -1,39 +1,37 @@
 /**
- * Boss — base multi-joueur (sans combat).
+ * Boss — service multi-joueur (timer + arène + fight + roulette)
  *
  * Responsabilités :
- *  - timer aléatoire 10–30 min après le premier join dans un lobby non vide
+ *  - timer aléatoire 10–30 min après le premier join
  *  - annonce + popup conditionnelle (donjon vs spawn)
  *  - réponse popup (addUiRequestPopup / onUiRequestResponded)
  *  - flèche vers plateforme [10,18,-128] Bowling Alley Floor
- *  - entrée dans l'arène (placeholder, on y reviendra pour le vrai combat)
- *
- * Le service est pur côté état : il ne touche pas à worldCode, il expose
- * des hooks que worldCode appelle dans tick/join/leave/stand/responded.
+ *  - entrée dans l'arène + spawn du boss (fight basique)
+ *  - victoire -> roulette individuelle par joueur + give 1 arme + TP spawn
  */
 
 import { BOSS_CONFIG, isOnBossPlatform } from "./config.js";
 import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
+import { pickBossReward, rewardColor, rewardLowerText } from "./reward.js";
+import { createBossFight } from "./fight.js";
+import { startRoulette, cancelAllRoulettes, cancelRouletteFor } from "./roulette.js";
 
 export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnPosition }) {
-  // --- état global (un seul lobby / monde Bloxd)
-  let nextBossTick = null; // tick absolu où le prochain boss doit spawner
+  // --- état global
+  let nextBossTick = null;
   let bossActive = false;
   let bossSpawnTick = null;
-  let bossType = null; // pour l'instant: string aléatoire, plus tard: vrai mob
+  let bossType = null;
   let arenaCloseTick = null;
-
-  // par joueur
-  const pendingRequests = new Map(); // playerId string -> uiRequestId
-  const playerArrow = new Set(); // playerIds qui ont la flèche active
-
-  // tick global (incrémenté à chaque tick() appel)
   let currentTick = 0;
+  let fightWon = false; // évite double victoire
 
-  // Pour tests / observabilité
-  const log = (...args) => {
-    try { api.log(`[Boss] ${args.join(" ")}`); } catch (_) {}
-  };
+  const pendingRequests = new Map(); // playerId string -> uiRequestId
+  const playerArrow = new Set();
+  // arena participants actuels (pour debug)
+  const arenaEntered = new Set(); // playerId strings qui sont entrés
+
+  const log = (...args) => { try { api.log(`[Boss] ${args.join(" ")}`); } catch (_) {} };
 
   const BOSS_TYPES_PLACEHOLDER = ["ice", "forest", "void", "generic"];
 
@@ -42,7 +40,6 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     const max = BOSS_CONFIG.spawnMaxTicks;
     return min + Math.floor(Math.random() * (max - min + 1));
   }
-
   function scheduleNextBoss(fromTick = currentTick) {
     const delay = randomDelayTicks();
     nextBossTick = fromTick + delay;
@@ -50,21 +47,17 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     bossSpawnTick = null;
     bossType = null;
     arenaCloseTick = null;
-    // log discret (pas de spam joueur)
+    fightWon = false;
+    arenaEntered.clear();
     log(`next boss in ${Math.round(delay / 20 / 60)} min (tick ${nextBossTick})`);
   }
-
   function ensureScheduled() {
-    if (nextBossTick === null) {
-      scheduleNextBoss(currentTick);
-    }
+    if (nextBossTick === null) scheduleNextBoss(currentTick);
   }
-
   function pickRandomBossType() {
     const idx = Math.floor(Math.random() * BOSS_TYPES_PLACEHOLDER.length);
     return BOSS_TYPES_PLACEHOLDER[idx] || "generic";
   }
-
   function broadcastAnnouncement() {
     const msg = BOSS_CONFIG.messages.spawnAnnouncement;
     const iconColor = BOSS_CONFIG.arrow.color;
@@ -78,67 +71,37 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       }
     } catch (_) {}
   }
-
   function setBossArrow(playerId) {
     const target = BOSS_CONFIG.platform.center;
     const arrowId = BOSS_CONFIG.arrow.id;
     const color = BOSS_CONFIG.arrow.color;
     const title = BOSS_CONFIG.arrow.title;
-    try {
-      if (typeof api.setDirectionArrow === "function") {
-        api.setDirectionArrow(playerId, arrowId, target, [{ str: title, style: { color } }], true, { color });
-      }
-    } catch (_) {}
-    try {
-      if (typeof api.setClientOption === "function") {
-        api.setClientOption(playerId, "groundArrowPath", { colour: "red", target });
-      }
-    } catch (_) {}
+    try { if (typeof api.setDirectionArrow === "function") api.setDirectionArrow(playerId, arrowId, target, [{ str: title, style: { color } }], true, { color }); } catch (_) {}
+    try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", { colour: "red", target }); } catch (_) {}
     playerArrow.add(String(playerId));
   }
-
   function clearBossArrow(playerId) {
     const arrowId = BOSS_CONFIG.arrow.id;
-    try {
-      if (typeof api.clearDirectionArrow === "function") {
-        try { api.clearDirectionArrow(playerId, arrowId); } catch (_) {}
-        try { api.clearDirectionArrow(playerId, "boss-platform"); } catch (_) {}
-      }
-    } catch (_) {}
-    try {
-      if (typeof api.setClientOption === "function") {
-        api.setClientOption(playerId, "groundArrowPath", null);
-      }
-    } catch (_) {}
+    try { if (typeof api.clearDirectionArrow === "function") { try { api.clearDirectionArrow(playerId, arrowId); } catch (_) {} try { api.clearDirectionArrow(playerId, "boss-platform"); } catch (_) {} } } catch (_) {}
+    try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", null); } catch (_) {}
     playerArrow.delete(String(playerId));
   }
-
   function sendPopupForPlayer(playerId) {
     const pidStr = String(playerId);
     const inDungeon = (() => { try { return !!isInDungeon(playerId); } catch (_) { return false; } })();
     const text = inDungeon ? BOSS_CONFIG.messages.dungeonPopup : BOSS_CONFIG.messages.spawnPopup;
-
-    // Joueurs au spawn : pas de TP, juste message + flèche (spec: "message différent, et ils ne sont pas tp")
     if (!inDungeon) {
       try { api.sendMessage(playerId, [{ str: text, style: { color: BOSS_CONFIG.arrow.color } }]); } catch (_) {}
-      // Pas de popup bloquante pour eux ? La spec dit "Les joueurs qui sont déjà au spawn ont un message différent, et ils ne sont pas tp"
-      // On leur met quand même la flèche mais pas de popup bloquante (évite de bloquer le lobby).
-      // Option : on leur envoie aussi une popup non-TP pour cohérence — on choisit message simple + flèche
-      // pour respecter "ils ne sont pas tp".
       setBossArrow(playerId);
       return null;
     }
-
-    // Joueurs en donjon : popup bloquante avec choix TP
     try {
       if (typeof api.addUiRequestPopup !== "function") {
-        // Fallback si API manquante en test — simule accept auto
         api.sendMessage(playerId, [{ str: text, style: { color: "#FF3B30" } }]);
         return null;
       }
       const reqId = api.addUiRequestPopup(playerId, text);
       if (reqId === null || reqId === undefined) {
-        // rate limited — on log et on réessaye au prochain tick via fallback message
         log(`popup rate-limited for ${pidStr}`);
         try { api.sendMessage(playerId, [{ str: text, style: { color: "#FF3B30" } }]); } catch (_) {}
         return null;
@@ -151,72 +114,194 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     }
   }
 
+  // ── Fight instance (lazy, a besoin de getState)
+  let fight = null;
+  function ensureFight() {
+    if (fight) return fight;
+    fight = createBossFight({
+      api,
+      getState: () => getState(),
+      onVictory: (winners, killerId) => handleVictory(winners, killerId),
+      onWipe: () => {
+        // arena vide trop longtemps -> on laisse l'arène ouverte mais pas de boss
+        // Le tick global fermera l'arène au timeout
+      },
+    });
+    return fight;
+  }
+
   function spawnBoss() {
     bossActive = true;
     bossSpawnTick = currentTick;
     bossType = pickRandomBossType();
     arenaCloseTick = currentTick + BOSS_CONFIG.arenaOpenTicks;
+    fightWon = false;
     log(`boss spawned: ${bossType} at tick ${currentTick}, closes at ${arenaCloseTick}`);
     broadcastAnnouncement();
-
-    // Popup / message pour tous les joueurs présents
     try {
       const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
-      for (const pid of ids) {
-        try { sendPopupForPlayer(pid); } catch (_) {}
-      }
+      for (const pid of ids) try { sendPopupForPlayer(pid); } catch (_) {}
     } catch (_) {}
-
-    // Pour les joueurs qui rejoindront pendant la fenêtre d'ouverture, on leur enverra aussi
-    // le message à leur onPlayerJoin (voir handlePlayerJoinDuringBoss).
   }
 
   function closeBossArena(reason = "timeout") {
     log(`boss closed (${reason}) type=${bossType} had ${playerArrow.size} arrows`);
     bossActive = false;
-    // clear flèches
-    for (const pid of [...playerArrow]) {
-      try { clearBossArrow(pid); } catch (_) {}
-    }
-    // clear pending popups
+    fightWon = false;
+    for (const pid of [...playerArrow]) try { clearBossArrow(pid); } catch (_) {}
     for (const [pid, reqId] of [...pendingRequests.entries()]) {
       try { if (typeof api.deleteUiRequest === "function") api.deleteUiRequest(pid, reqId); } catch (_) {}
       pendingRequests.delete(pid);
     }
+    // despawn fight mob s'il reste
+    try { if (fight) fight.despawnBoss(reason); } catch (_) {}
+    try { cancelAllRoulettes(api); } catch (_) {}
+    arenaEntered.clear();
     try {
       const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
-      for (const pid of ids) {
-        try { api.sendMessage(pid, [{ str: BOSS_CONFIG.messages.bossEnded, style: { color: "#aaaaaa" } }]); } catch (_) {}
-      }
+      for (const pid of ids) try { api.sendMessage(pid, [{ str: BOSS_CONFIG.messages.bossEnded, style: { color: "#aaaaaa" } }]); } catch (_) {}
     } catch (_) {}
-    // cooldown puis reschedule
     nextBossTick = currentTick + BOSS_CONFIG.cooldownAfterCloseTicks + randomDelayTicks();
     bossSpawnTick = null;
     bossType = null;
     arenaCloseTick = null;
   }
 
-  // --- Hooks appelés par worldCode ---
-
-  function handlePlayerJoin(playerId) {
-    // Si c'est le tout premier joueur (ou que le timer n'a jamais été posé), on démarre le timer
-    if (nextBossTick === null) {
-      scheduleNextBoss(currentTick);
+  // ── Victoire: roulette + give + TP spawn ──────────────────────────────
+  function handleVictory(winners, killerId) {
+    if (fightWon) return;
+    fightWon = true;
+    log(`boss victory! winners=${winners.join(",")} killer=${killerId}`);
+    if (!winners || winners.length === 0) {
+      // Personne en arène ? On ferme quand même
+      try { closeBossArena("no winners"); } catch (_) {}
       return;
     }
-    // Si un boss est actif, on prévient le nouveau joueur (message différent selon où il est)
-    if (bossActive) {
-      // petit délai pour laisser le spawnMode / position se stabiliser
+
+    // Message victoire à tous
+    try {
+      const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
+      for (const pid of ids) {
+        try {
+          api.sendMessage(pid, [{ str: "Boss defeated!", style: { color: "#FFD700", fontWeight: "bold" } }]);
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    // Tirage par joueur
+    const rewards = {};
+    for (const pid of winners) {
       try {
-        scheduleTimeout(() => {
-          try { sendPopupForPlayer(playerId); } catch (_) {}
-        }, 1);
-      } catch (_) {
-        try { sendPopupForPlayer(playerId); } catch (_) {}
+        const r = pickBossReward(Math.random);
+        if (r) rewards[String(pid)] = r;
+      } catch (_) {}
+    }
+
+    // Lancement roulette par joueur
+    try {
+      startRoulette(api, winners, rewards, (playerId, reward) => {
+        // Give item
+        try { giveRewardToPlayer(playerId, reward); } catch (e) { try { api.log(`[Boss] give failed ${playerId}: ${e && e.message ? e.message : e}`); } catch (_) {} }
+        // Retour spawn après un court délai supplémentaire (le hold de roulette a déjà duré)
+        try {
+          scheduleTimeout(() => {
+            try { returnToSpawn(playerId); } catch (_) {}
+          }, 20);
+        } catch (_) {
+          try { returnToSpawn(playerId); } catch (_) {}
+        }
+      });
+    } catch (e) {
+      try { api.log(`[Boss] roulette failed: ${e && e.message ? e.message : e}`); } catch (_) {}
+      // Fallback direct give
+      for (const pid of winners) {
+        const r = rewards[String(pid)];
+        if (r) try { giveRewardToPlayer(pid, r); } catch (_) {}
+        try { returnToSpawn(pid); } catch (_) {}
       }
     }
+
+    // Fermeture arène différée: après hold roulette + TP (environ 6s)
+    try {
+      scheduleTimeout(() => {
+        try { closeBossArena("victory"); } catch (_) {}
+      }, 220);
+    } catch (_) {}
   }
 
+  function giveRewardToPlayer(playerId, reward) {
+    if (!reward || !reward.name) return;
+    const pidStr = String(playerId);
+    // Une seule arme: on ne retire pas les armes existantes, mais on ne donne qu'une fois
+    // Si le joueur a déjà reçu pendant cette arène, on ignore (fightWon guard déjà)
+    const name = reward.name;
+    const amount = 1;
+
+    // Give
+    try {
+      if (typeof api.giveItem === "function") api.giveItem(playerId, name, amount);
+      else if (typeof api.giveItemStack === "function") api.giveItemStack(playerId, name, amount);
+      else if (typeof api.giveItemStack === "function") api.giveItemStack(playerId, name, amount);
+    } catch (_) {}
+
+    // set damage si modded
+    if (reward.effectiveDamage && Number.isFinite(reward.effectiveDamage)) {
+      try {
+        if (typeof api.setItemStat === "function") {
+          api.setItemStat(playerId, name, "damage", reward.effectiveDamage);
+          const rarityLabel = reward.rarity ? reward.rarity.label : "";
+          const tag = reward.isSpecial ? "Boss Special" : "Modded";
+          const desc = `Boss reward — ${tag} • ${rarityLabel} • ${reward.effectiveDamage} dmg • ${rewardLowerText(reward)}`;
+          try { api.setItemStat(playerId, name, "description", desc); } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
+    // Particles + son final
+    try {
+      const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
+      if (pos && reward) {
+        const col = rewardColor(reward);
+        // On tente de spawn via particles service si dispo via global
+        try {
+          const presets = globalThis.__PARTICLE_PRESETS?.PRESETS;
+          if (presets && typeof api.spawnParticle === "function") {
+            // utilise preset générique
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    // Message recap (au cas où roulette msg raté)
+    try {
+      const col = rewardColor(reward);
+      const lower = rewardLowerText(reward);
+      api.sendMessage(playerId, [
+        { str: `Reward: `, style: { color: "#aaaaaa" } },
+        { str: reward.name, style: { color: col, fontWeight: "bold" } },
+        { str: ` • ${lower}`, style: { color: reward.rarity ? reward.rarity.color : "#FFFFFF" } },
+      ]);
+    } catch (_) {}
+  }
+
+  function returnToSpawn(playerId) {
+    // clear roulette HUD
+    try { cancelRouletteFor(api, playerId); } catch (_) {}
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch (_) {}
+    try { api.setClientOption(playerId, "middleTextLower", ""); } catch (_) {}
+    try { if (typeof teleportToSpawn === "function") teleportToSpawn(playerId); else if (getSpawnPosition) { const p = getSpawnPosition(); api.setPosition(playerId, p); } else api.setPosition(playerId, [10, 18, -128]); } catch (_) { try { api.setPosition(playerId, [10, 18, -128]); } catch (_) {} }
+    // clear arrows déjà fait à l'entrée, mais au cas où
+    try { clearBossArrow(playerId); } catch (_) {}
+    arenaEntered.delete(String(playerId));
+  }
+
+  // ── Hooks ────────────────────────────────────────────────────────────
+  function handlePlayerJoin(playerId) {
+    if (nextBossTick === null) { scheduleNextBoss(currentTick); return; }
+    if (bossActive) {
+      try { scheduleTimeout(() => { try { sendPopupForPlayer(playerId); } catch (_) {} }, 1); } catch (_) { try { sendPopupForPlayer(playerId); } catch (_) {} }
+    }
+  }
   function handlePlayerLeave(playerId) {
     const pidStr = String(playerId);
     if (pendingRequests.has(pidStr)) {
@@ -224,166 +309,121 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       try { if (typeof api.deleteUiRequest === "function") api.deleteUiRequest(playerId, reqId); } catch (_) {}
       pendingRequests.delete(pidStr);
     }
-    if (playerArrow.has(pidStr)) {
-      playerArrow.delete(pidStr);
-    }
-    // Si plus personne, on NE reset pas le timer — il continue (comme un lobby qui se vide)
-    // Si on veut que le timer se fige quand 0 joueurs, décommenter :
-    // try { if (api.getPlayerIds && api.getPlayerIds().length === 0) nextBossTick = null; } catch(_) {}
+    if (playerArrow.has(pidStr)) playerArrow.delete(pidStr);
+    arenaEntered.delete(pidStr);
+    try { cancelRouletteFor(api, playerId); } catch (_) {}
   }
-
   function handleUiResponse(playerId, uiRequestId, response) {
     const pidStr = String(playerId);
     const expected = pendingRequests.get(pidStr);
     if (expected === undefined) return false;
     if (String(expected) !== String(uiRequestId)) return false;
-
     pendingRequests.delete(pidStr);
-
-    // response est truthy si Accept, falsy si Decline (selon doc Bloxd: boolean ou string)
     const accepted = !!response && response !== "declined" && response !== "no" && response !== false;
-
-    if (!accepted) {
-      try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.teleportDeclined, style: { color: "#aaaaaa" } }]); } catch (_) {}
-      return true;
-    }
-
-    // Accepté
+    if (!accepted) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.teleportDeclined, style: { color: "#aaaaaa" } }]); } catch (_) {} return true; }
     try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.teleportAccept, style: { color: "#55ff55" } }]); } catch (_) {}
-
-    // TP au spawn si en donjon (spec: "les joueurs dans un donjon ont une pop up qui leur demande si ils veulent être tp au spawn")
     const wasInDungeon = (() => { try { return !!isInDungeon(playerId); } catch (_) { return false; } })();
     if (wasInDungeon) {
-      try {
-        if (typeof teleportToSpawn === "function") {
-          teleportToSpawn(playerId);
-        } else if (getSpawnPosition) {
-          const pos = getSpawnPosition();
-          api.setPosition(playerId, pos);
+      try { if (typeof teleportToSpawn === "function") teleportToSpawn(playerId); else if (getSpawnPosition) { const pos = getSpawnPosition(); api.setPosition(playerId, pos); } } catch (_) {}
+      try { scheduleTimeout(() => { try { setBossArrow(playerId); } catch (_) {} }, 2); } catch (_) { try { setBossArrow(playerId); } catch (_) {} }
+    } else { setBossArrow(playerId); try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.alreadyAtSpawn, style: { color: "#55ff55" } }]); } catch (_) {} }
+    return true;
+  }
+  function handleBlockStand(playerId, x, y, z, blockName) {
+    if (!isOnBossPlatform(blockName, x, y, z)) return false;
+    if (!bossActive) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style: { color: "#aaaaaa" } }]); } catch (_) {} return true; }
+    try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.enteringArena, style: { color: BOSS_CONFIG.arrow.color, fontWeight: "bold" } }]); } catch (_) {}
+    try { clearBossArrow(playerId); } catch (_) {}
+    try { const dest = BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { try { api.log(`[Boss] arena teleport failed: ${e && e.message ? e.message : e}`); } catch (_) {} }
+    // track entered
+    arenaEntered.add(String(playerId));
+    // Si boss mob pas encore spawn, on le spawn maintenant (lazy)
+    try {
+      if (bossActive && !fightWon) {
+        const f = ensureFight();
+        if (!f.getBossMobId()) {
+          // petit délai pour que les joueurs chargent l'arène
+          scheduleTimeout(() => { try { f.spawnBossMob(); } catch (_) {} }, 10);
         }
-      } catch (_) {}
-      // Après TP, on met la flèche (le joueur est maintenant au spawn)
-      // petit délai pour laisser le TP s'appliquer
-      try {
-        scheduleTimeout(() => {
-          try { setBossArrow(playerId); } catch (_) {}
-        }, 2);
-      } catch (_) {
-        try { setBossArrow(playerId); } catch (_) {}
       }
-    } else {
-      // Déjà au spawn — juste flèche (spec)
-      setBossArrow(playerId);
-      try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.alreadyAtSpawn, style: { color: "#55ff55" } }]); } catch (_) {}
-    }
-
+    } catch (_) {}
     return true;
   }
 
-  function handleBlockStand(playerId, x, y, z, blockName) {
-    // Si pas de boss actif, rien à faire (mais on laisse worldCode gérer lobby/donjon normal)
-    if (!isOnBossPlatform(blockName, x, y, z)) return false;
-
-    if (!bossActive) {
-      try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style: { color: "#aaaaaa" } }]); } catch (_) {}
-      return true; // on a consommé le stand (c'est bien la plateforme boss)
-    }
-
-    // Boss actif + joueur sur plateforme -> entrée arène (placeholder)
-    try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.enteringArena, style: { color: BOSS_CONFIG.arrow.color, fontWeight: "bold" } }]); } catch (_) {}
-
-    // Flèche clean (on est arrivé)
-    try { clearBossArrow(playerId); } catch (_) {}
-
-    // TP placeholder vers arène
-    try {
-      const dest = BOSS_CONFIG.arena.insidePos;
-      api.setPosition(playerId, dest);
-      // On laisse le joueur en survivalAdventure (comme donjon) — pas de gamemode change pour V1
-    } catch (e) {
-      try { api.log(`[Boss] arena teleport failed: ${e && e.message ? e.message : e}`); } catch (_) {}
-    }
-
-    return true;
+  // Hook pour worldCode.onPlayerKilledMob
+  function handleMobKilled(playerId, mobId) {
+    if (!bossActive || fightWon) return false;
+    try { const f = ensureFight(); return f.handleMobKilled(playerId, mobId); } catch (_) { return false; }
   }
 
   function tick() {
     currentTick += 1;
-
     ensureScheduled();
-
-    if (!bossActive && nextBossTick !== null && currentTick >= nextBossTick) {
-      spawnBoss();
+    if (!bossActive && nextBossTick !== null && currentTick >= nextBossTick) spawnBoss();
+    if (bossActive && arenaCloseTick !== null && currentTick >= arenaCloseTick) closeBossArena("arena timeout");
+    // tick fight si actif
+    if (bossActive) {
+      try { const f = ensureFight(); f.tick(); } catch (_) {}
     }
-
-    if (bossActive && arenaCloseTick !== null && currentTick >= arenaCloseTick) {
-      closeBossArena("arena timeout");
-    }
-
-    // Ré-assert flèches tant que boss actif (sinon quest/tuto les écrasent)
     if (bossActive && currentTick % 40 === 0) {
-      for (const pidStr of [...playerArrow]) {
-        try { setBossArrow(pidStr); } catch (_) {}
-      }
+      for (const pidStr of [...playerArrow]) try { setBossArrow(pidStr); } catch (_) {}
     }
   }
 
   function getState() {
-    return {
-      currentTick,
-      nextBossTick,
-      bossActive,
-      bossSpawnTick,
-      bossType,
-      arenaCloseTick,
-      pendingRequests: Object.fromEntries(pendingRequests.entries()),
-      arrows: [...playerArrow],
-    };
+    const fightState = (() => { try { return fight ? fight.getStateFight() : null; } catch (_) { return null; } })();
+    return { currentTick, nextBossTick, bossActive, bossSpawnTick, bossType, arenaCloseTick, fightWon, arenaEntered: [...arenaEntered], pendingRequests: Object.fromEntries(pendingRequests.entries()), arrows: [...playerArrow], fight: fightState };
   }
 
-  // Pour tests : forcer un spawn / reset
   function forceSpawnForTest(type = "generic") {
     bossActive = true;
     bossSpawnTick = currentTick;
     bossType = type;
     arenaCloseTick = currentTick + BOSS_CONFIG.arenaOpenTicks;
+    fightWon = false;
     return getState();
   }
   function resetForTest() {
-    nextBossTick = null;
-    bossActive = false;
-    bossSpawnTick = null;
-    bossType = null;
-    arenaCloseTick = null;
-    currentTick = 0;
-    pendingRequests.clear();
-    playerArrow.clear();
+    nextBossTick = null; bossActive = false; bossSpawnTick = null; bossType = null; arenaCloseTick = null; currentTick = 0; fightWon = false; pendingRequests.clear(); playerArrow.clear(); arenaEntered.clear();
+    try { if (fight) fight.resetForTest(); } catch (_) {}
+    try { cancelAllRoulettes(api); } catch (_) {}
   }
   function setTickForTest(t) { currentTick = t; }
   function setNextBossTickForTest(t) { nextBossTick = t; }
 
+  // Debug helpers: spawn fight mob + trigger victory
+  function forceSpawnFightForTest() {
+    try { const f = ensureFight(); return f.spawnBossMob(); } catch (_) { return null; }
+  }
+  function forceVictoryForTest(playerIds) {
+    const ids = playerIds || (() => { try { return api.getPlayerIds ? api.getPlayerIds() : []; } catch (_) { return []; } })();
+    handleVictory(ids, ids[0] || null);
+  }
+
   return {
-    // lifecycle
     tick,
     handlePlayerJoin,
     handlePlayerLeave,
     handleUiResponse,
     handleBlockStand,
-    // actions
+    handleMobKilled,
     setBossArrow,
     clearBossArrow,
     sendPopupForPlayer,
     spawnBoss,
     closeBossArena,
     scheduleNextBoss,
-    // state
     getState,
     isBossActive: () => bossActive,
     getBossType: () => bossType,
-    // test helpers
+    getFight: () => ensureFight(),
+    giveRewardToPlayer,
+    returnToSpawn,
     forceSpawnForTest,
     resetForTest,
     setTickForTest,
     setNextBossTickForTest,
+    forceSpawnFightForTest,
+    forceVictoryForTest,
   };
 }

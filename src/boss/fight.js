@@ -1,0 +1,276 @@
+/**
+ * Boss — fight basique (spawn mob + HP + mort)
+ *
+ * Pour V1: un seul mob tanky à insidePos, pas de phases.
+ * - spawn via api.attemptSpawnMob
+ * - HP scaling via setMobSetting 1 tick après (queue comme dungeon loader)
+ * - mort détectée via onMobKilled hook (worldCode) OU via tick poll
+ * - participants: tous les joueurs dans l'arène au moment du spawn + entrants
+ */
+
+import { BOSS_CONFIG } from "./config.js";
+import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
+
+export const FIGHT_CONFIG = {
+  mobType: "Cave Golem",
+  baseMaxHealth: 800,
+  perPlayerHealth: 400,
+  baseDamage: 12,
+  baseSpeed: 0.9,
+  minHealth: 600,
+  maxHealth: 6000,
+  arenaRadius: 40,
+  despawnIfEmptyTicks: 20 * 60, // 60s sans joueur -> despawn
+};
+
+export function createBossFight({ api, getState, onVictory, onWipe }) {
+  let bossMobId = null;
+  let bossMobType = null;
+  let bossSpawnTick = null;
+  let pendingTuning = null; // { mobId, health }
+  let emptyTicks = 0;
+  let fightTick = 0;
+
+  function isInArena(api, playerId) {
+    try {
+      const p = api.getPosition(playerId);
+      if (!p || p.length < 3) return false;
+      const c = BOSS_CONFIG.arena.insidePos;
+      const dx = p[0] - c[0], dy = p[1] - c[1], dz = p[2] - c[2];
+      const r = BOSS_CONFIG.arena.radius ?? FIGHT_CONFIG.arenaRadius;
+      return dx * dx + dy * dy + dz * dz <= r * r + 25; // tolérance verticale
+    } catch (_) { return false; }
+  }
+
+  function countPlayersInArena() {
+    try {
+      const ids = api.getPlayerIds ? api.getPlayerIds() : [];
+      let n = 0;
+      for (const pid of ids) if (isInArena(api, pid)) n++;
+      return n;
+    } catch (_) { return 0; }
+  }
+
+  function getArenaPlayerIds() {
+    try {
+      const ids = api.getPlayerIds ? api.getPlayerIds() : [];
+      return ids.filter((pid) => isInArena(api, pid));
+    } catch (_) { return []; }
+  }
+
+  function computeHealth() {
+    const n = Math.max(1, countPlayersInArena() || 1);
+    // Si joueurs rejoignent après, on prend au moins 1; scaling max
+    const raw = FIGHT_CONFIG.baseMaxHealth + (n - 1) * FIGHT_CONFIG.perPlayerHealth;
+    return Math.max(FIGHT_CONFIG.minHealth, Math.min(FIGHT_CONFIG.maxHealth, raw));
+  }
+
+  function spawnBossMob() {
+    if (bossMobId) return bossMobId;
+    const pos = BOSS_CONFIG.arena.insidePos;
+    const x = pos[0], y = pos[1], z = pos[2];
+    let mobId = null;
+    try {
+      if (typeof api.attemptSpawnMob !== "function") {
+        api.log("[BossFight] attemptSpawnMob not available");
+        return null;
+      }
+      mobId = api.attemptSpawnMob(FIGHT_CONFIG.mobType, x, y, z, {});
+    } catch (e) {
+      api.log(`[BossFight] spawn failed: ${e && e.message ? e.message : e}`);
+      return null;
+    }
+    if (!mobId) {
+      api.log(`[BossFight] spawn returned null for ${FIGHT_CONFIG.mobType}`);
+      return null;
+    }
+    bossMobId = String(mobId);
+    bossMobType = FIGHT_CONFIG.mobType;
+    bossSpawnTick = fightTick;
+    emptyTicks = 0;
+
+    const health = computeHealth();
+    pendingTuning = { mobId: bossMobId, health };
+
+    // Applique tuning après 1 tick (mob doit exister)
+    try {
+      scheduleTimeout(() => applyTuning(), 1);
+    } catch (_) { applyTuning(); }
+
+    try { api.log(`[BossFight] spawned ${bossMobType} id=${bossMobId} hp=${health} at ${x},${y},${z}`); } catch (_) {}
+    try {
+      // Annonce dans l'arène
+      const ids = getArenaPlayerIds();
+      for (const pid of ids) {
+        try {
+          api.sendMessage(pid, [{ str: `Boss spawned: ${bossMobType}!`, style: { color: "#FF3B30", fontWeight: "bold" } }]);
+          // barre vie? on met middleText indicatif
+          api.setClientOption(pid, "middleTextUpper", [{ str: bossMobType, style: { color: "#FF3B30", fontWeight: "bold" } }]);
+          api.setClientOption(pid, "middleTextLower", [{ str: `HP ${health}`, style: { color: "#FFD700" } }]);
+          // clear après 2s
+          scheduleTimeout(() => {
+            try { api.setClientOption(pid, "middleTextUpper", ""); } catch (_) {}
+            try { api.setClientOption(pid, "middleTextLower", ""); } catch (_) {}
+          }, 40);
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    return bossMobId;
+  }
+
+  function applyTuning() {
+    if (!pendingTuning) return;
+    const { mobId, health } = pendingTuning;
+    pendingTuning = null;
+    try {
+      const curMax = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "maxHealth", true) : null;
+      if (Number.isFinite(curMax) && curMax > 0) {
+        // scale proportional
+        const factor = health / curMax;
+        if (factor !== 1) {
+          const doSet = (k, v) => { try { api.setMobSetting(mobId, k, v); } catch (_) {} };
+          doSet("maxHealth", Math.round(health));
+          doSet("initialHealth", Math.round(health));
+          // damage
+          try {
+            const curDmg = api.getMobSetting(mobId, "attackDamage", true);
+            if (Number.isFinite(curDmg)) doSet("attackDamage", Math.round(curDmg * 1.2 * 100) / 100);
+          } catch (_) {}
+          // speed
+          try {
+            const curSpd = api.getMobSetting(mobId, "baseWalkingSpeed", true);
+            if (Number.isFinite(curSpd)) {
+              doSet("baseWalkingSpeed", Math.round(curSpd * FIGHT_CONFIG.baseSpeed * 100) / 100);
+              doSet("baseRunningSpeed", Math.round((api.getMobSetting(mobId, "baseRunningSpeed", true) || curSpd) * FIGHT_CONFIG.baseSpeed * 100) / 100);
+            }
+          } catch (_) {}
+        }
+      } else {
+        // Fallback: set direct
+        try { api.setMobSetting(mobId, "maxHealth", Math.round(health)); } catch (_) {}
+        try { api.setMobSetting(mobId, "initialHealth", Math.round(health)); } catch (_) {}
+      }
+      api.log(`[BossFight] tuning applied hp=${health} for ${mobId}`);
+    } catch (e) {
+      try { api.log(`[BossFight] tuning failed: ${e && e.message ? e.message : e}`); } catch (_) {}
+    }
+  }
+
+  function despawnBoss(reason = "manual") {
+    if (!bossMobId) return;
+    const id = bossMobId;
+    bossMobId = null;
+    bossMobType = null;
+    bossSpawnTick = null;
+    pendingTuning = null;
+    try { if (typeof api.despawnMob === "function") api.despawnMob(id); } catch (_) {}
+    try { api.log(`[BossFight] despawned ${id} (${reason})`); } catch (_) {}
+  }
+
+  function handleMobKilled(playerId, mobId) {
+    if (!bossMobId) return false;
+    if (String(mobId) !== String(bossMobId)) return false;
+    // Victoire
+    const id = bossMobId;
+    bossMobId = null;
+    bossMobType = null;
+    bossSpawnTick = null;
+    pendingTuning = null;
+    try { api.log(`[BossFight] boss killed by ${playerId} id=${id}`); } catch (_) {}
+    // Participants = joueurs en arène au moment de la mort
+    const winners = getArenaPlayerIds();
+    // Si le killer n'est plus en arène mais a tué (ex: projectile), on l'inclut s'il est encore online
+    try {
+      const pidStr = String(playerId);
+      if (playerId && !winners.map(String).includes(pidStr)) {
+        const ids = api.getPlayerIds ? api.getPlayerIds() : [];
+        if (ids.map(String).includes(pidStr)) winners.push(playerId);
+      }
+    } catch (_) {}
+    try { if (typeof onVictory === "function") onVictory(winners, String(playerId)); } catch (_) {}
+    return true;
+  }
+
+  function isBossAlive() {
+    if (!bossMobId) return false;
+    try {
+      if (typeof api.getMobIds === "function") {
+        const ids = api.getMobIds() || [];
+        return ids.map(String).includes(String(bossMobId));
+      }
+    } catch (_) {}
+    // fallback: on considère vivant si on a un id
+    return true;
+  }
+
+  function tick() {
+    fightTick++;
+    // flush pending if needed (rare double)
+    if (pendingTuning && fightTick % 5 === 0) applyTuning();
+
+    if (!bossMobId) return;
+
+    // Vérifie si boss encore présent
+    if (!isBossAlive()) {
+      // Mort non détectée via onMobKilled (ex: despawn natif, ou kill sans hook)
+      // On considère victoire si despawn par mort (pas par timeout vide)
+      // On évite faux positif: si emptyTicks a déclenché despawn, on ne trigger pas victoire
+      // Ici c'est un poll — on check empty vs kill
+      // Simple: si plus de mob mais on n'a pas clear via empty, c'est une victoire
+      const wasEmptyDespawn = emptyTicks >= FIGHT_CONFIG.despawnIfEmptyTicks;
+      if (!wasEmptyDespawn) {
+        const id = bossMobId;
+        bossMobId = null;
+        bossMobType = null;
+        pendingTuning = null;
+        try { api.log(`[BossFight] boss missing (poll) id=${id}, treating as kill`); } catch (_) {}
+        const winners = getArenaPlayerIds();
+        try { if (typeof onVictory === "function") onVictory(winners, null); } catch (_) {}
+      } else {
+        bossMobId = null;
+        bossMobType = null;
+      }
+      return;
+    }
+
+    // Empty arena check
+    const n = countPlayersInArena();
+    if (n === 0) {
+      emptyTicks++;
+      if (emptyTicks >= FIGHT_CONFIG.despawnIfEmptyTicks) {
+        despawnBoss("empty arena");
+        try { if (typeof onWipe === "function") onWipe(); } catch (_) {}
+        emptyTicks = 0;
+      }
+    } else {
+      emptyTicks = 0;
+    }
+  }
+
+  function getStateFight() {
+    return { bossMobId, bossMobType, bossSpawnTick, fightTick, emptyTicks, pendingTuning: !!pendingTuning };
+  }
+
+  function resetForTest() {
+    if (bossMobId) try { if (typeof api.despawnMob === "function") api.despawnMob(bossMobId); } catch (_) {}
+    bossMobId = null; bossMobType = null; bossSpawnTick = null; pendingTuning = null; emptyTicks = 0; fightTick = 0;
+  }
+
+  function forceBossMobIdForTest(id) { bossMobId = String(id); bossMobType = FIGHT_CONFIG.mobType; }
+
+  return {
+    spawnBossMob,
+    despawnBoss,
+    handleMobKilled,
+    isBossAlive,
+    tick,
+    isInArena,
+    getArenaPlayerIds,
+    countPlayersInArena,
+    getStateFight,
+    getBossMobId: () => bossMobId,
+    resetForTest,
+    forceBossMobIdForTest,
+  };
+}

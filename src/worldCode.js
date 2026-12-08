@@ -1534,6 +1534,9 @@ function runDebugCommand(playerId, verb) {
     debugSay(playerId, `[dbg] Weapons: damage auto-updated (base x dealingMultiplier) + elemental abilities per set (Amethite burst, Magmasteel burn, Sanguine lifesteal...)`);
     return;
   }
+  if (verb === "boss" && args[1] === "force") { try { boss().spawnBoss(); debugSay(playerId, `[dbg] boss forced spawn`); } catch(e){ debugSay(playerId, `[dbg] boss force error: ${e && e.message ? e.message : e}`);} return; }
+  if (verb === "boss" && args[1] === "spawnfight") { try { const id=boss().forceSpawnFightForTest(); debugSay(playerId, `[dbg] fight mob id=${id||'null'}`);} catch(e){ debugSay(playerId, `[dbg] spawnfight error: ${e && e.message ? e.message : e}`);} return; }
+  if (verb === "boss" && args[1] === "win") { try { boss().forceVictoryForTest(); debugSay(playerId, `[dbg] boss victory forced`);} catch(e){ debugSay(playerId, `[dbg] win error: ${e && e.message ? e.message : e}`);} return; }
   if (verb === "boss") {
     try {
       const s = boss().getState();
@@ -1542,6 +1545,8 @@ function runDebugCommand(playerId, verb) {
       debugSay(playerId, `[dbg] boss active=${s.bossActive} type=${fmt(s.bossType)} tick=${s.currentTick} next=${fmt(s.nextBossTick)} (${minLeft}s left) spawn=${fmt(s.bossSpawnTick)} close=${fmt(s.arenaCloseTick)}`);
       debugSay(playerId, `[dbg] platform ${BOSS_CONFIG.platform.center.join(",")} ${BOSS_CONFIG.platform.block} arena=${BOSS_CONFIG.arena.insidePos.join(",")} pending=${Object.keys(s.pendingRequests).length} arrows=${s.arrows.length}`);
       if (s.bossActive) debugSay(playerId, `[dbg] Boss is up — step on ${BOSS_CONFIG.platform.block} at ${BOSS_CONFIG.platform.center.join(",")} to enter`);
+      if (s.fight) debugSay(playerId, `[dbg] fight mob=${fmt(s.fight.bossMobId)} entered=${(s.arenaEntered||[]).join(',') || 'none'}`);
+      debugSay(playerId, `[dbg] dbg boss force / spawnfight / win`);
     } catch(e){ debugSay(playerId, `[dbg] boss error: ${e && e.message ? e.message : e}`); }
     return;
   }
@@ -2998,6 +3003,8 @@ onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
  * dungeon — there are none, but a stale id could drift in — is ignored.
  */
 onPlayerKilledMob = (playerId, mobId) => {
+  // Boss d'abord — si c'est le boss, on déclenche la victoire et on évite les rewards donjon classiques
+  try { if (boss().handleMobKilled(playerId, mobId)) { try { track(playerId, "boss", "kill"); } catch(_){} return; } } catch(e) { reportErrorToOwner(e); }
   try { track(playerId, "combat", "kill"); } catch(_){}
   try { onQuestMobKilled(api, playerId); } catch(e) { reportErrorToOwner(e); }
   try {

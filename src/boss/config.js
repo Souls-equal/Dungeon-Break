@@ -59,6 +59,21 @@ export const BOSS_CONFIG = {
     title: "Boss Platform",
     color: "#FF3B30",
   },
+
+  // Combat basique (V1) — un mob tank
+  fight: {
+    mobType: "Cave Golem",
+    baseMaxHealth: 800,
+    perPlayerHealth: 400,
+    baseDamage: 12,
+    baseSpeed: 0.9,
+  },
+
+  // Roulette — timings ticks (20/s)
+  roulette: {
+    animTicks: 70,
+    holdTicks: 80,
+  },
 };
 
 export function isOnBossPlatform(blockName, x, y, z) {
