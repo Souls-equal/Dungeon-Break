@@ -30,7 +30,7 @@ export const FIGHT_CONFIG = {
   baseMaxHealth: 800,
   perPlayerHealth: 400,
   baseDamage: 12,
-  baseSpeed: 0.9,
+  baseSpeed: 1.35, // boosted so boss visibly traverses round arena (40r)
   minHealth: 600,
   maxHealth: 6000,
   arenaRadius: 40,
@@ -227,12 +227,23 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
             const curDmg = api.getMobSetting(mobId, "attackDamage", true);
             if (Number.isFinite(curDmg)) doSet("attackDamage", Math.round(curDmg * 1.2 * 100) / 100);
           } catch (_) {}
-          // speed
+          // speed — boosted for arena combat (boss must visibly move in 40r round room)
           try {
             const curSpd = api.getMobSetting(mobId, "baseWalkingSpeed", true);
             if (Number.isFinite(curSpd)) {
-              doSet("baseWalkingSpeed", Math.round(curSpd * FIGHT_CONFIG.baseSpeed * 100) / 100);
-              doSet("baseRunningSpeed", Math.round((api.getMobSetting(mobId, "baseRunningSpeed", true) || curSpd) * FIGHT_CONFIG.baseSpeed * 100) / 100);
+              // Boss speed floor: ensure at least 0.42 walk / 0.58 run even if base is low
+              const walk = Math.max(0.42, curSpd * 1.35);
+              const run = Math.max(0.58, (api.getMobSetting(mobId, "baseRunningSpeed", true) || curSpd * 1.2) * 1.35);
+              doSet("baseWalkingSpeed", Math.round(walk * 100) / 100);
+              doSet("baseRunningSpeed", Math.round(run * 100) / 100);
+              // Helpful for walkingToPosition / following if fallback is used
+              try { api.setMobSetting(mobId, "stoppingRadius", 1.2); } catch(_){}
+              try { api.setMobSetting(mobId, "minFollowingDistance", 2.0); } catch(_){}
+              try { api.setMobSetting(mobId, "maxFollowingDistance", 32); } catch(_){}
+            } else {
+              // If no base, set absolute combat speeds
+              doSet("baseWalkingSpeed", 0.44);
+              doSet("baseRunningSpeed", 0.62);
             }
           } catch (_) {}
         }
