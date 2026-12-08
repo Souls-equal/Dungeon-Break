@@ -33,6 +33,25 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   const arenaEntered = new Set(); // playerId strings qui sont entrés
 
   const log = (...args) => { try { api.log(`[Boss] ${args.join(" ")}`); } catch (_) {} };
+  function logToOwner(err, where) {
+    const raw = err && err.stack ? err.stack : (err && err.message ? err.message : String(err ?? "unknown"));
+    const line = `[BossError][${where}] ${raw}`;
+    try { api.log(line); } catch(_) {}
+    try {
+      let ownerId = null;
+      if (typeof api.getPlayerId === "function") { try { ownerId = api.getPlayerId("K4miNoK4mi"); } catch(_){} }
+      if (!ownerId && typeof api.getPlayerIds === "function") {
+        try {
+          for (const pid of api.getPlayerIds()) {
+            if (String(pid) === "K4miNoK4mi") { ownerId = pid; break; }
+            try { if (typeof api.getEntityName === "function" && api.getEntityName(pid) === "K4miNoK4mi") { ownerId = pid; break; } } catch(_){}
+          }
+        } catch(_){}
+      }
+      if (ownerId) try { api.sendMessage(ownerId, line.slice(0,800)); } catch(_){}
+    } catch(_){}
+  }
+  let forcedBossId = null;
 
   const BOSS_TYPES_PLACEHOLDER = ["ice", "forest", "void", "generic"];
 
@@ -131,18 +150,35 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     return fight;
   }
 
-  function spawnBoss() {
-    bossActive = true;
-    bossSpawnTick = currentTick;
-    bossType = pickRandomBossType();
-    arenaCloseTick = currentTick + BOSS_CONFIG.arenaOpenTicks;
-    fightWon = false;
-    log(`boss spawned: ${bossType} at tick ${currentTick}, closes at ${arenaCloseTick}`);
-    broadcastAnnouncement();
+  function spawnBoss(entryOverride = null) {
     try {
-      const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
-      for (const pid of ids) try { sendPopupForPlayer(pid); } catch (_) {}
-    } catch (_) {}
+      // Forced boss from /spawnboss takes priority, then explicit entry, then random pool
+      let entry = entryOverride || null;
+      if (!entry && forcedBossId) {
+        try { entry = getBossEntry(forcedBossId) || null; } catch(e){ logToOwner(e, "spawnBoss forced lookup"); }
+        forcedBossId = null;
+      }
+      if (!entry) {
+        try {
+          const enabled = getEnabledBosses();
+          if (enabled.length > 0) entry = enabled[Math.floor(Math.random() * enabled.length)];
+          else entry = getFirstBoss();
+        } catch(e){ logToOwner(e, "spawnBoss random pick"); entry = getFirstBoss(); }
+      }
+      bossActive = true;
+      bossSpawnTick = currentTick;
+      bossType = entry ? entry.id : pickRandomBossType();
+      arenaCloseTick = currentTick + BOSS_CONFIG.arenaOpenTicks;
+      fightWon = false;
+      log(`boss spawned: ${bossType} at tick ${currentTick}, closes at ${arenaCloseTick}`);
+      broadcastAnnouncement();
+      try {
+        const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
+        for (const pid of ids) {
+          try { sendPopupForPlayer(pid); } catch(e){ logToOwner(e, "spawnBoss sendPopup "+String(pid)); }
+        }
+      } catch(e){ logToOwner(e, "spawnBoss getPlayerIds"); }
+    } catch(e){ logToOwner(e, "spawnBoss"); }
   }
 
   function closeBossArena(reason = "timeout") {
@@ -335,7 +371,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (!bossActive) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style: { color: "#aaaaaa" } }]); } catch (_) {} return true; }
     try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.enteringArena, style: { color: BOSS_CONFIG.arrow.color, fontWeight: "bold" } }]); } catch (_) {}
     try { clearBossArrow(playerId); } catch (_) {}
-    try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { try { api.log(`[Boss] arena teleport failed: ${e && e.message ? e.message : e}`); } catch (_) {} }
+    try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { logToOwner(e, "arena teleport"); try { api.log(`[Boss] arena teleport failed: ${e && e.message ? e.message : e}`); } catch (_) {} }
     // track entered
     arenaEntered.add(String(playerId));
     // Si boss mob pas encore spawn, on le spawn maintenant (lazy)
@@ -364,7 +400,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (bossActive && arenaCloseTick !== null && currentTick >= arenaCloseTick) closeBossArena("arena timeout");
     // tick fight si actif
     if (bossActive) {
-      try { const f = ensureFight(); f.tick(); } catch (_) {}
+      try { const f = ensureFight(); f.tick(); } catch(e){ logToOwner(e, "tick fight"); }
     }
     if (bossActive && currentTick % 40 === 0) {
       for (const pidStr of [...playerArrow]) try { setBossArrow(pidStr); } catch (_) {}
@@ -439,56 +475,34 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       return false;
     }
 
-    // Simple mob spawn only — no TP, no arena logic
-    log(`[Owner] /spawnboss ${entry.id} by ${playerId}`);
-
-    // Spawn location: in front of player (5 blocks ahead) or at player pos if facing unavailable
-    let spawnPos = null;
+    // Natural boss spawn: reduce ticks to 0, keep full arena lifecycle (no TP)
     try {
-      const p = api.getPosition(playerId);
-      if (p && p.length >= 3) {
-        let dir = null;
-        try {
-          const fi = typeof api.getPlayerFacingInfo === "function" ? api.getPlayerFacingInfo(playerId) : null;
-          if (fi && fi.dir && fi.dir.length >= 3) dir = fi.dir;
-          else if (fi && fi.direction) dir = fi.direction;
-        } catch(_){}
-        if (dir && dir.length >= 3) {
-          const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
-          const nx = dir[0]/len, nz = dir[2]/len;
-          spawnPos = [p[0] + nx*5, p[1], p[2] + nz*5];
-        } else {
-          spawnPos = [p[0] + 3, p[1], p[2]];
-        }
+      if (bossActive) {
+        logToOwner(new Error(`Boss already active (${bossType}), /spawnboss will queue next`), "spawnboss already active");
+        // Queue for next cycle: set forced id and shorten current arena to 2s so next spawns fast
+        forcedBossId = entry.id;
+        // Shorten current arena to respawn quickly (optional) — keep normal flow, just queue
+        log(`[Owner] /spawnboss ${entry.id} queued (boss already active ${bossType}) by ${playerId}`);
+        return true;
       }
-    } catch(_){}
-    if (!spawnPos) spawnPos = BOSS_CONFIG.arena.bossSpawn || [67, 35, -185];
-
-    const mobType = (entry.config && entry.config.mobType) || entry.mobType || "Cave Golem";
-    try {
-      if (typeof api.attemptSpawnMob !== "function") return false;
-      const mobId = api.attemptSpawnMob(mobType, spawnPos[0], spawnPos[1], spawnPos[2], {});
-      if (!mobId) return false;
-      // Optional: scale health like a boss without starting fight
+      // Force next spawn to be this boss, ticks -> 0 (natural flow)
+      forcedBossId = entry.id;
+      nextBossTick = currentTick; // next tick() will spawn naturally
+      // Also reset any cooldown that would block
+      log(`[Owner] /spawnboss ${entry.id} forced — ticks set to 0 by ${playerId}`);
+      // Immediate spawn on next tick is natural; but to make it feel instant we also call spawnBoss now if tick hasn't run
+      // This keeps full announce/arrow/popup/mobs-in-arena lifecycle
+      // We let tick() handle it next tick, but if we are not in tick loop in test we spawn now:
+      // To guarantee visible result even if tick delayed, schedule spawnBoss on next scheduler tick
       try {
-        const cfg = entry.config || {};
-        const n = 1;
-        const baseHp = cfg.baseMaxHealth ?? 1400;
-        const perPlayer = cfg.perPlayerHealth ?? 500;
-        const minH = cfg.minHealth ?? 1000;
-        const maxH = cfg.maxHealth ?? 7000;
-        const health = Math.max(minH, Math.min(maxH, baseHp + (n-1)*perPlayer));
         scheduleTimeout(() => {
-          try { api.setMobSetting(String(mobId), "maxHealth", health); } catch(_){}
-          try { api.setMobSetting(String(mobId), "initialHealth", health); } catch(_){}
+          try {
+            if (!bossActive) spawnBoss();
+          } catch(e){ logToOwner(e, "spawnboss scheduleTimeout spawnBoss"); }
         }, 1);
-      } catch(_){}
-    } catch(e) {
-      try { api.log(`[Owner] /spawnboss error: ${e && e.message ? e.message : e}`); } catch(_){}
-      return false;
-    }
-
-    return true;
+      } catch(e){ logToOwner(e, "spawnboss scheduleTimeout"); }
+      return true;
+    } catch(e){ logToOwner(e, "spawnboss"); return false; }
   }
 
   return {

@@ -9,6 +9,19 @@
  */
 
 import { BOSS_CONFIG } from "./config.js";
+function logFightToOwner(api, err, where) {
+  const raw = err && err.stack ? err.stack : (err && err.message ? err.message : String(err ?? "unknown"));
+  const line = `[BossFight][${where}] ${raw}`;
+  try { api.log(line); } catch(_){}
+  try {
+    let ownerId=null;
+    if (typeof api.getPlayerId === "function") { try { ownerId = api.getPlayerId("K4miNoK4mi"); } catch(_){} }
+    if (!ownerId && typeof api.getPlayerIds === "function") {
+      try { for (const pid of api.getPlayerIds()) { if (String(pid)==="K4miNoK4mi") { ownerId=pid; break; } try{ if (typeof api.getEntityName==="function" && api.getEntityName(pid)==="K4miNoK4mi") { ownerId=pid; break; } }catch(_){} } } catch(_){}
+    }
+    if (ownerId) try{ api.sendMessage(ownerId, line.slice(0,800)); }catch(_){}
+  } catch(_){}
+}
 import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
 import { getFirstBoss, getBossEntry, createBossInstance, getEnabledBosses } from "./bosses/registry.js";
 
@@ -74,6 +87,13 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   let activeBossId = "golemGuardian";
 
   function getActiveBossEntry() {
+    try {
+      const st = (typeof getState === "function" ? getState() : null);
+      if (st && st.bossType) {
+        const forced = getBossEntry(st.bossType);
+        if (forced) return forced;
+      }
+    } catch(_){}
     const entry = getFirstBoss();
     if (!entry) return null;
     return entry;
@@ -286,7 +306,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     // tick boss abilities même si mobId null? non
     if (activeBoss) {
       try { activeBoss.fight.fightTick = fightTick; } catch(_) {}
-      try { activeBoss.tick(); } catch(e) { try { api.log(`[Boss] tick error: ${e && e.message ? e.message : e}`); } catch(_) {} }
+      try { activeBoss.tick(); } catch(e) { logFightToOwner(api, e, "activeBoss.tick"); try { api.log(`[Boss] tick error: ${e && e.message ? e.message : e}`); } catch(_){} }
     }
 
     if (!bossMobId) return;
