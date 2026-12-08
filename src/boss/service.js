@@ -439,54 +439,53 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       return false;
     }
 
-    // Si un boss est déjà actif, on le remplace (utile pour tests)
-    if (bossActive) {
-      try { api.sendMessage(playerId, [{ str: `Replacing active boss ${bossType} → ${entry.id}...`, style:{color:"#FFAA00"}}]); } catch(_) {}
-      try { if (fight) fight.despawnBoss("replaced by /spawnboss"); } catch(_) {}
-    }
-
-    // Active l'arène (comme spawnBoss mais avec type choisi)
-    bossActive = true;
-    bossSpawnTick = currentTick;
-    bossType = entry.id;
-    arenaCloseTick = currentTick + BOSS_CONFIG.arenaOpenTicks;
-    fightWon = false;
+    // Simple mob spawn only — no TP, no arena logic
     log(`[Owner] /spawnboss ${entry.id} by ${playerId}`);
 
-    // TP owner dans l'arène s'il n'y est pas déjà (confort)
+    // Spawn location: in front of player (5 blocks ahead) or at player pos if facing unavailable
+    let spawnPos = null;
     try {
-      const pos = api.getPosition(playerId);
-      const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.playerSpawn;
-      if (pos && center) {
-        const dx = pos[0]-center[0], dy = pos[1]-center[1], dz = pos[2]-center[2];
-        const dist2 = dx*dx+dy*dy+dz*dz;
-        const inArena = dist2 <= (BOSS_CONFIG.arena.radius * BOSS_CONFIG.arena.radius + 100);
-        if (!inArena) {
-          try {
-            const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos;
-            api.setPosition(playerId, dest);
-            try { api.sendMessage(playerId, [{ str: `Teleported to boss arena.`, style:{color:"#55FF55"}}]); } catch(_) {}
-          } catch(_) {}
+      const p = api.getPosition(playerId);
+      if (p && p.length >= 3) {
+        let dir = null;
+        try {
+          const fi = typeof api.getPlayerFacingInfo === "function" ? api.getPlayerFacingInfo(playerId) : null;
+          if (fi && fi.dir && fi.dir.length >= 3) dir = fi.dir;
+          else if (fi && fi.direction) dir = fi.direction;
+        } catch(_){}
+        if (dir && dir.length >= 3) {
+          const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+          const nx = dir[0]/len, nz = dir[2]/len;
+          spawnPos = [p[0] + nx*5, p[1], p[2] + nz*5];
+        } else {
+          spawnPos = [p[0] + 3, p[1], p[2]];
         }
       }
-    } catch(_) {}
+    } catch(_){}
+    if (!spawnPos) spawnPos = BOSS_CONFIG.arena.bossSpawn || [67, 35, -185];
 
-    // Annonce courte (owner only pour pas spam, mais on broadcast si tu veux)
-    try { api.sendMessage(playerId, [{ str: `Spawning boss: `, style:{color:"#AAAAAA"}}, { str: entry.name, style:{color: entry.color || "#FF3B30", fontWeight:"bold"}}, { str: ` (${entry.id})`, style:{color:"#888888"}}]); } catch(_) {}
-
-    // Spawn le mob après un petit délai pour laisser le TP charger
+    const mobType = (entry.config && entry.config.mobType) || entry.mobType || "Cave Golem";
     try {
-      scheduleTimeout(() => {
-        try {
-          const f = ensureFight();
-          const mid = f.spawnBossMob(entry.id);
-          if (!mid) {
-            try { api.sendMessage(playerId, [{ str: `Spawn failed for ${entry.id}`, style:{color:"#FF5555"}}]); } catch(_) {}
-          }
-        } catch(e) { try { api.sendMessage(playerId, [{str:`Spawn error: ${e && e.message ? e.message : e}`, style:{color:"#FF5555"}}]); } catch(_) {} }
-      }, 5);
-    } catch(_) {
-      try { const f = ensureFight(); f.spawnBossMob(entry.id); } catch(_) {}
+      if (typeof api.attemptSpawnMob !== "function") return false;
+      const mobId = api.attemptSpawnMob(mobType, spawnPos[0], spawnPos[1], spawnPos[2], {});
+      if (!mobId) return false;
+      // Optional: scale health like a boss without starting fight
+      try {
+        const cfg = entry.config || {};
+        const n = 1;
+        const baseHp = cfg.baseMaxHealth ?? 1400;
+        const perPlayer = cfg.perPlayerHealth ?? 500;
+        const minH = cfg.minHealth ?? 1000;
+        const maxH = cfg.maxHealth ?? 7000;
+        const health = Math.max(minH, Math.min(maxH, baseHp + (n-1)*perPlayer));
+        scheduleTimeout(() => {
+          try { api.setMobSetting(String(mobId), "maxHealth", health); } catch(_){}
+          try { api.setMobSetting(String(mobId), "initialHealth", health); } catch(_){}
+        }, 1);
+      } catch(_){}
+    } catch(e) {
+      try { api.log(`[Owner] /spawnboss error: ${e && e.message ? e.message : e}`); } catch(_){}
+      return false;
     }
 
     return true;
