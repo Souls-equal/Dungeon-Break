@@ -94,8 +94,8 @@ export const QUEST_TEMPLATES = [
   {
     id: "treasure_hunter",
     title: "Treasure Hunter",
-    description: (target) => `Open ${target} treasure chests`,
-    detail: (progress, target) => `${progress}/${target} chests`,
+    description: (target) => `Open ${target} crates`,
+    detail: (progress, target) => `${progress}/${target} crates`,
     type: "crate",
     baseTarget: 3,
     reward: (target) => ({
@@ -110,8 +110,8 @@ export const QUEST_TEMPLATES = [
   {
     id: "collector",
     title: "Collector",
-    description: (target) => `Loot ${target} ancient chests`,
-    detail: (progress, target) => `${progress}/${target} looted`,
+    description: (target) => `Loot ${target} crates`,
+    detail: (progress, target) => `${progress}/${target} crates looted`,
     type: "crate",
     baseTarget: 5,
     reward: (target) => ({
@@ -350,7 +350,7 @@ export const QUEST_TEMPLATES = [
     description: (target) => `Spend ${Math.round(target/20/60)} min in dungeons`,
     detail: (progress, target) => `${Math.floor(progress/20)}/${Math.floor(target/20)}s`,
     type: "time_played",
-    baseTarget: 12000, // 10 min = 600s = 12000 ticks
+    baseTarget: 6000, // 5 min = 300s = 6000 ticks (was 10 min, halved + dungeon-only)
     reward: (target) => ({
       gold: Math.round(target / 10),
       aura: Math.max(8, Math.round(target / 1000)),

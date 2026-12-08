@@ -8,12 +8,27 @@ import { CRAFTS } from "./config.js";
 import { VANILLA_CRAFTS } from "./vanilla.js";
 import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
 
+function isPlayerStillInGame(api, playerId) {
+  try {
+    if (typeof api.playerIsInGame === "function") return !!api.playerIsInGame(playerId);
+    if (typeof api.getPlayerIds === "function") {
+      const ids = api.getPlayerIds();
+      if (Array.isArray(ids)) return ids.includes(playerId) || ids.includes(String(playerId));
+    }
+  } catch (_) {}
+  return true;
+}
+
 export function registerCraftingRecipes(api, playerId) {
   if (!api || !playerId) return 0;
   if (typeof api.editItemCraftingRecipes !== "function") {
     try { api.log("[Crafting] editItemCraftingRecipes not available"); } catch (_) {}
     return 0;
   }
+  try {
+    if (/^-\d+$/.test(String(playerId))) return 0;
+  } catch (_) {}
+  if (!isPlayerStillInGame(api, playerId)) return 0;
   // 1) Hide all non-modded crafts so the player isn't overwhelmed
   //    api.removeItemCraftingRecipes(playerId, null) = remove all
   try {
@@ -21,7 +36,9 @@ export function registerCraftingRecipes(api, playerId) {
       api.removeItemCraftingRecipes(playerId, null);
     }
   } catch (e) {
-    try { api.log(`[Crafting] hide all failed: ${e && e.message ? e.message : e}`); } catch (_) {}
+    const msg = String(e && e.message ? e.message : e);
+    if (/not a player|not in game|mob/i.test(msg)) return 0;
+    try { api.log(`[Crafting] hide all failed: ${msg}`); } catch (_) {}
   }
 
   let ok = 0;
@@ -44,12 +61,19 @@ export function registerCraftingRecipes(api, playerId) {
   let index = 0;
   const BATCH = 20;
   function flushBatch() {
+    // Abort if player left / id now a mob — prevents "-18738 not a player" spam on rapid join/leave
+    try {
+      if (/^-\d+$/.test(String(playerId))) return;
+      if (!isPlayerStillInGame(api, playerId)) return;
+    } catch (_) { return; }
     for (let batchCount = 0; batchCount < BATCH && index < entries.length; batchCount += 1, index += 1) {
       const [result, recipes] = entries[index];
       try {
         api.editItemCraftingRecipes(playerId, result, recipes);
         ok += 1;
       } catch (e) {
+        const msg = String(e && e.message ? e.message : e);
+        if (/not a player|not in game|mob/i.test(msg)) return;
         // Fallback: try Workbench if Artisan Bench failed, and simplify requires
         let recovered = false;
         try {
@@ -73,7 +97,8 @@ export function registerCraftingRecipes(api, playerId) {
           } catch (_) {}
         }
         if (!recovered) {
-          try { api.log(`[Crafting] failed ${result}: ${e && e.message ? e.message : e}`); } catch (_) {}
+          if (/not a player|not in game|mob/i.test(msg)) return;
+          try { api.log(`[Crafting] failed ${result}: ${msg}`); } catch (_) {}
         }
       }
     }

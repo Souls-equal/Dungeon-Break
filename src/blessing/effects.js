@@ -31,6 +31,7 @@ export const BASE_CLIENT_OPTIONS = Object.freeze({
   runningSpeed: 7,
   walkingSpeed: 4,
   healthRegenAmount: 0.05,
+  luck: 0,
 });
 
 /**
@@ -38,6 +39,12 @@ export const BASE_CLIENT_OPTIONS = Object.freeze({
  * reach immunity. Written here because this is where it is enforced.
  */
 export const DAMAGE_TAKEN_FLOOR = 0.6;
+
+/**
+ * Luck cap: 30% max — blessings giving Luck are rare and increase very little.
+ * At cap, rare loot/key chances are ~30% better. ~10x +3% blessings to cap.
+ */
+export const LUCK_CAP = 0.30;
 
 /** The options the world derives from others rather than setting directly. */
 const DERIVED_OPTIONS = ["runningSpeed", "walkingSpeed"];
@@ -117,6 +124,7 @@ const RUN_BONUS_OPTIONS = {
   reduction: "receivingDamageMultiplier",
   speed: "speedMultiplier",
   maxHealth: "maxHealth",
+  luck: "luck",
 };
 
 /** Adds every blessing of a list to a fresh accumulator. */
@@ -151,6 +159,7 @@ export function optionsFor(bonuses, base = {}) {
     let value = roundOption(baseline + (Number.isFinite(add[option]) ? add[option] : 0));
     if (Number.isFinite(floors[option])) value = Math.max(floors[option], value);
     if (option === "receivingDamageMultiplier") value = Math.max(DAMAGE_TAKEN_FLOOR, value);
+    if (option === "luck") value = Math.min(LUCK_CAP, Math.max(0, value));
     options[option] = value;
   }
 
@@ -323,6 +332,8 @@ export function permanentSummary(counts) {
   if (dealt !== 0) parts.push(`+${dealt}% damage dealt`);
   const speed = roundOption((options.speedMultiplier || 1) - 1);
   if (speed !== 0) parts.push(`+${speed} speed`);
+  const luck = roundOption(options.luck || 0);
+  if (luck !== 0) parts.push(`+${Math.round(luck*100)}% Luck`);
   return `${total} permanent${parts.length > 0 ? ` · ${parts.join(" · ")}` : ""}`;
 }
 

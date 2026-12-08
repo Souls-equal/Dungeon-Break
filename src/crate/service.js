@@ -436,6 +436,17 @@ function playerIdFallback(api, chestPos) {
   return undefined;
 }
 
+export function luckAirFactor(luck) {
+  const v = Number.isFinite(luck) ? luck : 0;
+  return Math.max(0.7, 1 - v); // 30% Luck -> 30% less empty slots
+}
+export function luckAmountBonus(luck) {
+  const v = Number.isFinite(luck) ? luck : 0;
+  if (v <= 0) return 0;
+  // Up to +30% chance to roll +1 amount when amount>1
+  return Math.min(0.3, v);
+}
+
 export function generateChest(api, playerId, chestPos, rarity, random = Math.random) {
   if (isChestLocked(api, chestPos, playerId)) {
     const data = getChestData(api, chestPos);
@@ -484,14 +495,27 @@ export function generateChest(api, playerId, chestPos, rarity, random = Math.ran
   // Fill all 36 slots (Bloxd chests are 36, not 27). Use 3-arg form for Air, 4-arg for items (no playerId) to avoid large args.
   const effArr = normalizeChestPos(effectivePos);
   const fillPos = effArr ? [effArr.x, effArr.y, effArr.z] : effectivePos;
+  // Luck: reduce empty slots and boost amount slightly (cap 0.3)
+  let luck = 0;
+  try {
+    const d = typeof api.getPlayerDbValue === "function" ? api.getPlayerDbValue(playerId, "blessingLuck") : 0;
+    if (Number.isFinite(d)) luck = d;
+    else if (d && Number.isFinite(d.luck)) luck = d.luck;
+  } catch(_){}
+  // also check client option cache if set via effects
+  try { if (api._luckCache && Number.isFinite(api._luckCache[String(playerId)])) luck = api._luckCache[String(playerId)]; } catch(_){}
+  const airF = luckAirFactor(luck);
+  const amtBonus = luckAmountBonus(luck);
   for (let i = 0; i < CHEST_SLOT_COUNT; i++) {
-    if (random() * 100 < AIR_CHANCE[rarity]) {
+    const airChance = (AIR_CHANCE[rarity] ?? 50) * airF;
+    if (random() * 100 < airChance) {
       try { api.setStandardChestItemSlot(fillPos, i, "Air"); } catch (_) {}
       continue;
     }
     const item = getWeightedRandomItem(rarity, random);
     if (!item) continue;
-    const amount = getAmountForItem(item, random);
+    let amount = getAmountForItem(item, random);
+    if (amtBonus > 0 && amount >= 1 && random() < amtBonus) amount += 1;
     try { api.setStandardChestItemSlot(fillPos, i, item.name, amount); } catch (_) {}
   }
   try { api.sendMessage(playerId, [{str:`${rarity}`, style:{color:"#55ff55"}}, {str:" crate opened", style:{color:"#aaaaaa"}}]); } catch(_) { try { api.sendMessage(playerId, "Chest opened (" + rarity + ")!"); } catch(_){} }
