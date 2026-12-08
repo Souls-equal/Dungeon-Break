@@ -296,34 +296,38 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     const name = reward.name;
     const amount = 1;
 
-    // Give — robust fallback chain, logs to owner on failure
+    // Give — always inventory + physical drop (else-if was skipping drop when giveItem existed but custom name silent no-op)
     let gave=false;
     let giveErr=null;
     try { api.log(`[Boss] give attempt ${pidStr} ${name}`); } catch(_){}
+    const tryGive = (fnName, fn) => {
+      try { fn(); gave=true; try{api.log(`[Boss] gave via ${fnName} ${pidStr} ${name}`);}catch(_){} return true; } catch(e){ giveErr=e; try{api.log(`[Boss] ${fnName} threw ${pidStr} ${name}: ${e&&e.message?e.message:e}`);}catch(_){} return false; }
+    };
+    if (typeof api.giveItem === "function") tryGive("giveItem", () => api.giveItem(playerId, name, amount));
+    if (!gave && typeof api.giveItemStack === "function") tryGive("giveItemStack", () => api.giveItemStack(playerId, name, amount));
+    if (!gave && typeof api.giveItemToPlayer === "function") tryGive("giveItemToPlayer", () => api.giveItemToPlayer(playerId, name, amount));
+    if (!gave && typeof api.addItemToInventory === "function") tryGive("addItemToInventory", () => api.addItemToInventory(playerId, name, amount));
+    // Always drop physically too — guarantees visible reward
     try {
-      if (typeof api.giveItem === "function") { api.giveItem(playerId, name, amount); gave=true; try{api.log(`[Boss] gave via giveItem ${pidStr} ${name}`);}catch(_){} }
-      else if (typeof api.giveItemStack === "function") { api.giveItemStack(playerId, name, amount); gave=true; try{api.log(`[Boss] gave via giveItemStack ${pidStr} ${name}`);}catch(_){} }
-      else if (typeof api.giveItemToPlayer === "function") { api.giveItemToPlayer(playerId, name, amount); gave=true; }
-      else if (typeof api.addItemToInventory === "function") { api.addItemToInventory(playerId, name, amount); gave=true; }
-      else if (typeof api.createItemDrop === "function") {
+      if (typeof api.createItemDrop === "function") {
         const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
-        if (pos) api.createItemDrop(pos[0], pos[1]+1, pos[2], name, amount, false);
-        else api.createItemDrop(0,0,0, name, amount, false);
-        gave=true;
-      } else if (typeof api.setItemSlot === "function") {
-        for (let i=0;i<60;i++){ try{ const it=api.getItemSlot(playerId,i); if(!it||!it.name||it.name==="Air"){ api.setItemSlot(playerId,i,name,amount); gave=true; break; } }catch(_){} }
+        const p = pos || [67.5, 37, -160.5];
+        try { api.createItemDrop(p[0], p[1], p[2], name, amount, false); try{api.log(`[Boss] physical drop ${pidStr} ${name} at ${p.join(",")}`);}catch(_){} gave=true; }
+        catch(e){ try{api.log(`[Boss] drop threw ${pidStr}: ${e&&e.message?e.message:e}`);}catch(_){} }
       }
-    } catch(e){ giveErr=e; try{ api.log(`[Boss] give threw ${pidStr} ${name}: ${e&&e.message?e.message:e}`);}catch(_){} try{ logToOwner(e, `give ${pidStr} ${name}`);}catch(_){} }
+    } catch(_){}
     if (!gave) {
       try{ logToOwner(giveErr||new Error(`give failed no API for ${name}`), `giveReward ${pidStr} ${name}`); }catch(_){}
       try{ api.log(`[Boss] give failed ${pidStr} ${name}: ${giveErr? (giveErr.message||String(giveErr)) : "no giveItem API"}`); }catch(_){}
       try{
-        if (typeof api.createItemDrop === "function") {
+        const fb = "Diamond Sword";
+        if (typeof api.giveItem === "function") api.giveItem(playerId, fb, 1);
+        else if (typeof api.createItemDrop === "function") {
           const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : [0,18,0];
-          api.createItemDrop(pos[0], pos[1]+1, pos[2], name, amount, false);
-          gave=true; try{api.log(`[Boss] gave via fallback drop ${pidStr} ${name}`);}catch(_){}
+          api.createItemDrop(pos[0], pos[1]+1, pos[2], fb, 1, false);
         }
-      }catch(e){ try{api.log(`[Boss] fallback drop failed ${pidStr}: ${e&&e.message?e.message:e}`);}catch(_){} }
+        try{api.log(`[Boss] fallback Diamond Sword for ${pidStr} after ${name} fail`);}catch(_){}
+      }catch(e){ try{api.log(`[Boss] fallback failed ${pidStr}: ${e&&e.message?e.message:e}`);}catch(_){} }
     } else {
       try{ api.log(`[Boss] give success ${pidStr} ${name} effective=${reward.effectiveDamage}`);}catch(_){}
     }
