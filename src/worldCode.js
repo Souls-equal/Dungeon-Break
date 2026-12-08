@@ -21,7 +21,7 @@ import {
   setTimeout as scheduleTimeout,
   step as stepScheduler,
 } from "./utils/scheduler.js";
-import { track, Analytics } from "./utils/analytics.js";
+import { track } from "./utils/analytics.js";
 import { DIFFICULTIES, DUNGEON_CONFIG, difficultyForPadBlock, priceForDifficulty, formatGold, UNLOCK_CURRENCY, UNLOCK_DB_KEY, DUNGEON_PRICES, mobAuraFor } from "./dungeon/config.js";
 import { LOBBY_POSITION, createDungeonService } from "./dungeon/service.js";
 import { isChestBlock } from "./dungeon/loot.js";
@@ -59,11 +59,14 @@ import { applyItemStats } from "./crafting/itemStats.js";
 import { tickCombatFx, onWeaponHit, onArmorHit, tickArmorShimmer, forgetPlayer as forgetCombatFx } from "./combatFx/service.js";
 import { refreshWeaponStats, tickWeapons, onMobKilled, forgetPlayer as forgetWeaponAbility, markEntityDeleted, onThrowableUsed, onCollision as onWeaponCollision, onCrouchChange as onNovaCrouchChange, tryNovaLaser, isNovaCrouching, tryNovaCrescent } from "./weapons/service.js";
 import { parseWeaponInfo } from "./combatFx/service.js";
-import { initQuestSystem, onQuestPlayerJoin, onQuestTick, onQuestMobKilled, onQuestCrateOpened, onQuestDamageDealt, onQuestDamageTaken, onQuestDungeonEntered, onQuestRoomDiscovered, onQuestMobDespawned, onQuestEntityDeleted, onQuestPlayerLeave, onQuestInteract, onQuestClickNear } from "./quest/service.js";
+import { initQuestSystem, onQuestPlayerJoin, onQuestTick, onQuestMobKilled, onQuestCrateOpened, onQuestDamageDealt, onQuestDamageTaken, onQuestDungeonEntered, onQuestRoomDiscovered, onQuestMobDespawned, onQuestEntityDeleted, onQuestPlayerLeave, onQuestInteract, onQuestClickNear, needsQuestArrow } from "./quest/service.js";
 import { QUEST_NPC_POS } from "./quest/config.js";
 import { onDamaged as onArmorDamaged, onDealingDamage as onArmorDealingDamage, onMobKilled as onArmorMobKilled, tick as tickArmors, forgetPlayer as forgetArmorAbility, getTemporaryDefense as armorTempDefense, refreshArmorDescriptions, getArmorLevel as getArmorLevelForHeat } from "./armor/service.js";
 import { shouldRunTutorial, onTutorialJoin, onTutorialCrateOpened, onTutorialDungeonEntered, tickTutorialHighlight } from "./tutorial/service.js";
 import { refreshPassShop, initPassForPlayer, onPassBought, forgetPass } from "./pass/service.js";
+import { ROOM_EVENTS, tickRoomEvents } from "./dungeon/events.js";
+import { BOSS_CONFIG, isOnBossPlatform } from "./boss/config.js";
+import { createBossService } from "./boss/service.js";
 const OWNER_NAME = "K4miNoK4mi";
 function getOwnerId() {
   if (typeof api.getPlayerId === "function") {
@@ -96,13 +99,22 @@ function safeSendMessage(playerId, message) {
   return api.sendMessage(playerId, message);
 }
 
+// Discord header & periodic save - inline str/icon, no helpers (used once)
+let $t = 0;
+function applyDiscordHeader(playerId){ try{ api.setClientOptions(playerId, { ambientLightColourOverride: "#083783", canRecordReplays: true, droppedItemScale: 1.6, headerChips: [ { content: [{ str: "Discord:", style: { color: "#5865F2", fontWeight: "bold" } }, { str: " discord.gg/7WGjmPHZrS ", style: { color: "#CBD5E1" } }, { icon: "fa-solid fa-brands fa-discord", style: { color: "#7DD3FC" } }, { str: " Join Now!", style: { color: "#FFD700", fontWeight: "bold" } }], showBackground: true } ], hideCoordinates: false, lightingOverride: true }); }catch(_){} }
+let doPeriodicSave = () => { $t++; if($t % 2 == 0){ const msgs = [{ icon: "fa-solid fa-brands fa-discord", style: { color: "#7DD3FC" } }, { str: " Found a bug or a glitch? Tell us on the Discord: ", style: { color: "#FFD700" } }, { str: "discord.gg/7WGjmPHZrS", style: { color: "#7DD3FC", fontWeight: "bold" } }, { str: ".", style: { color: "#FFD700" } }]; try{ api.broadcastMessage(msgs); }catch(_){ try{ const ids = typeof api.getPlayerIds==="function"?api.getPlayerIds():[]; for(const pid of ids) try{ api.sendMessage(pid, msgs); }catch(_){} }catch(_){} } } };
+
 const LOBBY_CONFIG = {
-  countdownSeconds: 5,
+  countdownSeconds: 8,
   ticksPerSecond: 20,
   // Bloxd starts the new block callback before stopping the old one, so a player
   // crossing two pads of the same colour would otherwise restart the countdown.
   padSwitchGraceTicks: 2,
 };
+
+// Lobby limits: 10 via Quick Play, 16 via friend join
+function applyLobbyLimits(){ try{ if(typeof api.setMaxPlayers==="function") api.setMaxPlayers(10,16); }catch{} }
+try{ applyLobbyLimits(); }catch{}
 
 // Gold unlock for dungeons (cstm_smp_gold via Market Place plugin)
 function getGoldAmount(playerId) {
@@ -153,6 +165,21 @@ function isUnlocked(playerId, difficulty) {
 const MSG_COLORS = { gold:"#ffd700", green:"#55ff55", red:"#ff5555", gray:"#aaaaaa", white:"#ffffff", aqua:"#55ffff" };
 function cStr(text, color) { return { str: text, style:{color} }; }
 
+function giveGold(playerId, amount) {
+  if (!amount || amount <= 0) return true;
+  try {
+    if (typeof api.giveCurrencyAmount === "function") {
+      api.giveCurrencyAmount(playerId, UNLOCK_CURRENCY, amount);
+      return true;
+    }
+    if (typeof api.setCurrencyAmount === "function" && typeof api.getCurrencyAmount === "function") {
+      const cur = Number(api.getCurrencyAmount(playerId, UNLOCK_CURRENCY) || 0);
+      api.setCurrencyAmount(playerId, UNLOCK_CURRENCY, cur + amount);
+      return true;
+    }
+  } catch(e){ reportErrorToOwner(e); }
+  return false;
+}
 function ensureUnlockedOrPay(playerId, difficulty) {
   const d = typeof difficulty === "object" && difficulty.id ? difficulty : null;
   if (!d) return false;
@@ -246,6 +273,56 @@ function tickSpawnCheck() {
   for (const pid of [...spawnMode.keys()]) syncPlayerSpawnState(pid);
 }
 
+// Lobby quest arrow — yellow arrow to Quest NPC when no quest or quest finished, only at spawn, never overrides tutorial
+function refreshLobbyQuestArrow(playerId) {
+  try {
+    if (!isAtSpawn(playerId)) {
+      // left spawn (entered dungeon) → clear quest arrow
+      try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", null); } catch(_){}
+      try { if (typeof api.clearDirectionArrow === "function") api.clearDirectionArrow(playerId, "quest-npc"); } catch(_){}
+      return;
+    }
+    // Tutorial has priority — it already manages groundArrowPath (red/green)
+    try { if (shouldRunTutorial(api, playerId)) return; } catch(_){}
+    let need = false;
+    try { need = needsQuestArrow(api, playerId); } catch(_){}
+    if (need) {
+      // yellow arrow to Quest NPC — stays until quest taken or claimed and new quest not needed
+      try {
+        if (typeof api.setClientOption === "function") {
+          api.setClientOption(playerId, "groundArrowPath", { colour: "yellow", target: QUEST_NPC_POS });
+        }
+      } catch(_){}
+      // also set direction arrow for clients that support it (more visible)
+      try {
+        if (typeof api.setDirectionArrow === "function") {
+          api.setDirectionArrow(playerId, "quest-npc", QUEST_NPC_POS, [{ str: "Quest NPC", style:{color:"#ffff55"}}], true, { color: "#ffff00" });
+        }
+      } catch(_){}
+    } else {
+      // quest active and not completed → clear quest arrow only if it was ours
+      try {
+        if (typeof api.setClientOption === "function") {
+          api.setClientOption(playerId, "groundArrowPath", null);
+        }
+      } catch(_){}
+      try { if (typeof api.clearDirectionArrow === "function") api.clearDirectionArrow(playerId, "quest-npc"); } catch(_){}
+    }
+  } catch(_){}
+}
+function tickLobbyQuestArrows() {
+  try {
+    const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
+    for (const pid of ids) {
+      try { refreshLobbyQuestArrow(pid); } catch(_){}
+    }
+  } catch(_){}
+}
+function clearLobbyQuestArrow(playerId) {
+  try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", null); } catch(_){}
+  try { if (typeof api.clearDirectionArrow === "function") api.clearDirectionArrow(playerId, "quest-npc"); } catch(_){}
+}
+
 // One service for the whole world: two players in the same level see the same
 // rooms, because there is one level, not one per player.
 let dungeonService = null;
@@ -261,27 +338,58 @@ function service() {
           // A logging failure must never break a build.
         }
       },
-      onRoomDiscovered: (playerId, chunkX, chunkZ, difficulty) => {
+      onRoomDiscovered: (playerId, chunkX, chunkZ, difficulty, roomData) => {
         try { onQuestRoomDiscovered(api, playerId); } catch(e) { reportErrorToOwner(e); }
-        try { track(playerId, "dungeon", "room_discover", { gameCategoryId: difficulty ? difficulty.id : null }); } catch(_){}
+
         try {
           const newly = ranks().recordRoom(playerId);
           if (newly && newly.length) handleRankUnlocks(playerId, newly);
         } catch(e) { reportErrorToOwner(e); }
-        // particules room clear: anneau + burst
+        // Exemple d'event : roomData.eventId === "lavaTrap" vient du coin [0,0,0] de la salle
+        // (posé soit dans templates.js, soit directement sur le chunk template via setBlockData).
+        // On n'affiche des particules QUE pour les salles qui le demandent — plus de particule générique trompeuse.
         try {
-          const col = difficulty ? (DIFFICULTY_COLOR[difficulty.id] || "#FFD700") : "#FFD700";
-          const cx = chunkX * 32 + 16;
-          const cz = chunkZ * 32 + 16;
-          // y from player pos or difficulty floor
-          let y = 0;
-          try { const p = api.getPosition(playerId); if(p) y = p[1]; } catch(e) { reportErrorToOwner(e); }
-          spawnParticles(api, [cx, y+0.5, cz], PRESETS.roomClear(col), { radius: 1.2, height: 1.2 });
+          if (roomData && roomData.eventId) {
+            const cfg = ROOM_EVENTS[roomData.eventId];
+            if (cfg) {
+              const cx = chunkX * 32 + 16, cz = chunkZ * 32 + 16;
+              let y = 0; try { const p = api.getPosition(playerId); if(p) y = p[1]; } catch(_){}
+              const col = cfg.particleColor || DIFFICULTY_COLOR[difficulty.id] || "#FF4400";
+              // burst d'entrée : anneau au centre, bien visible même avec murs bas
+              if (cfg.eventId === "lavaTrap" || cfg.label.includes("Lava")) {
+                // réutilise un preset existant (magma) pour l'exemple — remplace par ton preset si tu veux
+                spawnParticles(api, [cx, y+0.5, cz], PRESETS.magmaBurn(), { radius: 1.0, height: 1.0 });
+              } else {
+                spawnParticles(api, [cx, y+0.5, cz], PRESETS.roomClear(col), { radius: 1.0, height: 1.0 });
+              }
+              if (cfg.message) api.sendMessage(playerId, [{str: cfg.message, style:{color: cfg.messageColor || "#ff5500"}}]);
+            }
+          }
         } catch(e) { reportErrorToOwner(e); }
       },
     });
   }
   return dungeonService;
+}
+
+// -------------------------------------------------------------- boss --
+let bossService = null;
+function boss() {
+  if (!bossService) {
+    bossService = createBossService({
+      api,
+      isInDungeon: (pid) => { try { return service().inDungeon(pid); } catch(_) { return false; } },
+      teleportToSpawn: (pid) => {
+        try { service().teleportToSpawn(pid); } catch(_) { try { api.setPosition(pid, LOBBY_POSITION); } catch(_){} }
+        try { spawnMode.set(String(pid), true); } catch(_){}
+        try { ensureSurvivalGamemode(pid); } catch(_){}
+        try { applyBlessingOptions(pid, baseClientOptions()); } catch(_){}
+        try { applyMusic(pid); } catch(_){}
+      },
+      getSpawnPosition: () => LOBBY_POSITION,
+    });
+  }
+  return bossService;
 }
 
 // -------------------------------------------------------------- music --
@@ -444,17 +552,49 @@ function completeLobbyCountdown(playerIdOrGroup, countdownMaybe) {
     lobbyGroups[difficulty.id].clear();
   }
 
+  // Team creation for co-op revive: all members share same origin
+  let teamIdForGroup = null;
+  let sharedOrigin = null;
+  // Try to get origin from first member that will enter; we will capture after first entry
   for (const pid of membersSnapshot) {
+    // guard: if player already in dungeon (multiple lobby timers bug or re-entry), skip second TP
+    try { if (service().inDungeon(pid)) { removePlayerFromAllLobbyGroups(pid); continue; } } catch(_){}
+    // clean lobby state for this player before TP (so no lingering timers)
+    try { removePlayerFromAllLobbyGroups(pid); } catch(_){}
     try {
-      const entered = service().enterDifficulty(pid, difficulty, (diff, landing)=>{
-        try {
-          const col = DIFFICULTY_COLOR[diff.id] || "#FFD700";
-          spawnParticles(api, landing, PRESETS.entryVortex(col), { radius: 0.6, height: 3.5 });
-        } catch(e) { reportErrorToOwner(e); }
-      });
+      let entered = null;
+      if (!teamIdForGroup) {
+        entered = service().enterDifficulty(pid, difficulty, (diff, landing)=>{
+          try {
+            const col = DIFFICULTY_COLOR[diff.id] || "#FFD700";
+            spawnParticles(api, landing, PRESETS.entryVortex(col), { radius: 0.6, height: 3.5 });
+          } catch(e) { reportErrorToOwner(e); }
+        });
+        if (entered) {
+          try { sharedOrigin = service().getOriginForPlayer(pid, difficulty); } catch(_){}
+          try { teamIdForGroup = createTeamForLobby(membersSnapshot, difficulty, sharedOrigin); } catch(_){}
+        }
+      } else {
+        // subsequent members use same origin if available
+        if (sharedOrigin && typeof service().enterDifficultyWithOrigin === "function") {
+          entered = service().enterDifficultyWithOrigin(pid, difficulty, sharedOrigin, (diff, landing)=>{
+            try {
+              const col = DIFFICULTY_COLOR[diff.id] || "#FFD700";
+              spawnParticles(api, landing, PRESETS.entryVortex(col), { radius: 0.6, height: 3.5 });
+            } catch(e) { reportErrorToOwner(e); }
+          });
+        } else {
+          entered = service().enterDifficulty(pid, difficulty, (diff, landing)=>{
+            try {
+              const col = DIFFICULTY_COLOR[diff.id] || "#FFD700";
+              spawnParticles(api, landing, PRESETS.entryVortex(col), { radius: 0.6, height: 3.5 });
+            } catch(e) { reportErrorToOwner(e); }
+          });
+        }
+      }
       if (entered) {
         try { onQuestDungeonEntered(api, pid); } catch(e) { reportErrorToOwner(e); }
-        try { track(pid, "dungeon", "enter", { gameCategoryId: difficulty ? difficulty.id : null }); Analytics.padUse(pid, difficulty ? difficulty.id : null); } catch(_){}
+
         spawnMode.set(String(pid), false);
         ensureSurvivalGamemode(pid);
         applyBlessingOptions(pid, baseClientOptions());
@@ -504,10 +644,26 @@ function startLobbyCountdown(playerId, x, y, z, difficulty) {
   const key = padKey(x, y, z);
   let state = playerPadState[pidStr];
 
-  // switching difficulty -> leave old group
+  // switching difficulty -> leave old group completely (bug fix: walking over many colors without ground must not keep multiple timers)
   if (state && state.difficulty.id !== difficulty.id) {
-    // remove pad from old difficulty group
-    handlePadLeave(playerId, state.difficulty, key);
+    const oldDiff = state.difficulty;
+    const oldMembers = lobbyGroups[oldDiff.id];
+    if (oldMembers) {
+      oldMembers.delete(pidStr);
+      // update party for remaining members of old group
+      if (oldMembers.size > 0) {
+        refreshLobbyParty(oldDiff);
+      } else {
+        const oldGroup = lobbyGroupTimers[oldDiff.id];
+        if (oldGroup) deferLobbyCountdownCancellation(playerId, oldGroup);
+      }
+    }
+    delete lobbyCountdowns[pidStr];
+    // clear HUD for the leaving player (old countdown)
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+    clearLobbyPartyFor(playerId);
+    try { api.sendMessage(playerId, [cStr("Countdown cancelled", MSG_COLORS.gray)]); } catch(_){}
+    delete playerPadState[pidStr];
     state = null;
   }
 
@@ -642,11 +798,427 @@ function handlePadLeave(playerId, difficulty, padKeyStr) {
   }
 }
 
+// ------------------------------------------------------------------ teams & revive --
+// Team = lobby party that entered together; shared origin for co-op. Simple in-memory, not persisted.
+let teamCounter = 0;
+const teams = new Map(); // teamId -> { members: Set<string>, difficulty: object|null, origin: object|null }
+const playerTeam = new Map(); // playerId string -> teamId
+
+function createTeamForLobby(members, difficulty, origin) {
+  const teamId = `team-${++teamCounter}-${Date.now()}`;
+  const set = new Set(members.map(String));
+  teams.set(teamId, { members: set, difficulty, origin: origin ? { ...origin } : null });
+  for (const pid of set) playerTeam.set(String(pid), teamId);
+  return teamId;
+}
+function getTeamId(playerId) { return playerTeam.get(String(playerId)) || null; }
+function getTeamMembers(teamId) {
+  const tm = teams.get(teamId);
+  return tm ? [...tm.members] : [];
+}
+function removePlayerFromTeam(playerId) {
+  const pidStr = String(playerId);
+  const teamId = playerTeam.get(pidStr);
+  if (!teamId) return;
+  const tm = teams.get(teamId);
+  if (tm) {
+    tm.members.delete(pidStr);
+    if (tm.members.size === 0) teams.delete(teamId);
+  }
+  playerTeam.delete(pidStr);
+  // also clean any downed where this player was reviver or downed
+  try { cleanupReviveForPlayer(pidStr); } catch(_){}
+}
+function disbandTeam(teamId) {
+  const tm = teams.get(teamId);
+  if (!tm) return;
+  for (const pid of [...tm.members]) playerTeam.delete(String(pid));
+  teams.delete(teamId);
+}
+
+// Downed / revive state
+const downedPlayers = new Map(); // downedId string -> { teamId, pos:[x,y,z], progress:0, downTick: number, revivers: Set }
+let reviveTickCounter = 0;
+// 8s immunity after revive
+const reviveImmuneUntil = new Map(); // playerId string -> tick until immune
+function isReviveImmune(playerId){ const until = reviveImmuneUntil.get(String(playerId)); return until !== undefined && reviveTickCounter < until; }
+function clearReviveImmune(playerId){ reviveImmuneUntil.delete(String(playerId)); }
+function giveReviveImmune(playerId, seconds=8){ reviveImmuneUntil.set(String(playerId), reviveTickCounter + Math.ceil(seconds*20)); }
+// helper to clear all arrows (ground + direction) for a player — fixes spawn TP keeping revive arrow
+function clearAllArrows(pid){
+  try{ if(typeof api.clearDirectionArrow==="function") api.clearDirectionArrow(pid, null); }catch{}
+  try{ if(typeof api.setClientOption==="function") api.setClientOption(pid, "groundArrowPath", null); }catch{}
+}
+// safe pos helpers — avoid lava like Block does
+function isLavaBlock(x,y,z){
+  try{ const b = api.getBlock(x,y,z); return b && String(b).toLowerCase().includes("lava"); }catch{ return false; }
+}
+function isStandablePos(x,y,z){
+  // need air at y and y+1, solid below, no lava
+  try{
+    if(isLavaBlock(x,y,z) || isLavaBlock(x,y+1,z) || isLavaBlock(x,y-1,z)) return false;
+    // check solidity if available
+    if(typeof api.getBlockSolidity==="function"){
+      if(api.getBlockSolidity(x,y,z) || api.getBlockSolidity(x,y+1,z)) return false;
+      if(!api.getBlockSolidity(x,y-1,z)) return false;
+    } else {
+      // fallback: block name check
+      const foot = String(api.getBlock(x,y,z) ?? "Air");
+      const head = String(api.getBlock(x,y+1,z) ?? "Air");
+      if(foot !== "Air" && foot !== "" ) return false;
+      if(head !== "Air" && head !== "" ) return false;
+      const below = String(api.getBlock(x,y-1,z) ?? "Air");
+      if(below === "Air" || below === "" ) return false;
+    }
+    return true;
+  }catch{ return false; }
+}
+function findSafeRevivePos(pos){
+  if(!pos || !Array.isArray(pos) || pos.length<3) return pos;
+  const baseX = Math.floor(pos[0]), baseY = Math.floor(pos[1]), baseZ = Math.floor(pos[2]);
+  if(isStandablePos(baseX, baseY, baseZ) && !isLavaBlock(baseX, baseY, baseZ) && !isLavaBlock(baseX, baseY+1, baseZ)) return [baseX+0.5, baseY, baseZ+0.5];
+  // search 5x3x5
+  for(let r=1;r<=5;r++){
+    for(let dy=-2;dy<=2;dy++){
+      for(let dx=-r;dx<=r;dx++){
+        for(let dz=-r;dz<=r;dz++){
+          if(Math.abs(dx)!==r && Math.abs(dz)!==r) continue;
+          const x = baseX+dx, y = baseY+dy, z = baseZ+dz;
+          if(isStandablePos(x,y,z)) return [x+0.5, y, z+0.5];
+        }
+      }
+    }
+  }
+  return [baseX+0.5, baseY, baseZ+0.5];
+}
+
+function isDowned(playerId) { return downedPlayers.has(String(playerId)); }
+
+function setDownedPose(playerId, downed) {
+  try {
+    if (downed) {
+      if (typeof api.setPlayerPose === "function") api.setPlayerPose(playerId, "sleeping", [0,-0.5,0]);
+      // also ensure sleeping pose sticks: try setting again after tick
+      try { scheduleTimeout(()=>{ try{ if(isDowned(playerId)) api.setPlayerPose(playerId, "sleeping", [0,-0.5,0]); }catch(_){} }, 1); } catch(_){}
+    } else {
+      if (typeof api.setPlayerPose === "function") api.setPlayerPose(playerId, "standing");
+      try { scheduleTimeout(()=>{ try{ api.setPlayerPose(playerId, "standing"); }catch(_){} }, 1); } catch(_){}
+    }
+  } catch(_){}
+}
+function setDownedSpeed(playerId, downed) {
+  try {
+    if (downed) {
+      // freeze movement: speed 0
+      api.setClientOptions(playerId, { speedMultiplier: 0, walkingSpeed: 0, runningSpeed: 0 });
+    } else {
+      // restore via blessings
+      try { applyBlessingOptions(playerId, baseClientOptions()); } catch(_){}
+    }
+  } catch(_){}
+}
+function setReviveArrowForTeam(downedId, teamId, pos) {
+  const members = getTeamMembers(teamId);
+  const downName = getPlayerName(downedId);
+  for (const pid of members) {
+    if (String(pid) === String(downedId)) continue;
+    if (isDowned(pid)) continue;
+    try {
+      if (typeof api.setDirectionArrow === "function") {
+        api.setDirectionArrow(pid, `revive-${downedId}`, pos, [{ str: `${downName} DOWN`, style:{color:"#ff5555"}}], true, { color: "#ff0000" });
+        // also set ground arrow as fallback for clients without directionArrow
+        try { if (typeof api.setClientOption === "function") api.setClientOption(pid, "groundArrowPath", { colour: "red", target: pos }); } catch(_){}
+      } else if (typeof api.setClientOption === "function") {
+        api.setClientOption(pid, "groundArrowPath", { colour: "red", target: pos });
+      }
+    } catch(_){}
+  }
+}
+function clearReviveArrowForTeam(downedId, teamId) {
+  const members = getTeamMembers(teamId);
+  for (const pid of members) {
+    try {
+      if (typeof api.clearDirectionArrow === "function") {
+        try { api.clearDirectionArrow(pid, `revive-${downedId}`); } catch(_){}
+        try { api.clearDirectionArrow(pid, null); } catch(_){}
+      }
+    } catch(_){}
+    try { if (typeof api.setClientOption==="function") api.setClientOption(pid, "groundArrowPath", null); } catch(_){}
+  }
+  try {
+    if (typeof api.clearDirectionArrow==="function") {
+      try { api.clearDirectionArrow(downedId, `revive-${downedId}`); } catch(_){}
+      try { api.clearDirectionArrow(downedId, null); } catch(_){}
+    }
+  } catch(_){}
+  try { if (typeof api.setClientOption==="function") api.setClientOption(downedId, "groundArrowPath", null); } catch(_){}
+}
+function cleanupReviveForPlayer(playerId) {
+  const pidStr = String(playerId);
+  // if player was downed, clear their state and arrows for team
+  if (downedPlayers.has(pidStr)) {
+    const info = downedPlayers.get(pidStr);
+    try { clearReviveArrowForTeam(pidStr, info.teamId); } catch(_){}
+    try { setDownedPose(pidStr, false); } catch(_){}
+    try { setDownedSpeed(pidStr, false); } catch(_){}
+    downedPlayers.delete(pidStr);
+  }
+  // if player was reviver for any downed, remove from revivers sets
+  for (const [downedId, info] of [...downedPlayers.entries()]) {
+    if (info.revivers && info.revivers.has(pidStr)) info.revivers.delete(pidStr);
+    // if downed's team is same as player's team and player left team, update teamId?
+    // team changes handled separately
+  }
+  // clear any direction arrows that pointed to others where this player was target? already handled
+  try { if (typeof api.clearDirectionArrow==="function") api.clearDirectionArrow(pidStr, null); } catch(_){}
+  try { if (typeof api.setClientOption==="function") api.setClientOption(pidStr, "groundArrowPath", null); } catch(_){}
+  clearReviveImmune(pidStr);
+}
+function revivePlayer(downedId) {
+  const pidStr = String(downedId);
+  const info = downedPlayers.get(pidStr);
+  if (!info) return;
+  const pos = info.pos;
+  // restore pose/speed
+  setDownedPose(pidStr, false);
+  setDownedSpeed(pidStr, false);
+  // heal
+  try {
+    if (typeof api.setHealth==="function") api.setHealth(pidStr, 20);
+    else if (typeof api.applyHealthChange==="function") api.applyHealthChange(pidStr, 20, undefined, false);
+    else if (typeof api.setHealth==="function") api.setHealth(pidStr, 10);
+  } catch(_){}
+  // particles vert (soin)
+  try {
+    const green = "#00ff00";
+    spawnParticles(api, pos, PRESETS.crateFountain(green, "Common"), { radius: 0.6, height: 1.2 });
+    // also try heal preset if exists
+    if (PRESETS.rubelliteRegen) spawnParticles(api, [pos[0], pos[1]+0.5, pos[2]], PRESETS.rubelliteRegen(), { radius: 0.8, height: 1.5 });
+  } catch(_){}
+  // clear arrows
+  clearReviveArrowForTeam(pidStr, info.teamId);
+  downedPlayers.delete(pidStr);
+  // 8s immunity
+  try{ giveReviveImmune(pidStr, 8); }catch{}
+  try{ api.sendMessage(pidStr, [cStr("Revived! +8s immunity", MSG_COLORS.green)]); }catch{}
+  try{
+    // visual immunity: green particles + optional effect
+    spawnParticles(api, pos, PRESETS.crateFountain("#55ff55", "Common"), { radius: 0.8, height: 1.5 });
+    if(typeof api.applyEffect==="function") api.applyEffect(pidStr, "Invulnerable", 8000, { inbuiltLevel: 1 });
+  }catch{}
+  try { api.setClientOption(pidStr, "middleTextUpper", ""); } catch(_){}
+  try { api.setClientOption(pidStr, "middleTextLower", ""); } catch(_){}
+  // notify revivers
+  const members = getTeamMembers(info.teamId);
+  for (const pid of members) {
+    if (String(pid)===pidStr) continue;
+    try { const n = getPlayerName(pidStr); api.sendMessage(pid, [cStr(`${n} has been revived!`, MSG_COLORS.green)]); } catch(_){}
+    try { api.setClientOption(pid, "middleTextLower", ""); } catch(_){}
+    try { api.setClientOption(pid, "middleTextUpper", ""); } catch(_){}
+  }
+}
+
+function tryEnterDowned(playerId, lethalPosMaybe) {
+  const pidStr = String(playerId);
+  if (isDowned(pidStr)) return false; // already downed
+  // check if in dungeon — if not in dungeon, no downed
+  try { if (!service().inDungeon(pidStr)) return false; } catch(_){ return false; }
+  const teamId = getTeamId(pidStr);
+  if (!teamId) return false; // solo -> no revive
+  const members = getTeamMembers(teamId);
+  // spec: si 1 seul en équipe mort = spawn direct
+  if (members.length <= 1) return false;
+  let pos = lethalPosMaybe;
+  if (!pos || !Array.isArray(pos) || pos.length<3) {
+    try { pos = api.getPosition(pidStr); } catch(_){ pos = null; }
+  }
+  // fallback to dungeon stored position if void or null (y < -50)
+  if (!pos || !Array.isArray(pos) || pos.length<3 || pos[1] < -10) {
+    try {
+      const d = service().dungeonOf ? service().dungeonOf(pidStr) : null;
+      if (d && d.position) pos = [...d.position];
+      else if (!pos) pos = [0,0,0];
+    } catch(_){ if (!pos) pos = [0,0,0]; }
+  }
+  if (!pos || !Array.isArray(pos)) pos = [0,0,0];
+  // safe pos — évite lave
+  try{ const safe = findSafeRevivePos(pos); if(safe && Array.isArray(safe)) { pos = safe; try{ api.setPosition(pidStr, pos); }catch{} } }catch{}
+  // enter downed
+  const info = { teamId, pos: [...pos], progress: 0, downTick: reviveTickCounter, revivers: new Set() };
+  downedPlayers.set(pidStr, info);
+  try { setDownedPose(pidStr, true); } catch(_){}
+  try { setDownedSpeed(pidStr, true); } catch(_){}
+  // keep alive: heal to 4 hearts so not dead
+  try {
+    if (typeof api.setHealth === "function") api.setHealth(pidStr, 6);
+    else if (typeof api.getHealth === "function" && typeof api.setHealth === "function") {
+      const cur = api.getHealth(pidStr);
+      if (Number.isFinite(cur) && cur <= 0) api.setHealth(pidStr, 6);
+    }
+  } catch(_){}
+  // also apply slowness via speed 0 already
+  try { setReviveArrowForTeam(pidStr, teamId, pos); } catch(_){}
+  try { api.sendMessage(pidStr, [cStr("DOWNED! Stay still — teammates must stand on you for 10s to revive", MSG_COLORS.red)]); } catch(_){}
+  for (const pid of members) {
+    if (String(pid)===pidStr) continue;
+    if (isDowned(pid)) continue;
+    try { const n = getPlayerName(pidStr); api.sendMessage(pid, [cStr(`${n} is down! Stand on them to revive`, MSG_COLORS.gold)]); } catch(_){}
+  }
+  // particles vertes initiales
+  try {
+    spawnParticles(api, pos, PRESETS.crateFountain("#00ff00", "Common"), { radius: 0.6, height: 1.0 });
+  } catch(_){}
+  return true;
+}
+
+function tickRevive() {
+  reviveTickCounter++;
+  // clean expired revive immunity
+  for(const [pid, until] of [...reviveImmuneUntil.entries()]){ if(reviveTickCounter >= until){ reviveImmuneUntil.delete(pid); try{ if(typeof api.removeEffect==="function") api.removeEffect(pid, "Invulnerable"); }catch{} } }
+  if (downedPlayers.size===0) return;
+  const processedWipeTeams = new Set();
+  // every tick (20/sec), check each downed
+  for (const [downedId, info] of [...downedPlayers.entries()]) {
+    if (!downedPlayers.has(downedId)) continue; // already wiped via team wipe
+    const teamId = info.teamId;
+    const members = getTeamMembers(teamId);
+    if (members.length===0) { downedPlayers.delete(downedId); continue; }
+    // lock downed position: if they drift, teleport back (anti-push)
+    try {
+      const curPos = api.getPosition(downedId);
+      if (curPos && Array.isArray(curPos) && info.pos) {
+        const dx = curPos[0]-info.pos[0];
+        const dz = curPos[2]-info.pos[2];
+        const horiz = Math.sqrt(dx*dx+dz*dz);
+        if (horiz > 1.0) {
+          try { api.setPosition(downedId, [info.pos[0], info.pos[1], info.pos[2]]); } catch(_){}
+          try { api.setVelocity(downedId, [0,0,0]); } catch(_){}
+          try { if (typeof api.setPlayerPose==="function") api.setPlayerPose(downedId, "sleeping", [0,-0.5,0]); } catch(_){}
+        }
+      }
+    } catch(_){}
+    // keep downed alive and invulnerable: heal if damaged, clear fire
+    try {
+      let h = null;
+      try { h = typeof api.getHealth === "function" ? api.getHealth(downedId) : null; } catch(_){}
+      if (Number.isFinite(h) && h < 6) {
+        try { api.setHealth(downedId, 6); } catch(_){}
+      }
+      // also prevent fire/lava tick from killing: extinguish
+      try { if (typeof api.extinguish === "function") api.extinguish(downedId); } catch(_){}
+      try { if (typeof api.setFire === "function") api.setFire(downedId, 0); } catch(_){}
+    } catch(_){}
+
+    // find alive teammates (not downed) who are close to downed
+    const downPos = info.pos;
+    if (!downPos || downPos.length<3) continue;
+    let revivers = [];
+    for (const pid of members) {
+      if (String(pid)===String(downedId)) continue;
+      if (isDowned(pid) || downedPlayers.has(String(pid))) continue;
+      // must be in dungeon (same team, but check position exists)
+      let ppos = null;
+      try { ppos = api.getPosition(pid); } catch(_){}
+      if (!ppos || ppos.length<3) continue;
+      const dx = ppos[0]-downPos[0];
+      const dy = ppos[1]-downPos[1];
+      const dz = ppos[2]-downPos[2];
+      const dist = Math.sqrt(dx*dx+dy*dy+dz*dz);
+      // "sur" le joueur mort: within 1.5 blocks horizontally and <1.2 vertical
+      const horiz = Math.sqrt(dx*dx+dz*dz);
+      if (horiz <= 1.5 && Math.abs(dy) <= 1.2) {
+        revivers.push(pid);
+      } else if (dist <= 2.0) {
+        // also count if very close
+        revivers.push(pid);
+      }
+    }
+    // update revivers set for this downed
+    info.revivers = new Set(revivers.map(String));
+    if (revivers.length>0) {
+      // cumule: + revivers / (10*20) per tick (10 sec with 1 person)
+      const perTick = revivers.length / (10 * 20);
+      info.progress = Math.min(1, (info.progress||0) + perTick);
+      // show progress to revivers and downed
+      const pct = Math.round(info.progress*100);
+      for (const pid of revivers) {
+        try { api.setClientOption(pid, "middleTextLower", [{ str: `Reviving ${pct}%`, style:{color:"#55ff55"}}]); } catch(_){}
+      }
+      try { api.setClientOption(downedId, "middleTextUpper", [{ str: `Being revived ${pct}%`, style:{color:"#ff5555"}}]); } catch(_){}
+      if (info.progress >= 1) {
+        // clear progress HUD
+        for (const pid of revivers) { try{ api.setClientOption(pid, "middleTextLower", ""); }catch(_){} }
+        try{ api.setClientOption(downedId, "middleTextUpper", ""); }catch(_){}
+        revivePlayer(downedId);
+      }
+    } else {
+      // no reviver: keep progress (cumule), clear HUD hints
+      for (const pid of members) {
+        if (String(pid)===String(downedId)) continue;
+        if (info.revivers && info.revivers.size>0) continue; // was reviving, now stopped
+      }
+      // clear lower for non-revivers? keep minimal
+    }
+    // if team has no alive members at all (all downed), then team wipe -> all go to spawn after 3 sec?
+    const aliveCount = members.filter(pid => !isDowned(pid)).length;
+    if (aliveCount===0) {
+      if (processedWipeTeams.has(teamId)) continue;
+      const teamDowned = [...downedPlayers.entries()].filter(([id, inf])=> inf.teamId===teamId);
+      if (teamDowned.length === members.length) {
+        processedWipeTeams.add(teamId);
+        // team wipe
+        for (const [did, inf] of teamDowned) {
+          try { api.sendMessage(did, [cStr("Team wiped — returning to spawn", MSG_COLORS.red)]); } catch(_){}
+          try { api.setClientOption(did, "middleTextUpper", ""); } catch(_){}
+          try { api.setClientOption(did, "middleTextLower", ""); } catch(_){}
+          try { clearReviveArrowForTeam(did, teamId); } catch(_){}
+          try { downedPlayers.delete(did); } catch(_){}
+          try { setDownedPose(did, false); } catch(_){}
+          try { setDownedSpeed(did, false); } catch(_){}
+          try { if (typeof api.setHealth==="function") api.setHealth(did, 20); } catch(_){}
+          try { service().teleportToSpawn(did); } catch(_){ try{ api.setPosition(did, LOBBY_POSITION);}catch(_){} }
+          try { endRun(did, [cStr("Team wiped", MSG_COLORS.gray)]); } catch(_){}
+          try { removePlayerFromTeam(did); } catch(_){}
+          try { api.setClientOption(did, "groundArrowPath", null); } catch(_){}
+          try { if (typeof api.clearDirectionArrow==="function") api.clearDirectionArrow(did, null); } catch(_){}
+        }
+        try { disbandTeam(teamId); } catch(_){}
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------ pads --
 // ------------------------------------------------------------------ pads --
 //
 // One handler for every pad, in the lobby and in a dungeon: the block names the
 // difficulty, and where the player is decides what happens. Fewer paths means
 // fewer places for a pad to work in one room and not in the next.
+
+function removePlayerFromAllLobbyGroups(playerId) {
+  const pidStr = String(playerId);
+  for (const diffId of Object.keys(lobbyGroups)) {
+    const members = lobbyGroups[diffId];
+    if (!members || !members.has(pidStr)) continue;
+    members.delete(pidStr);
+    delete lobbyCountdowns[pidStr];
+    // if was in playerPadState for this diff, clear it
+    const st = playerPadState[pidStr];
+    if (st && st.difficulty.id === diffId) delete playerPadState[pidStr];
+    clearLobbyPartyFor(playerId);
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+    if (members.size === 0) {
+      const grp = lobbyGroupTimers[diffId];
+      if (grp) {
+        try { grp.timer.stop(); } catch(_){}
+        delete lobbyGroupTimers[diffId];
+        clearLobbyPartyGroup(grp.difficulty);
+      }
+    } else {
+      refreshLobbyParty(lobbyGroupTimers[diffId] ? lobbyGroupTimers[diffId].difficulty : { id: diffId });
+    }
+  }
+}
 
 function onPadStart(playerId, x, y, z, difficulty) {
   if (!difficulty) return;
@@ -654,7 +1226,7 @@ function onPadStart(playerId, x, y, z, difficulty) {
     const progressed = service().usePad(playerId);
     if (progressed) {
       try { onQuestDungeonEntered(api, playerId); } catch(e) { reportErrorToOwner(e); }
-    try { track(playerId, "dungeon", "enter", { gameCategoryId: difficulty ? difficulty.id : null }); Analytics.padUse(playerId, difficulty ? difficulty.id : null); } catch(_){}
+
       spawnMode.set(String(playerId), false);
       ensureSurvivalGamemode(playerId);
       applyBlessingOptions(playerId, baseClientOptions());
@@ -671,11 +1243,186 @@ function onPadStop(playerId, x, y, z, difficulty) {
   handlePadLeave(playerId, difficulty, padKey(x, y, z));
 }
 
+// Finish Block — 5s hold to confirm, then back to lobby + gold. Chunk -40,1,0 has one (and any future chunk may).
+const FINISH_BLOCK_NAMES = new Set(["Finish Block", "finish block", "Finish", "finish"]);
+function isFinishBlock(blockName) {
+  if (!blockName || typeof blockName !== "string") return false;
+  const n = blockName.trim().toLowerCase();
+  return n === "finish block" || n === "finish" || n.includes("finish");
+}
+const FINISH_REWARDS = { veryEasy:100, easy:200, normal:400, medium:800, hard:1500, insane:3000, nightmare:6000, hell:10000, endless:5000 };
+function finishRewardFor(difficulty) { return FINISH_REWARDS[difficulty?.id] ?? 250; }
+const FINISH_HOLD_SECONDS = 5;
+const finishCountdowns = {}; // playerId str -> { timer, secondsLeft, reward, difficulty, x,y,z, completed:false, cancelTimer?:timer }
+const finishPadState = {}; // playerId str -> Set<padKey> — tous les Finish Blocks sur lesquels le joueur est (même principe que lobby)
+function showFinishCountdown(playerId, secondsLeft) {
+  try {
+    api.setClientOption(playerId, "middleTextUpper", [
+      { str: `Returning to spawn in ${secondsLeft}s`, style: { color: "#ffd700", fontWeight: "bold" } },
+    ]);
+    api.setClientOption(playerId, "middleTextLower", [
+      { str: "Stay on Finish Block to leave", style: { color: "#aaaaaa" } },
+    ]);
+  } catch(_){}
+}
+function clearFinishHud(playerId) {
+  try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+}
+function clearFinishForPlayer(playerId) {
+  const pidStr = String(playerId);
+  const cd = finishCountdowns[pidStr];
+  if (cd) {
+    try { if (cd.timer) cd.timer.stop(); } catch(_){}
+    try { if (cd.cancelTimer) cd.cancelTimer.stop(); } catch(_){}
+    delete finishCountdowns[pidStr];
+  }
+  delete finishPadState[pidStr];
+  clearFinishHud(playerId);
+}
+function completeFinishCountdown(playerId) {
+  const pidStr = String(playerId);
+  const countdown = finishCountdowns[pidStr];
+  if (!countdown || countdown.completed) return;
+  // mort sur Finish Block → pas de récompense (évite le bug où cancelFinish donnait le gold dans la grace-window)
+  try { if (typeof api.getHealth === "function") { const h = api.getHealth(playerId); if (Number.isFinite(h) && h <= 0) { delete finishCountdowns[pidStr]; delete finishPadState[pidStr]; clearFinishHud(playerId); return; } } } catch(_){}
+  try { if (isDowned(pidStr)) { delete finishCountdowns[pidStr]; delete finishPadState[pidStr]; clearFinishHud(playerId); return; } } catch(_){}
+  if (!service().inDungeon(playerId)) return;
+  if (countdown.timer) try { countdown.timer.stop(); } catch(_){}
+  if (countdown.cancelTimer) try { countdown.cancelTimer.stop(); } catch(_){}
+  countdown.completed = true;
+  delete finishCountdowns[pidStr];
+  delete finishPadState[pidStr];
+  clearFinishHud(playerId);
+  // reward + single message with Gold Coin icon (no second message from endRun)
+  const reward = countdown.reward;
+  try { giveGold(playerId, reward); } catch(_){}
+  try {
+    api.sendMessage(playerId, [
+      { str: `Run finished! +${reward} `, style:{ color:"#55ff55", fontWeight:"bold"} },
+      { icon: "Gold Coin", style:{ color:"#ffd700"} },
+    ]);
+  } catch(_) { try { api.sendMessage(playerId, `Run finished! +${reward} gold`); } catch(_){} }
+  try { spawnParticles(api, [countdown.x+0.5, countdown.y+1, countdown.z+0.5], PRESETS.crateFountain("#FFD700", "Legendary"), {radius:0.6, height:1.5}); } catch(_){}
+  try { cleanupReviveForPlayer(pidStr); } catch(_){}
+  try { removePlayerFromTeam(pidStr); } catch(_){}
+  try { service().teleportToSpawn(playerId); } catch(_) { try{ api.setPosition(playerId, LOBBY_POSITION);}catch(_){} }
+  try { clearAllArrows(playerId); } catch(_){}
+  try { endRun(playerId, ""); } catch(_){} // no message — already sent above
+  try { stopLobbyCountdown(playerId); } catch(_){}
+  try { spawnMode.set(pidStr, true); } catch(_){}
+  try { ensureSurvivalGamemode(playerId); } catch(_){}
+  try { applyBlessingOptions(playerId, baseClientOptions()); } catch(_){}
+  try { applyMusic(playerId); } catch(_){}
+  try { closeShop(playerId); } catch(_){}
+}
+function deferFinishCancellation(playerId, countdown) {
+  if (countdown.cancelTimer) return;
+  countdown.cancelTimer = scheduleTimeout(() => {
+    countdown.cancelTimer = null;
+    if (finishCountdowns[String(playerId)] !== countdown) return;
+    // si le joueur est encore sur au moins un Finish Block, on n'annule pas (changement de bloc)
+    const pads = finishPadState[String(playerId)];
+    if (pads && pads.size > 0) return;
+    if (countdown.secondsLeft <= 1) {
+      try { if (typeof api.getHealth === "function") { const h = api.getHealth(playerId); if (Number.isFinite(h) && h <= 0) { delete finishCountdowns[String(playerId)]; delete finishPadState[String(playerId)]; clearFinishHud(playerId); return; } } } catch(_){}
+      try { if (isDowned(String(playerId))) { delete finishCountdowns[String(playerId)]; delete finishPadState[String(playerId)]; clearFinishHud(playerId); return; } } catch(_){}
+      completeFinishCountdown(playerId); return; }
+    try { countdown.timer.stop(); } catch(_){}
+    delete finishCountdowns[String(playerId)];
+    // pads déjà vide, mais on nettoie
+    delete finishPadState[String(playerId)];
+    clearFinishHud(playerId);
+    try { api.sendMessage(playerId, [cStr("Countdown cancelled", MSG_COLORS.gray)]); } catch(_){}
+  }, LOBBY_CONFIG.padSwitchGraceTicks);
+}
+function startFinishCountdown(playerId, x, y, z, blockName) {
+  if (!isFinishBlock(blockName)) return false;
+  if (!service().inDungeon(playerId)) return false;
+  try { if (typeof api.getHealth === "function") { const h = api.getHealth(playerId); if (Number.isFinite(h) && h <= 0) return false; } } catch(_){}
+  try { if (isDowned(String(playerId))) return false; } catch(_){}
+  const pidStr = String(playerId);
+  const key = padKey(x, y, z);
+  let pads = finishPadState[pidStr];
+  if (!pads) { pads = new Set(); finishPadState[pidStr] = pads; }
+  const alreadyOnThisPad = pads.has(key);
+  pads.add(key);
+
+  if (finishCountdowns[pidStr]) {
+    const existing = finishCountdowns[pidStr];
+    if (existing.cancelTimer) { try { existing.cancelTimer.stop(); } catch(_){} existing.cancelTimer = null; }
+    // ne pas reset le timer quand on passe d'un Finish à un autre
+    return true; // already counting — don't restart
+  }
+  // nouveau countdown
+  if (alreadyOnThisPad && pads.size === 1) {
+    // déjà sur ce pad exact sans timer (cas rare après cancel) — on continue
+  }
+  const dungeon = service().dungeonOf(playerId);
+  const reward = finishRewardFor(dungeon?.difficulty);
+  const countdown = { secondsLeft: FINISH_HOLD_SECONDS, reward, difficulty: dungeon?.difficulty || null, x, y, z, completed:false, timer:null, cancelTimer:null, pads };
+  finishCountdowns[pidStr] = countdown;
+  // particles + initial HUD — message distinct du lobby
+  try {
+    spawnParticles(api, [x+0.5, y+0.5, z+0.5], PRESETS.padRing("#FFD700"), { radius: 0.9, height: 0.1 });
+    api.sendMessage(playerId, [cStr("Leaving in ", MSG_COLORS.white), cStr(`${FINISH_HOLD_SECONDS}s`, MSG_COLORS.gold), cStr(" — stay to return to spawn", MSG_COLORS.gray)]);
+  } catch(_){}
+  showFinishCountdown(playerId, countdown.secondsLeft);
+  countdown.timer = scheduleInterval(() => {
+    if (finishCountdowns[pidStr] !== countdown) { try { countdown.timer.stop(); } catch(_){} return; }
+    try {
+      spawnParticles(api, [countdown.x+0.5, countdown.y+0.5, countdown.z+0.5], PRESETS.padTick("#FFD700"), { radius: 0.5, height: 0.8 });
+    } catch(_){}
+    countdown.secondsLeft -= 1;
+    if (countdown.secondsLeft <= 0) { completeFinishCountdown(playerId); return; }
+    showFinishCountdown(playerId, countdown.secondsLeft);
+  }, LOBBY_CONFIG.ticksPerSecond);
+  return true;
+}
+function cancelFinishCountdown(playerId, x, y, z, blockName) {
+  // blockName may be undefined on teleport/death — only filter if provided and is finish
+  if (blockName && !isFinishBlock(blockName)) return false;
+  const pidStr = String(playerId);
+  const countdown = finishCountdowns[pidStr];
+  if (!countdown) {
+    // pas de countdown mais on nettoie le pad tout de même
+    const padsNoCd = finishPadState[pidStr];
+    if (padsNoCd && x !== undefined) { padsNoCd.delete(padKey(x,y,z)); if (padsNoCd.size===0) delete finishPadState[pidStr]; }
+    return false;
+  }
+  // retire ce pad précis du set
+  if (x !== undefined && y !== undefined && z !== undefined) {
+    const pads = finishPadState[pidStr];
+    if (pads) { pads.delete(padKey(x,y,z)); if (pads.size > 0) return true; }
+  } else {
+    // appel sans coordonnées (mort/tp) → on vide tout
+    const pads = finishPadState[pidStr];
+    if (pads && pads.size > 0 && countdown.secondsLeft > 1) { /* on va cancel via defer anyway */ }
+  }
+  // encore sur un autre Finish Block → on n'annule pas
+  const remainingPads = finishPadState[pidStr];
+  if (remainingPads && remainingPads.size > 0) return true;
+  // final-tick grace: if at 1s left, still complete instead of cancelling (same as lobby pads)
+  if (countdown.secondsLeft <= 1) {
+    try { if (typeof api.getHealth === "function") { const h = api.getHealth(playerId); if (Number.isFinite(h) && h <= 0) { delete finishCountdowns[pidStr]; delete finishPadState[pidStr]; clearFinishHud(playerId); return true; } } } catch(_){}
+    try { if (isDowned(pidStr)) { delete finishCountdowns[pidStr]; delete finishPadState[pidStr]; clearFinishHud(playerId); return true; } } catch(_){}
+    completeFinishCountdown(playerId); return true; }
+  deferFinishCancellation(playerId, countdown);
+  return true;
+}
+function handleFinishBlock(playerId, x, y, z, blockName) {
+  // kept for backwards compat — now delegates to hold countdown
+  return startFinishCountdown(playerId, x, y, z, blockName);
+}
+
 onBlockStandStart = (playerId, x, y, z, blockName) => {
+  try { if (boss().handleBlockStand(playerId, x, y, z, blockName)) return; } catch(e) { reportErrorToOwner(e); }
+  if (startFinishCountdown(playerId, x, y, z, blockName)) return;
   onPadStart(playerId, x, y, z, difficultyForPadBlock(blockName));
 };
 
 onBlockStandStop = (playerId, x, y, z, blockName) => {
+  if (cancelFinishCountdown(playerId, x, y, z, blockName)) return;
   onPadStop(playerId, x, y, z, difficultyForPadBlock(blockName));
 };
 
@@ -697,6 +1444,7 @@ const DEBUG_COMMANDS = {
   crafts: ["crafts", "craft", "recipes", "recipe"],
   shards: ["shards", "shard", "materials", "mats"],
   vider: ["vider", "empty", "clear", "vidercoffre", "emptychest", "clearchest"],
+  boss: ["boss", "bosses", "arenaboss"],
 };
 
 function debugSay(playerId, message) {
@@ -784,6 +1532,22 @@ function runDebugCommand(playerId, verb) {
     debugSay(playerId, `[dbg] Artisan Bench: Cursemetal/Kingly/Sanguine/Spectral/Geo/Astral/Voltplate + weapons`);
     debugSay(playerId, `[dbg] Example: 4 Amethite Fragment -> 1 Amethite | 2 Amethite+1 Stick -> Amethite Sword (dmg auto-scaled + elemental ability) | 5 Amethite+2 Iron Bar -> Amethite Helmet`);
     debugSay(playerId, `[dbg] Weapons: damage auto-updated (base x dealingMultiplier) + elemental abilities per set (Amethite burst, Magmasteel burn, Sanguine lifesteal...)`);
+    return;
+  }
+  if (verb === "boss" && args[1] === "force") { try { boss().spawnBoss(); debugSay(playerId, `[dbg] boss forced spawn`); } catch(e){ debugSay(playerId, `[dbg] boss force error: ${e && e.message ? e.message : e}`);} return; }
+  if (verb === "boss" && args[1] === "spawnfight") { try { const id=boss().forceSpawnFightForTest(); debugSay(playerId, `[dbg] fight mob id=${id||'null'}`);} catch(e){ debugSay(playerId, `[dbg] spawnfight error: ${e && e.message ? e.message : e}`);} return; }
+  if (verb === "boss" && args[1] === "win") { try { boss().forceVictoryForTest(); debugSay(playerId, `[dbg] boss victory forced`);} catch(e){ debugSay(playerId, `[dbg] win error: ${e && e.message ? e.message : e}`);} return; }
+  if (verb === "boss") {
+    try {
+      const s = boss().getState();
+      const fmt = (v) => v===null ? "none" : String(v);
+      const minLeft = s.nextBossTick ? Math.max(0, Math.ceil((s.nextBossTick - s.currentTick)/20)) : 0;
+      debugSay(playerId, `[dbg] boss active=${s.bossActive} type=${fmt(s.bossType)} tick=${s.currentTick} next=${fmt(s.nextBossTick)} (${minLeft}s left) spawn=${fmt(s.bossSpawnTick)} close=${fmt(s.arenaCloseTick)}`);
+      debugSay(playerId, `[dbg] platform ${BOSS_CONFIG.platform.center.join(",")} ${BOSS_CONFIG.platform.block} arena=${BOSS_CONFIG.arena.insidePos.join(",")} pending=${Object.keys(s.pendingRequests).length} arrows=${s.arrows.length}`);
+      if (s.bossActive) debugSay(playerId, `[dbg] Boss is up — step on ${BOSS_CONFIG.platform.block} at ${BOSS_CONFIG.platform.center.join(",")} to enter`);
+      if (s.fight) debugSay(playerId, `[dbg] fight mob=${fmt(s.fight.bossMobId)} entered=${(s.arenaEntered||[]).join(',') || 'none'}`);
+      debugSay(playerId, `[dbg] dbg boss force / spawnfight / win`);
+    } catch(e){ debugSay(playerId, `[dbg] boss error: ${e && e.message ? e.message : e}`); }
     return;
   }
   if (verb === "shards") {
@@ -1131,6 +1895,43 @@ function auraLevelOf(playerId) {
   }
   return 1;
 }
+function totalAuraOf(playerId) {
+  try {
+    const info = api.getAuraInfo(playerId);
+    if (info && Number.isFinite(info.totalAura)) return info.totalAura;
+    if (info && Number.isFinite(info.aura)) return info.aura;
+  } catch(_){}
+  return null;
+}
+// XP (aura) save — survit à la mort native Bloxd qui retire de l'XP
+const savedAura = new Map(); // pidStr -> totalAura max vu
+function saveXpForPlayer(playerId) {
+  try {
+    const cur = totalAuraOf(playerId);
+    if (cur === null || !Number.isFinite(cur)) return;
+    const k = String(playerId);
+    const prev = savedAura.get(k);
+    if (prev === undefined || cur > prev) savedAura.set(k, cur);
+  } catch(_){}
+}
+function restoreXpIfNeeded(playerId) {
+  const k = String(playerId);
+  const saved = savedAura.get(k);
+  if (saved === undefined) return;
+  try {
+    const cur = totalAuraOf(playerId);
+    if (cur === null || !Number.isFinite(cur)) return;
+    if (saved > cur) {
+      if (typeof api.setTotalAura === "function") api.setTotalAura(playerId, saved);
+      else if (typeof api.setAuraLevel === "function") api.setAuraLevel(playerId, Math.floor(saved / (AURA_PER_LEVEL || 50)));
+      else if (typeof api.applyAuraChange === "function") api.applyAuraChange(playerId, saved - cur);
+      // keep saved as is (max)
+    } else if (cur > saved) {
+      // legitimate gain after restore window — update saved
+      savedAura.set(k, cur);
+    }
+  } catch(_){}
+}
 
 /** The game's clock, in ticks, for the timed blessings. */
 function tickNow() {
@@ -1431,6 +2232,7 @@ function applyBlessingOptions(playerId, base = {}) {
   }
   const options = effects.optionsFrom(blessings().permanentOf(key), blessings().runOf(key), base);
   api.setClientOptions(playerId, options);
+  try { if (!api._luckCache) api._luckCache = {}; api._luckCache[String(playerId)] = options.luck || 0; } catch(_){}
   refreshDamageCache(playerId, options);
   refreshWeaponStats(api, playerId, options.dealingDamageMultiplier ?? 1);
   return options;
@@ -1887,9 +2689,13 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
   if (categoryKey !== SHOP_CATEGORY || itemKey !== SPAWN_ITEM) return;
   // Teleport and forget are one call, so the tick can never see a player at spawn
   // with a dungeon: `teleportToSpawn` moves first, then drops the record.
-  try { track(playerId, "shop", "teleport", { gameCategoryId: "spawn" }); track(playerId, "dungeon", "leave", { gameCategoryId: "teleport" }); } catch(_){}
+
+  try { clearFinishForPlayer(playerId); } catch(_){}
+  try { cleanupReviveForPlayer(String(playerId)); } catch(_){}
+  try { removePlayerFromTeam(String(playerId)); } catch(_){}
   service().teleportToSpawn(playerId);
-  endRun(playerId, [cStr("Run over — permanent stay", MSG_COLORS.gray)]);
+  try{ clearAllArrows(playerId); }catch{}
+  endRun(playerId, ""); // no "permanent stay" message — retired
   stopLobbyCountdown(playerId);
   try { spawnMode.set(String(playerId), true); } catch(e) { reportErrorToOwner(e); }
   try { ensureSurvivalGamemode(playerId); } catch(e) { reportErrorToOwner(e); }
@@ -1920,8 +2726,11 @@ tick = () => {
   try { tickArmors(api); } catch(e) { reportErrorToOwner(e); }
   try { tickArmorShimmer(api); } catch(e) { reportErrorToOwner(e); }
   try { tickLavaDamage(); } catch(e) { reportErrorToOwner(e); }
+  try { tickRoomEvents(api, service()); } catch(e) { reportErrorToOwner(e); }
   try { tickTutorialHighlight(api); } catch(e) { reportErrorToOwner(e); }
   try { onQuestTick(api); } catch(e) { reportErrorToOwner(e); }
+  try { tickLobbyQuestArrows(); } catch(e) { reportErrorToOwner(e); }
+  try { boss().tick(); } catch(e) { reportErrorToOwner(e); }
   // ranks time tracking
   try {
     rankTickCounter++;
@@ -1943,11 +2752,17 @@ tick = () => {
         } catch(e) { reportErrorToOwner(e); }
       }
     }
+    // XP save every 2s (40 ticks) — survit à la mort native qui réduit l'aura
+    if (rankTickCounter % 40 === 0) {
+      try {
+        for (const pid of ids) { try { saveXpForPlayer(pid); } catch(_){} }
+      } catch(_){}
+    }
   } catch(e) { reportErrorToOwner(e); }
 };
 
 onPlayerJoin = (playerId) => {
-  try { track(playerId, "player", "join", { noPos: true }); } catch(_){}
+
   // Crafts custom: shards -> materials -> armors (12 sets, 72 recipes) + renames/descriptions
   try { registerCraftingRecipes(api, playerId); } catch(e) { reportErrorToOwner(e); }
   try { applyItemStats(api, playerId); } catch(e) { reportErrorToOwner(e); }
@@ -1956,6 +2771,7 @@ onPlayerJoin = (playerId) => {
   // The shop is re-registered per join: an item created while nobody was online is
   // not always offered to the first player who arrives, and replacing it is free.
   registerShopItems();
+  try { applyDiscordHeader(playerId); } catch(e) { reportErrorToOwner(e); }
   // ranks load + visuals
   try { ranks().load(playerId); } catch(e) { reportErrorToOwner(e); }
   try { ranks().checkUnlocks(playerId); } catch(e) { reportErrorToOwner(e); }
@@ -1963,6 +2779,16 @@ onPlayerJoin = (playerId) => {
   // Nothing is read from a database, because nothing was ever written to one.
   resetPlayerProgress(playerId);
   api.setPosition(playerId, LOBBY_POSITION);
+  // Fix re-join while dead: Bloxd keeps health 0 after leave, which triggers Bad return value onRespawnRequest if we returned false. Heal and clear downed.
+  try {
+    let h = null;
+    try { h = typeof api.getHealth === "function" ? api.getHealth(playerId) : null; } catch(_){}
+    if (Number.isFinite(h) && h <= 0) {
+      try { if (typeof api.setHealth === "function") api.setHealth(playerId, 20); else if (typeof api.applyHealthChange === "function") api.applyHealthChange(playerId, 20, undefined, false); } catch(_){}
+    }
+    try { cleanupReviveForPlayer(String(playerId)); } catch(_){}
+    try { removePlayerFromTeam(String(playerId)); } catch(_){}
+  } catch(_){}
   try { spawnMode.set(String(playerId), true); } catch(e) { reportErrorToOwner(e); }
   try { ensureSurvivalGamemode(playerId); } catch(e) { reportErrorToOwner(e); }
   // In spawn, keep blessings but fix speed for navigation (no slowdown)
@@ -1972,12 +2798,17 @@ onPlayerJoin = (playerId) => {
   try { refreshRanksShop(playerId); } catch(e) { reportErrorToOwner(e); }
   try { initPassForPlayer(api, playerId); } catch(e) { reportErrorToOwner(e); }
   try { onQuestPlayerJoin(api, playerId); } catch(e) { reportErrorToOwner(e); }
+  try { boss().handlePlayerJoin(playerId); } catch(e) { reportErrorToOwner(e); }
+  try { refreshLobbyQuestArrow(playerId); } catch(e) { reportErrorToOwner(e); }
+  try { saveXpForPlayer(playerId); } catch(e) { reportErrorToOwner(e); }
   // Tutoriel: premier join → clé + flèche rouge crate, remplace welcome
   try {
     if (shouldRunTutorial(api, playerId) && onTutorialJoin(api, playerId)) {
       // tuto a pris le relais — pas de welcome normal
     } else {
       api.sendMessage(playerId, [cStr("Welcome to Dungeon Break!", MSG_COLORS.gold)]);
+      // if no quest or quest finished, show yellow arrow to NPC (not during tutorial)
+      try { refreshLobbyQuestArrow(playerId); } catch(_){}
     }
   } catch(e) { reportErrorToOwner(e); }
   // Give Wood Sword only if player has no weapon at all (Sword/Dagger/Spear/Club/Mace/Whip/Bow/Crossbow/Boomerang/Staff/Blade)
@@ -2030,6 +2861,11 @@ onPlayerToggledShopMenu = (playerId, isOpen) => {
 };
 
 onPlayerLeave = (playerId) => {
+  try { boss().handlePlayerLeave(playerId); } catch(e) { reportErrorToOwner(e); }
+  try { clearLobbyQuestArrow(playerId); } catch(_){}
+  try { clearFinishForPlayer(playerId); } catch(_){}
+  try { cleanupReviveForPlayer(String(playerId)); } catch(_){}
+  try { removePlayerFromTeam(String(playerId)); } catch(_){}
   try {
     const st = playerPadState[String(playerId)];
     if (st) handlePadLeave(playerId, st.difficulty, [...(st.pads||[])][0] || "");
@@ -2046,12 +2882,13 @@ onPlayerLeave = (playerId) => {
       }
     }
   } catch(_){}
-  try { track(playerId, "player", "leave"); } catch(_){}
+
   stopLobbyCountdown(playerId);
   try {
     api.setClientOption(playerId, "middleTextUpper", "");
   } catch(e) { reportErrorToOwner(e); }
   shopOpen.delete(playerId);
+  try { savedAura.delete(String(playerId)); } catch(_){}
   try { spawnMode.delete(String(playerId)); } catch(e) { reportErrorToOwner(e); }
   try {
     closeShop(playerId);
@@ -2086,6 +2923,10 @@ onPlayerLeave = (playerId) => {
   try { onQuestPlayerLeave(api, playerId); } catch(e) { reportErrorToOwner(e); }
 };
 
+onUiRequestResponded = (playerId, uiRequestId, response) => {
+  try { if (boss().handleUiResponse(playerId, uiRequestId, response)) return; } catch(e) { reportErrorToOwner(e); }
+};
+
 // ---- chat ranks ----
 onPlayerChat = (playerId, chatMessage, channelName) => {
   try {
@@ -2115,9 +2956,9 @@ onPlayerChat = (playerId, chatMessage, channelName) => {
  */
 onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
   // Quest NPC interaction — double-click (block-pirate style), crouch+double reroll
-  try { if (targetEId && onQuestInteract(api, playerId, targetEId)) return; } catch(_) {}
+  try { if (targetEId && onQuestInteract(api, playerId, targetEId)) { try { refreshLobbyQuestArrow(playerId); } catch(_){} return; } } catch(_) {}
   // Mobile fallback: tap near NPC without entity aim (block-pirate npcNearPoint, radius 3)
-  try { if (!targetEId && onQuestClickNear(api, playerId, x, y, z)) return; } catch(_) {}
+  try { if (!targetEId && onQuestClickNear(api, playerId, x, y, z)) { try { refreshLobbyQuestArrow(playerId); } catch(_){} return; } } catch(_) {}
   // Nova Blade: every click = crescent projectile, crouch+click = laser
   try {
     let heldName = null;
@@ -2142,7 +2983,7 @@ onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
   // know what a chest gives to know what a chest is.
   if (targetEId) return;
   if (!isChestBlock(block)) return;
-  try { track(playerId, "crate", "click"); } catch(_){}
+
   try {
     service().clickPosition(playerId, [x, y, z]);
   } catch (error) {
@@ -2162,6 +3003,8 @@ onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
  * dungeon — there are none, but a stale id could drift in — is ignored.
  */
 onPlayerKilledMob = (playerId, mobId) => {
+  // Boss d'abord — si c'est le boss, on déclenche la victoire et on évite les rewards donjon classiques
+  try { if (boss().handleMobKilled(playerId, mobId)) { try { track(playerId, "boss", "kill"); } catch(_){} return; } } catch(e) { reportErrorToOwner(e); }
   try { track(playerId, "combat", "kill"); } catch(_){}
   try { onQuestMobKilled(api, playerId); } catch(e) { reportErrorToOwner(e); }
   try {
@@ -2171,11 +3014,17 @@ onPlayerKilledMob = (playerId, mobId) => {
       api.log(`[Dungeon] mob kill failed: ${error && error.message ? error.message : error}`);
     } catch(e) { reportErrorToOwner(e); }
   }
-  // XP mob : plus la difficulté est haute, plus le mob donne d'XP (3..6 aura)
+  // XP mob : plus la difficulté est haute, plus le mob donne d'XP (3..12, +2%/salle en Endless)
   try {
     const d = service().dungeonOf(playerId);
     if (d && d.difficulty) {
-      const mobAura = mobAuraFor(d.difficulty);
+      let endlessDepth = 0;
+      try {
+        const lvl = service().levelStateOf(playerId);
+        if (lvl && lvl.discovered) endlessDepth = Math.max(0, lvl.discovered.size - 1);
+        if (lvl && Number.isFinite(lvl.endlessDepth)) endlessDepth = lvl.endlessDepth;
+      } catch(_) {}
+      const mobAura = mobAuraFor(d.difficulty, endlessDepth);
       try { api.applyAuraChange(playerId, mobAura); } catch(_) {}
       try { api.sendFlyingMiddleMessage(playerId, [{ str: `+${mobAura} XP` }, { icon: "Aura XP Orb" }], 50, 500); } catch(_) {}
     }
@@ -2228,7 +3077,7 @@ onMobDespawned = (mobId) => {
 };
 // Ne plus utiliser isAlive (pas fiable) — on track les deletes avec onEntityDeleted (ajout 28 Aug 2026)
 onPlayerCrafted = (playerId, recipeName, amount) => {
-  try { track(playerId, "craft", "success", { gameCategoryId: String(recipeName||"unknown"), numericValue: Number(amount)||1 }); } catch(_){}
+
 };
 onEntityDeleted = (entityId) => {
   try { markEntityDeleted(entityId); } catch(e) { reportErrorToOwner(e); }
@@ -2256,6 +3105,7 @@ onPlayerCrouch = (playerId, isCrouching) => {
 
 // Prevent all PvP in the game — explicitly requested
 onPlayerDamagingOtherPlayer = (attackingPlayer, damagedPlayer, damageDealt, withItem, bodyPartHit, damagerDbId, damageInfo) => {
+  try{ if(isReviveImmune(damagedPlayer) || isDowned(damagedPlayer) || isDowned(attackingPlayer)) return "preventDamage"; }catch{}
   return "preventDamage";
 };
 
@@ -2263,6 +3113,7 @@ onPlayerDamagingOtherPlayer = (attackingPlayer, damagedPlayer, damageDealt, with
 // For custom weapons, effective damage is already in `damage` stat (refreshWeaponStats),
 // so we don't apply 2x multiplier. Only add elemental procs.
 onPlayerDamagingMob = (playerId, mobId, damageDealt, ...rest) => {
+  try { if (isReviveImmune(playerId) || isDowned(playerId)) return "preventDamage"; } catch(_){}
   try {
     if (api.getEntityName && api.getEntityName(mobId) === "Quest") {
       try { onQuestInteract(api, playerId, mobId); } catch(_){}
@@ -2270,7 +3121,7 @@ onPlayerDamagingMob = (playerId, mobId, damageDealt, ...rest) => {
     }
   } catch(_){}
   try { if (Number.isFinite(Number(damageDealt)) && Number(damageDealt)>0) onQuestDamageDealt(api, playerId, Number(damageDealt)); } catch(e){ reportErrorToOwner(e); }
-  try { if (Number.isFinite(Number(damageDealt)) && Number(damageDealt)>0) track(playerId, "combat", "hit", { numericValue: Number(damageDealt) }); } catch(_){}
+
   let baseDmg = Number(damageDealt);
   const hasBase = Number.isFinite(baseDmg);
   // Custom weapon detection: if player holds one of our sets, damage stat is already effective
@@ -2328,7 +3179,13 @@ onPlayerDamagingMob = (playerId, mobId, damageDealt, ...rest) => {
 };
 
 onMobDamagingPlayer = (mobId, playerId, damageDealt, ...rest) => {
-  try { if (Number.isFinite(Number(damageDealt)) && Number(damageDealt)>0) track((Number.isFinite(Number(playerId)) ? playerId : mobId), "combat", "damage_taken", { numericValue: Number(damageDealt) }); } catch(_){}
+  try {
+    // Block any damage to downed or revive-immune players
+    const maybeVictim1 = String(playerId);
+    const maybeVictim2 = String(mobId);
+    if (isReviveImmune(maybeVictim1) || isReviveImmune(maybeVictim2) || isDowned(maybeVictim1) || isDowned(maybeVictim2)) return "preventDamage";
+  } catch(_){}
+
   try { if (Number.isFinite(Number(damageDealt)) && Number(damageDealt)>0) { const _pid = (Number.isFinite(Number(playerId)) ? playerId : mobId); onQuestDamageTaken(api, _pid, Number(damageDealt)); } } catch(e){ reportErrorToOwner(e); }
   let scaled = undefined;
   let pid = playerId;
@@ -2372,6 +3229,9 @@ onMobDamagingPlayer = (mobId, playerId, damageDealt, ...rest) => {
 // Fallback tick-based lava damage is also enforced (see tickLavaDamage) because
 // Bloxd's onPlayerTookDamage is not reliably fired for lava on this host.
 onPlayerTookDamage = (playerId, damage, cause) => {
+  try { if (isReviveImmune(playerId)) return 0; } catch(_){}
+  try { if (isDowned(playerId)) return 0; } catch(_){}
+
   try { if (Number.isFinite(Number(damage)) && Number(damage)>0) onQuestDamageTaken(api, playerId, Number(damage)); } catch(e){ reportErrorToOwner(e); }
   try {
     let dmg = Number(damage);
@@ -2401,6 +3261,15 @@ onPlayerTookDamage = (playerId, damage, cause) => {
       if (Number.isFinite(am)) modified = am;
     } catch(_){}
     // Magmasteel = Heat Resistance → laisse Bloxd bloquer (return undefined = immunité)
+    // lethal -> downed
+    try {
+      let curHp2 = null;
+      try { curHp2 = typeof api.getHealth === "function" ? api.getHealth(playerId) : null; } catch(_){}
+      if (Number.isFinite(curHp2) && Number.isFinite(modified) && curHp2 - modified <= 0) {
+        let pos2 = null; try { pos2 = api.getPosition(playerId); } catch(_){}
+        if (tryEnterDowned(playerId, pos2)) return;
+      }
+    } catch(_){}
     if (isLava) {
       try { if (typeof getArmorLevelForHeat === "function" && getArmorLevelForHeat(api, playerId, "Magmasteel") > 0) {
         if (Number.isFinite(modified) && modified !== dmg) return modified;
@@ -2421,6 +3290,7 @@ function tickLavaDamage() {
   try { pids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : []; } catch(_){}
   for (const pid of pids) {
     try {
+      if (isDowned(pid) || isReviveImmune(pid)) continue;
       // Magmasteel immune via Heat Resistance
       if (typeof getArmorLevelForHeat === "function" && getArmorLevelForHeat(api, pid, "Magmasteel") > 0) continue;
       const p = api.getPosition(pid);
@@ -2440,6 +3310,16 @@ function tickLavaDamage() {
         if (Number.isFinite(am)) dmg = am;
       } catch(_){}
       if (!Number.isFinite(dmg) || dmg <= 0) continue;
+      // if would kill, enter downed
+      try {
+        let curHpL = null;
+        try { curHpL = typeof api.getHealth === "function" ? api.getHealth(pid) : null; } catch(_){}
+        if (Number.isFinite(curHpL) && curHpL - dmg <= 0) {
+          let posL = null; try { posL = api.getPosition(pid); } catch(_){}
+          if (tryEnterDowned(pid, posL)) continue;
+        }
+      } catch(_){}
+      if (isDowned(pid)) continue;
       try {
         if (typeof api.applyHealthChange === "function") api.applyHealthChange(pid, -Math.max(1, Math.round(dmg)), undefined, false);
         else if (typeof api.setHealth === "function" && typeof api.getHealth === "function") {
@@ -2466,18 +3346,71 @@ function tickLavaDamage() {
  * A player who is not in a dungeon is left to the game.
  */
 onRespawnRequest = (playerId) => {
-  // Not in a dungeon: the game's own respawn is the right one, and taking it over would
-  // teleport a lobby player into the lobby for nothing.
-  if (!service().inDungeon(playerId)) return false;
+  const pidStr = String(playerId);
+  // If already downed, respawn request should keep them downed at same place (prevent TP)
+  try {
+    if (isDowned(pidStr)) {
+      const info = downedPlayers.get(pidStr);
+      if (info && info.pos && Array.isArray(info.pos) && info.pos.length===3) return info.pos;
+      try { const p = api.getPosition(pidStr); if (p && Array.isArray(p) && p.length===3) return p; } catch(_){}
+      // fallback: keep at current pos or lobby, never return false (Bloxd requires true/undefined/[x,y,z])
+      try { const p2 = api.getPosition(pidStr); if (p2) return p2; } catch(_){}
+      return LOBBY_POSITION;
+    }
+  } catch(_){}
+  // Not in a dungeon: let the game's own respawn handle it (return undefined, not false)
+  // Special case: player re-joined while dead (health 0) after leaving - ensure they go to lobby, not error
+  if (!service().inDungeon(playerId)) {
+    // If health is 0/dead, force to lobby to avoid "Bad return value" and stuck death screen
+    try {
+      let h = null;
+      try { h = typeof api.getHealth === "function" ? api.getHealth(playerId) : null; } catch(_){}
+      if (Number.isFinite(h) && h <= 0) {
+        try { api.setHealth(playerId, 20); } catch(_){}
+        // clean any lingering downed/team
+        try { cleanupReviveForPlayer(pidStr); } catch(_){}
+        try { removePlayerFromTeam(pidStr); } catch(_){}
+        return LOBBY_POSITION;
+      }
+    } catch(_){}
+    return;
+  }
+  // Team death -> try downed instead of spawn if team size >1
+  try {
+    const teamId = getTeamId(pidStr);
+    if (teamId) {
+      const members = getTeamMembers(teamId);
+      if (members.length > 1) {
+        let posR = null; try { posR = api.getPosition(pidStr); } catch(_){}
+        // if not already downed, try to enter downed and stay in place
+        if (!isDowned(pidStr) && tryEnterDowned(pidStr, posR)) {
+          const inf = downedPlayers.get(pidStr);
+          if (inf && inf.pos && Array.isArray(inf.pos) && inf.pos.length===3) return inf.pos;
+          if (posR && Array.isArray(posR) && posR.length===3) return posR;
+          return LOBBY_POSITION;
+        }
+      }
+    }
+  } catch(_){}
+  // Normal death -> cleanup revive state and team
+  try { clearFinishForPlayer(playerId); } catch(_){}
+  try { cleanupReviveForPlayer(pidStr); } catch(_){}
+  try { removePlayerFromTeam(pidStr); } catch(_){}
   stopLobbyCountdown(playerId);
   service().teleportToSpawn(playerId);
+  try{ clearAllArrows(pidStr); }catch{}
   try { spawnMode.set(String(playerId), true); } catch(e) { reportErrorToOwner(e); }
   try { ensureSurvivalGamemode(playerId); } catch(e) { reportErrorToOwner(e); }
   try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e) { reportErrorToOwner(e); }
   try { applyMusic(playerId); } catch(e) { reportErrorToOwner(e); }
   api.setClientOption(playerId, "middleTextUpper", "");
-  endRun(playerId, [cStr("You died — run lost, permanent stay", MSG_COLORS.gray)]);
-  // XP gardé en mourrant: on ne reset plus l'aura, on garde le niveau
+  // "permanent stay" et "but XP kept" retirés — endRun silencieux, puis message minimal non conditionné par hadSomething
+  endRun(playerId, "");
+  try { api.sendMessage(playerId, [cStr("You died", MSG_COLORS.gray)]); } catch(_){}
+  // XP: restaure si Bloxd l'a réduit à la mort (sauvegarde périodique via tick)
+  try { restoreXpIfNeeded(playerId); } catch(_){}
+  try { cleanupReviveForPlayer(String(playerId)); } catch(_){}
+  try { removePlayerFromTeam(String(playerId)); } catch(_){}
   blessings().forget(accountKeyOf(playerId));
   blessings().setPermanent(accountKeyOf(playerId), loadPermanent(playerId));
   try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e) { reportErrorToOwner(e); }
@@ -2492,11 +3425,26 @@ onRespawnRequest = (playerId) => {
   } catch(_) { showPoints(playerId, 0); }
   refreshBlessingTiles(playerId);
   closeShop(playerId);
-  api.sendMessage(playerId, [cStr("You died — but XP kept", MSG_COLORS.green)])
+  // sauvegarde l'XP restaurée pour le prochain cycle
+  try { saveXpForPlayer(playerId); } catch(_){}
   return LOBBY_POSITION;
 };
 
-// ----------------------------------------------------------- crate lock — prevent stealing (only roller can open, no exceptions) --
+// Trapdoor grief protection
+onPlayerChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
+  try {
+    const b1 = String(fromBlock ?? "");
+    const b2 = String(toBlock ?? "");
+    if (b1.includes("Trapdoor") || b2.includes("Trapdoor")) return "preventChange";
+    // fallback: check world block in case args are different shape
+    try {
+      const cur = api.getBlock(x, y, z);
+      if (cur && String(cur).includes("Trapdoor")) return "preventChange";
+    } catch {}
+  } catch {}
+};
+
+ // ----------------------------------------------------------- crate lock — prevent stealing (only roller can open, no exceptions) --
 onPlayerAttemptOpenChest = (playerId, x, y, z, isMoonstoneChest, isIronChest) => {
   if (isMoonstoneChest) return;
   try {
@@ -2589,6 +3537,36 @@ scheduleInterval(() => {
 scheduleInterval(() => {
   try { tickMusic(); } catch(e) { reportErrorToOwner(e); }
 }, 100);
+
+scheduleInterval(() => {
+  try { tickRevive(); } catch(e) { reportErrorToOwner(e); }
+}, 1);
+
+// Discord periodic reminder (from block-pirate)
+scheduleInterval(() => {
+  try { doPeriodicSave(); } catch(e) { reportErrorToOwner(e); }
+}, 6000); // every 5 min (6000 ticks @20tps), shout every 2nd call = 10 min
+
+scheduleInterval(() => {
+  try { tickReviveParticles(); } catch(e) { reportErrorToOwner(e); }
+}, 20);
+
+function tickReviveParticles() {
+  if (downedPlayers.size === 0) return;
+  for (const [downedId, info] of [...downedPlayers.entries()]) {
+    if (!info.pos) continue;
+    // periodic green particles around downed
+    try {
+      // only every second call (we run every 20 ticks = 1s)
+      spawnParticles(api, info.pos, PRESETS.crateFountain("#00ff00", "Common"), { radius: 0.5, height: 0.8 });
+      // if being revived, extra
+      if (info.revivers && info.revivers.size > 0) {
+        spawnParticles(api, [info.pos[0], info.pos[1]+0.5, info.pos[2]], PRESETS.crateFountain("#55ff55", "Common"), { radius: 0.4, height: 1.0 });
+      }
+    } catch(_){}
+  }
+}
+
 
 // The shop is registered once at load; `onPlayerJoin` repeats it for the first player.
 registerShopItems();

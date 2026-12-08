@@ -185,6 +185,8 @@ function describeRunBonus(effect) {
   const label = map[effect.bonus] || effect.bonus;
   const abs = Math.abs(effect.amount);
   const pct = effect.bonus === "maxHealth" ? `${abs}` : `${Math.round(abs * 100)}%`;
+  // resistance is inverted: more resistance = lower multiplier, so negative amount = Gain
+  if (effect.bonus === "reduction") return effect.amount < 0 ? `Gain ${pct} ${label}` : `Loose ${pct} ${label}`;
   return effect.amount > 0 ? `Gain ${pct} ${label}` : `Loose ${pct} ${label}`;
 }
 

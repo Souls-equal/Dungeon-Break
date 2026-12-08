@@ -150,7 +150,7 @@ export const BLESSINGS = [
     icon: "Damage Reduction",
     cardIcon: "fa-solid fa-shield",
     description: "-15 % damage taken for this run.",
-    effect: { kind: "run", bonus: "reduction", amount: 0.15 },
+    effect: { kind: "run", bonus: "reduction", amount: -0.15 },
   },
   {
     id: "runner_legs",
@@ -692,6 +692,53 @@ export const BLESSINGS = [
     cardIcon: "fa-solid fa-bolt",
     description: "Damage II for 40 seconds.",
     effect: { kind: "potion", effectName: "Damage", level: 2, durationMs: 40000 },
+  },
+
+  // ---------------------------------------------------------- Luck (rare, small, capped) --
+  // Luck stat — rare blessings, +2-4% each, cap 30%. Affects crate/chest loot slightly.
+  {
+    id: "four_leaf_clover",
+    name: "Four-Leaf Clover",
+    category: "equipment",
+    rarity: "epic",
+    scope: "permanent",
+    icon: "Luck",
+    cardIcon: "fa-solid fa-clover",
+    description: "+2% Luck permanently. Cap 30% — slightly better loot.",
+    effect: { kind: "client", option: "luck", mode: "add", amount: 0.02 },
+  },
+  {
+    id: "rabbits_foot",
+    name: "Rabbit's Foot",
+    category: "equipment",
+    rarity: "legendary",
+    scope: "run",
+    icon: "Luck",
+    cardIcon: "fa-solid fa-paw",
+    description: "+4% Luck for this run. Cap 30%.",
+    effect: { kind: "run", bonus: "luck", amount: 0.04 },
+  },
+  {
+    id: "fortunes_coin",
+    name: "Fortune's Coin",
+    category: "equipment",
+    rarity: "epic",
+    scope: "permanent",
+    icon: "Gold Coin",
+    cardIcon: "fa-solid fa-coins",
+    description: "+2% Luck permanently. Cap 30%.",
+    effect: { kind: "client", option: "luck", mode: "add", amount: 0.02 },
+  },
+  {
+    id: "gilded_horseshoe",
+    name: "Gilded Horseshoe",
+    category: "equipment",
+    rarity: "legendary",
+    scope: "permanent",
+    icon: "Luck",
+    cardIcon: "fa-solid fa-horse-head",
+    description: "+3% Luck permanently. Cap 30%.",
+    effect: { kind: "client", option: "luck", mode: "add", amount: 0.03 },
   },
 
   // ---------------------------------------------------------------- mythic --

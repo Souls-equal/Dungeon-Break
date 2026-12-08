@@ -37,7 +37,6 @@ import {
   findTemplate,
   todayDateUTC,
 } from "./config.js";
-import { track } from "../utils/analytics.js";
 import { rollQuestPassXp } from "../pass/config.js";
 import { addPassXp } from "../pass/service.js";
 
@@ -55,6 +54,21 @@ const confirmMap = new Map();
 
 // Walk & time tracking
 const lastPosMap = new Map(); // pid -> [x,y,z]
+// LOBBY is [10,21,10]; dungeons are far (20000 separation, Y ~1000+). Check dungeon-only for time_played
+const LOBBY_POS = [10, 21, 10];
+function isInDungeonForQuest(api, playerId) {
+  try {
+    const pos = api.getPosition(playerId);
+    if (!pos || !Array.isArray(pos) || pos.length<3) return false;
+    // Y check: dungeons are at y ~ 1000+, lobby y=21
+    if (pos[1] > 100) return true;
+    const dx = pos[0]-LOBBY_POS[0], dy = pos[1]-LOBBY_POS[1], dz = pos[2]-LOBBY_POS[2];
+    const d2 = dx*dx+dy*dy+dz*dz;
+    // far from lobby (>50 blocks) => in dungeon
+    if (d2 > 2500) return true;
+    return false;
+  } catch(_) { return false; }
+}
 
 /** Helpers */
 function nowMs() {
@@ -286,11 +300,11 @@ function addProgress(api, playerId, type, amount = 1, meta) {
     state.progress = Math.min(state.target, (state.progress || 0) + amount);
     if (state.progress >= state.target) {
       state.completed = true;
-      try { track(playerId, "quest", "complete", { gameCategoryId: state.questId }); } catch(_){}
-      // Minimal completion hint (flying only, not chat flood)
+
+      // Minimal completion hint (flying only, not chat flood) — prolonged for visibility (lime)
       try {
         if (typeof api.sendFlyingMiddleMessage === "function") {
-          api.sendFlyingMiddleMessage(playerId, [{ str: "Quest complete! Click NPC", style: { color: "#55FF55" } }], 400, 600);
+          api.sendFlyingMiddleMessage(playerId, [{ str: "Quest complete! Click NPC", style: { color: "#55FF55" } }], 500, 1400);
         }
       } catch(_){}
     }
@@ -450,16 +464,15 @@ function tickWalkAndTime(api) {
           lastPosMap.set(String(pid), [pos[0], pos[1], pos[2]]);
         }
       } catch(_){}
-      // TIME_PLAYED: if player has such quest, increment 1 per tick (only in dungeon ideally, but count everywhere for simplicity)
-      // To avoid farming at spawn, only count if player has a time_played quest active
+      // TIME_PLAYED: only in dungeon (halved to 5 min, dungeon-only)
       try {
         const state = loadQuestState(api, pid);
         if (state && !state.completed) {
           const tpl = templateForState(state);
           if (tpl && tpl.type === "time_played") {
-            // Only count if in dungeon — check via spawn distance or service if available
-            // For now count always but throttle: 1 per tick = 20 per second
-            addProgress(api, pid, "time_played", 1);
+            if (isInDungeonForQuest(api, pid)) {
+              addProgress(api, pid, "time_played", 1);
+            }
           }
         }
       } catch(_){}
@@ -601,7 +614,7 @@ export function onQuestInteract(api, playerId, targetId) {
   // No quest -> single click gives one immediately (multi-color for readability)
   if (!state) {
     const fresh = createNewQuest(api, playerId);
-    try { track(playerId, "quest", "take", { gameCategoryId: fresh.questId }); } catch(_){}
+
     const tpl = templateForState(fresh);
     try {
       api.sendMessage(playerId, [
@@ -617,7 +630,7 @@ export function onQuestInteract(api, playerId, targetId) {
   // Has quest — crouch+click to reroll (even if completed, reroll takes priority) — keep ↻ emoji
   if (crouching) {
     const fresh = createNewQuest(api, playerId, state.questId);
-    try { track(playerId, "quest", "reroll", { gameCategoryId: fresh.questId }); } catch(_){}
+
     const tpl = templateForState(fresh);
     try {
       api.sendMessage(playerId, [
@@ -634,7 +647,7 @@ export function onQuestInteract(api, playerId, targetId) {
   // Has quest, completed -> click to claim, then remove from sidebar 1s after
   if (state.completed && !state.claimed) {
     giveReward(api, playerId, state);
-    try { track(playerId, "quest", "claimed", { gameCategoryId: state.questId }); } catch(_){}
+
     state.claimed = true;
     saveQuestState(api, playerId, state);
     refreshSidebar(api, playerId);
@@ -671,6 +684,15 @@ export function onQuestClickNear(api, playerId, x, y, z) {
   const dx = x - QUEST_NPC_POS[0], dy = y - QUEST_NPC_POS[1], dz = z - QUEST_NPC_POS[2];
   if (dx*dx+dy*dy+dz*dz > 9) return false;
   return onQuestInteract(api, playerId, npcId);
+}
+
+export function needsQuestArrow(api, playerId) {
+  try {
+    const state = loadQuestState(api, playerId);
+    if (!state) return true; // no quest → go get one
+    if (state.completed && !state.claimed) return true; // finished → go claim
+    return false;
+  } catch(_) { return false; }
 }
 
 export function _resetForTests() {
