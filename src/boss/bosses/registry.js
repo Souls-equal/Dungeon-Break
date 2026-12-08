@@ -13,12 +13,12 @@ export const BOSS_REGISTRY = {
     BossClass: GolemGuardian,
     config: {
       mobType: "Cave Golem",
-      baseMaxHealth: 1400,
-      perPlayerHealth: 500,
-      baseDamage: 10,
+      baseMaxHealth: 80000,
+      perPlayerHealth: 12000,
+      baseDamage: 180,
       baseSpeed: 0.9,
-      minHealth: 1000,
-      maxHealth: 7000,
+      minHealth: 50000,
+      maxHealth: 200000,
       arenaRadius: 40,
     },
     // Lore / description pour futur UI
