@@ -65,6 +65,8 @@ import { onDamaged as onArmorDamaged, onDealingDamage as onArmorDealingDamage, o
 import { shouldRunTutorial, onTutorialJoin, onTutorialCrateOpened, onTutorialDungeonEntered, tickTutorialHighlight } from "./tutorial/service.js";
 import { refreshPassShop, initPassForPlayer, onPassBought, forgetPass } from "./pass/service.js";
 import { ROOM_EVENTS, tickRoomEvents } from "./dungeon/events.js";
+import { BOSS_CONFIG, isOnBossPlatform } from "./boss/config.js";
+import { createBossService } from "./boss/service.js";
 const OWNER_NAME = "K4miNoK4mi";
 function getOwnerId() {
   if (typeof api.getPlayerId === "function") {
@@ -368,6 +370,26 @@ function service() {
     });
   }
   return dungeonService;
+}
+
+// -------------------------------------------------------------- boss --
+let bossService = null;
+function boss() {
+  if (!bossService) {
+    bossService = createBossService({
+      api,
+      isInDungeon: (pid) => { try { return service().inDungeon(pid); } catch(_) { return false; } },
+      teleportToSpawn: (pid) => {
+        try { service().teleportToSpawn(pid); } catch(_) { try { api.setPosition(pid, LOBBY_POSITION); } catch(_){} }
+        try { spawnMode.set(String(pid), true); } catch(_){}
+        try { ensureSurvivalGamemode(pid); } catch(_){}
+        try { applyBlessingOptions(pid, baseClientOptions()); } catch(_){}
+        try { applyMusic(pid); } catch(_){}
+      },
+      getSpawnPosition: () => LOBBY_POSITION,
+    });
+  }
+  return bossService;
 }
 
 // -------------------------------------------------------------- music --
@@ -1394,6 +1416,7 @@ function handleFinishBlock(playerId, x, y, z, blockName) {
 }
 
 onBlockStandStart = (playerId, x, y, z, blockName) => {
+  try { if (boss().handleBlockStand(playerId, x, y, z, blockName)) return; } catch(e) { reportErrorToOwner(e); }
   if (startFinishCountdown(playerId, x, y, z, blockName)) return;
   onPadStart(playerId, x, y, z, difficultyForPadBlock(blockName));
 };
@@ -1421,6 +1444,7 @@ const DEBUG_COMMANDS = {
   crafts: ["crafts", "craft", "recipes", "recipe"],
   shards: ["shards", "shard", "materials", "mats"],
   vider: ["vider", "empty", "clear", "vidercoffre", "emptychest", "clearchest"],
+  boss: ["boss", "bosses", "arenaboss"],
 };
 
 function debugSay(playerId, message) {
@@ -1508,6 +1532,17 @@ function runDebugCommand(playerId, verb) {
     debugSay(playerId, `[dbg] Artisan Bench: Cursemetal/Kingly/Sanguine/Spectral/Geo/Astral/Voltplate + weapons`);
     debugSay(playerId, `[dbg] Example: 4 Amethite Fragment -> 1 Amethite | 2 Amethite+1 Stick -> Amethite Sword (dmg auto-scaled + elemental ability) | 5 Amethite+2 Iron Bar -> Amethite Helmet`);
     debugSay(playerId, `[dbg] Weapons: damage auto-updated (base x dealingMultiplier) + elemental abilities per set (Amethite burst, Magmasteel burn, Sanguine lifesteal...)`);
+    return;
+  }
+  if (verb === "boss") {
+    try {
+      const s = boss().getState();
+      const fmt = (v) => v===null ? "none" : String(v);
+      const minLeft = s.nextBossTick ? Math.max(0, Math.ceil((s.nextBossTick - s.currentTick)/20)) : 0;
+      debugSay(playerId, `[dbg] boss active=${s.bossActive} type=${fmt(s.bossType)} tick=${s.currentTick} next=${fmt(s.nextBossTick)} (${minLeft}s left) spawn=${fmt(s.bossSpawnTick)} close=${fmt(s.arenaCloseTick)}`);
+      debugSay(playerId, `[dbg] platform ${BOSS_CONFIG.platform.center.join(",")} ${BOSS_CONFIG.platform.block} arena=${BOSS_CONFIG.arena.insidePos.join(",")} pending=${Object.keys(s.pendingRequests).length} arrows=${s.arrows.length}`);
+      if (s.bossActive) debugSay(playerId, `[dbg] Boss is up — step on ${BOSS_CONFIG.platform.block} at ${BOSS_CONFIG.platform.center.join(",")} to enter`);
+    } catch(e){ debugSay(playerId, `[dbg] boss error: ${e && e.message ? e.message : e}`); }
     return;
   }
   if (verb === "shards") {
@@ -2690,6 +2725,7 @@ tick = () => {
   try { tickTutorialHighlight(api); } catch(e) { reportErrorToOwner(e); }
   try { onQuestTick(api); } catch(e) { reportErrorToOwner(e); }
   try { tickLobbyQuestArrows(); } catch(e) { reportErrorToOwner(e); }
+  try { boss().tick(); } catch(e) { reportErrorToOwner(e); }
   // ranks time tracking
   try {
     rankTickCounter++;
@@ -2757,6 +2793,7 @@ onPlayerJoin = (playerId) => {
   try { refreshRanksShop(playerId); } catch(e) { reportErrorToOwner(e); }
   try { initPassForPlayer(api, playerId); } catch(e) { reportErrorToOwner(e); }
   try { onQuestPlayerJoin(api, playerId); } catch(e) { reportErrorToOwner(e); }
+  try { boss().handlePlayerJoin(playerId); } catch(e) { reportErrorToOwner(e); }
   try { refreshLobbyQuestArrow(playerId); } catch(e) { reportErrorToOwner(e); }
   try { saveXpForPlayer(playerId); } catch(e) { reportErrorToOwner(e); }
   // Tutoriel: premier join → clé + flèche rouge crate, remplace welcome
@@ -2819,6 +2856,7 @@ onPlayerToggledShopMenu = (playerId, isOpen) => {
 };
 
 onPlayerLeave = (playerId) => {
+  try { boss().handlePlayerLeave(playerId); } catch(e) { reportErrorToOwner(e); }
   try { clearLobbyQuestArrow(playerId); } catch(_){}
   try { clearFinishForPlayer(playerId); } catch(_){}
   try { cleanupReviveForPlayer(String(playerId)); } catch(_){}
@@ -2878,6 +2916,10 @@ onPlayerLeave = (playerId) => {
   } catch(e) { reportErrorToOwner(e); }
   try { ranks().forget(playerId); } catch(e) { reportErrorToOwner(e); }
   try { onQuestPlayerLeave(api, playerId); } catch(e) { reportErrorToOwner(e); }
+};
+
+onUiRequestResponded = (playerId, uiRequestId, response) => {
+  try { if (boss().handleUiResponse(playerId, uiRequestId, response)) return; } catch(e) { reportErrorToOwner(e); }
 };
 
 // ---- chat ranks ----
