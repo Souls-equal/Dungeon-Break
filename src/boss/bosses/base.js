@@ -18,7 +18,7 @@ export class BossBase {
   get mobType() { return "Cave Golem"; }
   get maxHealth() { return 800; }
   get arenaCenter() { return [67.25, 35.5, -172.75]; }
-  get arenaRadius() { return 40; }
+  get arenaRadius() { return 30; }
 
   /** Appelé au spawn — peut placer des blocks, annoncer, etc. */
   onSpawn(mobId) {

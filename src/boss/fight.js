@@ -34,7 +34,7 @@ export const FIGHT_CONFIG = {
   baseSpeed: 1.35,
   minHealth: 50000,
   maxHealth: 200000,
-  arenaRadius: 40,
+  arenaRadius: 30,
   despawnIfEmptyTicks: 20 * 60, // 60s sans joueur -> despawn
   // Coords fixes de la salle (unique)
   bossSpawn: [67, 35, -185],
@@ -48,6 +48,15 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   let pendingTuning = null; // { mobId, health }
   let emptyTicks = 0;
   let fightTick = 0;
+
+  // ── Anti-rest: pas de regen en arène (30 rayon) ──
+  // Si le joueur s'éloigne et se regen, on bloque + boss se heal
+  let bossConfiguredMaxHp = null; // cible HP au spawn (80k)
+  let lastBossHp = null;
+  let lastBossHitTick = 0;
+  const playerLastHealth = new Map(); // pidStr -> last hp (pour bloquer heal)
+  const playerIdleWarnCd = new Map(); // pidStr -> tick dernier warn heal bloqué
+  let bossRegenMsgCd = 0;
 
   function isInArena(api, playerId) {
     try {
@@ -149,6 +158,13 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     const raw = baseHp + (n - 1) * perPlayer;
     const health = Math.max(minH, Math.min(maxH, raw));
     pendingTuning = { mobId: bossMobId, health };
+    // anti-rest init
+    bossConfiguredMaxHp = health;
+    lastBossHp = null;
+    lastBossHitTick = fightTick;
+    playerLastHealth.clear();
+    playerIdleWarnCd.clear();
+    bossRegenMsgCd = 0;
 
     // Crée instance boss pour ticks abilities
     try {
@@ -338,6 +354,10 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     bossSpawnTick = null;
     activeBoss = null;
     pendingTuning = null;
+    bossConfiguredMaxHp = null;
+    lastBossHp = null;
+    playerLastHealth.clear();
+    playerIdleWarnCd.clear();
     try { if (typeof api.despawnMob === "function") api.despawnMob(id); } catch (_) {}
     try { api.log(`[BossFight] despawned ${id} (${reason})`); } catch (_) {}
   }
@@ -352,6 +372,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     bossMobType = null;
     bossSpawnTick = null;
     pendingTuning = null;
+    bossConfiguredMaxHp = null;
+    lastBossHp = null;
+    playerLastHealth.clear();
     try { api.log(`[BossFight] boss killed by ${playerId} id=${id}`); } catch (_) {}
     try { if (deadBoss && typeof deadBoss.onDeath === "function") deadBoss.onDeath(playerId); } catch(_) {}
     activeBoss = null;
@@ -379,6 +402,121 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     } catch (_) {}
     // fallback: on considère vivant si on a un id
     return true;
+  }
+
+  function getBossCurrentHp() {
+    try {
+      let v = null;
+      try { v = api.getMobSetting(bossMobId, "health", false); } catch(_){}
+      if (Number.isFinite(v)) return v;
+      try { v = api.getMobSetting(bossMobId, "Health", false); } catch(_){}
+      if (Number.isFinite(v)) return v;
+      if (typeof api.getHealth === "function") { v = api.getHealth(bossMobId); if (Number.isFinite(v)) return v; }
+    } catch(_){}
+    return null;
+  }
+  function getBossMaxHpEff() {
+    try {
+      let m = null;
+      try { m = api.getMobSetting(bossMobId, "maxHealth", true); if (Number.isFinite(m) && m>0) return m; } catch(_){}
+      try { m = api.getMobSetting(bossMobId, "MaxHealth", true); if (Number.isFinite(m) && m>0) return m; } catch(_){}
+    } catch(_){}
+    return bossConfiguredMaxHp || 80000;
+  }
+  function tickAntiRest() {
+    // 1) suivi boss HP pour détecter hits
+    let curHp = getBossCurrentHp();
+    if (Number.isFinite(curHp) && Number.isFinite(lastBossHp) && curHp < lastBossHp - 0.5) {
+      lastBossHitTick = fightTick;
+    }
+    if (Number.isFinite(curHp)) lastBossHp = curHp;
+
+    const idle = fightTick - lastBossHitTick;
+    const maxHp = getBossMaxHpEff();
+
+    // 2) Boss regen si inactif 8s (160 ticks) — punit le kite
+    if (idle > 160 && Number.isFinite(curHp) && Number.isFinite(maxHp) && curHp < maxHp * 0.995) {
+      if (fightTick % 20 === 0) { // 1/s
+        const heal = Math.max(1, Math.round(maxHp * 0.012)); // 1.2% / sec ≈ 960 à 80k
+        let newHp = Math.min(maxHp, curHp + heal);
+        // heal effectif
+        try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(bossMobId, heal, undefined, false); } catch(_){}
+        // fallback set
+        try { api.setMobSetting(bossMobId, "health", newHp); } catch(_){}
+        try { api.setMobSetting(bossMobId, "Health", newHp); } catch(_){}
+        try { if (typeof api.setHealth === "function") api.setHealth(bossMobId, newHp); } catch(_){}
+        // maj track pour éviter drift
+        lastBossHp = Math.min(maxHp, (lastBossHp || curHp) + heal);
+        // message toutes les 3s
+        if (fightTick - bossRegenMsgCd >= 60) {
+          bossRegenMsgCd = fightTick;
+          const ids = getArenaPlayerIds();
+          for (const pid of ids) {
+            try { api.sendMessage(pid, [{ str: "The boss regenerates while ignored! Attack!", style: { color: "#FF5555", fontWeight: "bold" } }]); } catch(_){}
+          }
+          try { api.log(`[BossFight] boss regen + ${heal} hp= ${newHp}/${maxHp} idle=${idle}`); } catch(_){}
+        }
+        // maj barre forcée
+        try { if (activeBoss) activeBoss._lastBarStr = ""; } catch(_){}
+      }
+    }
+
+    // 3) Suppression heal joueurs en arène — pas de repos
+    const arenaIds = getArenaPlayerIds();
+    const bossPos = (() => { try { const p = api.getPosition(bossMobId); if (p && p.length>=3) return p; } catch(_){} return BOSS_CONFIG.arena.bossSpawn || BOSS_CONFIG.arena.center; })();
+    const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos;
+    for (const pid of arenaIds) {
+      let cur = null;
+      try { cur = typeof api.getHealth === "function" ? api.getHealth(pid) : null; } catch(_){}
+      if (!Number.isFinite(cur)) continue;
+      const key = String(pid);
+      const last = playerLastHealth.get(key);
+      if (Number.isFinite(last) && cur > last + 0.5) {
+        const delta = cur - last;
+        const recentHit = (fightTick - lastBossHitTick) <= 20; // 1s après hit boss -> autorise lifesteal
+        if (!recentHit) {
+          // annule le heal
+          try {
+            if (typeof api.applyHealthChange === "function") api.applyHealthChange(pid, -Math.round(delta), undefined, false);
+            else if (typeof api.setHealth === "function") api.setHealth(pid, last);
+          } catch(_){}
+          // warn throttlé 3s
+          const lastWarn = playerIdleWarnCd.get(key) || -9999;
+          if (fightTick - lastWarn >= 60) {
+            playerIdleWarnCd.set(key, fightTick);
+            try { api.sendMessage(pid, [{ str: "Healing suppressed in boss arena — keep fighting!", style: { color: "#FFAA00", fontWeight: "bold" } }]); } catch(_){}
+            try { api.setClientOption(pid, "middleTextLower", [{ str: "Healing blocked — attack!", style: { color: "#FF5555", fontWeight: "bold" } }]); } catch(_){}
+            scheduleTimeout(() => { try { api.setClientOption(pid, "middleTextLower", ""); } catch(_){} }, 20);
+            try { api.log(`[BossFight] heal blocked ${pid} +${delta.toFixed(1)} idle=${idle}`); } catch(_){}
+          }
+          continue; // ne pas mettre à jour lastHealth, on reste à l'ancienne valeur
+        }
+      }
+      playerLastHealth.set(key, cur);
+
+      // 4) Punition kite extrême: bord d'arène + idle
+      // Si joueur > 24 du centre (proche mur) et idle > 3s, dégâts de zone
+      if (idle > 60) {
+        try {
+          const pp = api.getPosition(pid);
+          if (pp && pp.length>=3) {
+            const dx = pp[0] - center[0], dz = pp[2] - center[2];
+            const distCenter = Math.sqrt(dx*dx + dz*dz);
+            const bdx = pp[0] - bossPos[0], bdz = pp[2] - bossPos[2];
+            const distBoss = Math.sqrt(bdx*bdx + bdz*bdz);
+            const far = distCenter > 22 || distBoss > 20;
+            if (far && fightTick % 20 === 0) {
+              const dmg = 12; // ~0.6 cœur
+              try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(pid, -dmg, bossMobId, true); else if (typeof api.setHealth === "function" && typeof api.getHealth === "function") { const ch=api.getHealth(pid); if(Number.isFinite(ch)) api.setHealth(pid, Math.max(0, ch-dmg)); } } catch(_){}
+              try { api.sendMessage(pid, [{ str: "The arena punishes cowards! Come closer!", style: { color: "#FF6B00" } }]); } catch(_){}
+            }
+          }
+        } catch(_){}
+      }
+    }
+    // nettoyage joueurs sortis
+    const aliveKeys = new Set(arenaIds.map(String));
+    for (const k of [...playerLastHealth.keys()]) if (!aliveKeys.has(k)) { playerLastHealth.delete(k); playerIdleWarnCd.delete(k); }
   }
 
   function tick() {
@@ -417,6 +555,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       return;
     }
 
+    // Anti-rest en arène (30 rayon): bloque heal + regen boss + zone punition
+    try { tickAntiRest(); } catch(e) { try { api.log(`[BossFight] antiRest err ${e && e.message ? e.message : e}`); } catch(_){} }
+
     // Empty arena check
     const n = countPlayersInArena();
     if (n === 0) {
@@ -438,6 +579,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   function resetForTest() {
     if (bossMobId) try { if (typeof api.despawnMob === "function") api.despawnMob(bossMobId); } catch (_) {}
     bossMobId = null; bossMobType = null; bossSpawnTick = null; pendingTuning = null; emptyTicks = 0; fightTick = 0;
+    bossConfiguredMaxHp = null; lastBossHp = null; lastBossHitTick = 0; playerLastHealth.clear(); playerIdleWarnCd.clear();
   }
 
   function forceBossMobIdForTest(id) { bossMobId = String(id); bossMobType = FIGHT_CONFIG.mobType; }
