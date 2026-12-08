@@ -114,11 +114,11 @@ export const ARMOR_SETS = {
     type: "Invisibility / Crowd control",
     particles: { invis: "spectralInvis", reappear: "spectralReappear", spiral: "spectralSpiral", explosion: "spectralExplosion" },
     levels: {
-      1: { desc: "When hit: become invisible for 1.5s.", invisDur: 30, speedBonus: 0, attract: null, explosion: null },
-      2: { desc: "When hit: invisibility for 2.5s.", invisDur: 50, speedBonus: 0, attract: null, explosion: null },
-      3: { desc: "When hit: invisibility 2.5s + Speed for 3s.", invisDur: 50, speedBonus: 0.25, speedDur: 60, attract: null, explosion: null },
-      4: { desc: "When hit: invis 2.8s + Speed 3s. On kill: pull nearby enemies within 6 blocks to death position.", invisDur: 55, speedBonus: 0.25, speedDur: 60, attract: { radius: 6, strength: 1.0 }, explosion: null },
-      5: { desc: "When hit: invis 3s + Speed 3.5s. On kill: pull 6.5 radius then explosion (10 dmg, 5 radius).", invisDur: 60, speedBonus: 0.30, speedDur: 70, attract: { radius: 6.5, strength: 1.2 }, explosion: { radius: 5, damage: 10, delay: 10 } },
+      1: { desc: "When hit: become invisible for 1s.", invisDur: 20, speedBonus: 0, attract: null, explosion: null },
+      2: { desc: "When hit: invisibility for 1s.", invisDur: 20, speedBonus: 0, attract: null, explosion: null },
+      3: { desc: "When hit: invisibility 1s + Speed for 3s.", invisDur: 20, speedBonus: 0.25, speedDur: 60, attract: null, explosion: null },
+      4: { desc: "When hit: invis 1s + Speed 3s. On kill: pull nearby enemies within 6 blocks to death position.", invisDur: 20, speedBonus: 0.25, speedDur: 60, attract: { radius: 6, strength: 1.0 }, explosion: null },
+      5: { desc: "When hit: invis 1s + Speed 3.5s. On kill: pull 6.5 radius then explosion (10 dmg, 5 radius).", invisDur: 20, speedBonus: 0.30, speedDur: 70, attract: { radius: 6.5, strength: 1.2 }, explosion: { radius: 5, damage: 10, delay: 10 } },
     }
   },
   Geo: {

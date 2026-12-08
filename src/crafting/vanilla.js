@@ -150,10 +150,4 @@ export const VANILLA_CRAFTS = [
   craft("Diamond Whip", "Workbench", [{ items: ["Diamond"], amt: 1 }, { items: ["Cotton"], amt: 1 }]),
   craft("Moonstone Whip", "Workbench", [{ items: ["Moonstone"], amt: 1 }, { items: ["Cotton"], amt: 1 }]),
 
-  craft("Wood Boomerang", "Workbench", [{ items: WOOD_ING, amt: 2 }, { items: ["Stick"], amt: 1 }]),
-  craft("Stone Boomerang", "Workbench", [{ items: STONE_ING, amt: 2 }, { items: ["Stick"], amt: 1 }]),
-  craft("Iron Boomerang", "Workbench", [{ items: ["Iron Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }]),
-  craft("Gold Boomerang", "Workbench", [{ items: ["Gold Bar"], amt: 2 }, { items: ["Stick"], amt: 1 }]),
-  craft("Diamond Boomerang", "Workbench", [{ items: ["Diamond"], amt: 2 }, { items: ["Stick"], amt: 1 }]),
-  craft("Moonstone Boomerang", "Workbench", [{ items: ["Moonstone"], amt: 2 }, { items: ["Stick"], amt: 1 }]),
 ];
