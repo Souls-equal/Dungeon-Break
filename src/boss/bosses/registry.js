@@ -19,7 +19,7 @@ export const BOSS_REGISTRY = {
       baseSpeed: 0.9,
       minHealth: 50000,
       maxHealth: 200000,
-      arenaRadius: 40,
+      arenaRadius: 30,
     },
     // Lore / description pour futur UI
     description: "Ancien gardien de pierre, lent mais dévastateur. Apprends à esquiver ses écrasements.",
