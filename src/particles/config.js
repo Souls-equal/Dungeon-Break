@@ -673,4 +673,52 @@ export const PRESETS = {
     texture: PARTICLE_TEXTURES.star, minLifeTime: 0.6, maxLifeTime: 1.0, minEmitPower: 2.0, maxEmitPower: 4.0, minSize: 0.42, maxSize: 0.70, gravity: [0,0.6,0], blendMode: 1, manualEmitCount: 40,
     colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#FFFFFF"),1], maxColor: [...hexToRgb("#32CD32"),1] }, { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"),0.4], maxColor: [...hexToRgb("#32CD32"),0] }],
   }),
+
+  // ── Boss — Golem Guardian (MCP-styled) ────────────────────────────
+  // Stomp charge: rising runic dust at feet
+  golemStompCharge: () => ({
+    texture: PARTICLE_TEXTURES.magic, minLifeTime: 0.9, maxLifeTime: 1.4, minEmitPower: 0.8, maxEmitPower: 2.2, minSize: 0.28, maxSize: 0.48, gravity: [0, 2.8, 0], blendMode: 1, manualEmitCount: 32,
+    colorGradients: [
+      { timeFraction: 0, minColor: [...hexToRgb("#8B4513"),1], maxColor: [...hexToRgb("#D4A574"),1] },
+      { timeFraction: 0.5, minColor: [...hexToRgb("#FF6B00"),1], maxColor: [...hexToRgb("#FFAA00"),1] },
+      { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"),0.3], maxColor: [...hexToRgb("#FFD700"),0] },
+    ],
+  }),
+  golemStompRingOuter: () => ({
+    texture: PARTICLE_TEXTURES.star, minLifeTime: 1.8, maxLifeTime: 2.2, minEmitPower: 0.2, maxEmitPower: 0.6, minSize: 0.32, maxSize: 0.38, gravity: [0, 0.2, 0], blendMode: 1, manualEmitCount: 36,
+    colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#FF1A1A"),1], maxColor: [...hexToRgb("#FF3300"),1] }, { timeFraction: 1, minColor: [...hexToRgb("#FFAA00"),0.8], maxColor: [...hexToRgb("#FF1A1A"),0] }],
+  }),
+  golemStompRingInner: () => ({
+    texture: PARTICLE_TEXTURES.magic, minLifeTime: 1.4, maxLifeTime: 1.8, minEmitPower: 0.3, maxEmitPower: 0.7, minSize: 0.20, maxSize: 0.26, gravity: [0, 0.4, 0], blendMode: 1, manualEmitCount: 28,
+    colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#FF8800"),1], maxColor: [...hexToRgb("#FFAA00"),1] }, { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"),0.6], maxColor: [...hexToRgb("#FF6B00"),0] }],
+  }),
+  golemStompImpact: () => ({
+    texture: PARTICLE_TEXTURES.smoke, minLifeTime: 0.5, maxLifeTime: 0.9, minEmitPower: 1.6, maxEmitPower: 3.2, minSize: 0.40, maxSize: 0.68, gravity: [0, 1.0, 0], blendMode: 1, manualEmitCount: 42,
+    colorGradients: [
+      { timeFraction: 0, minColor: [...hexToRgb("#FF3300"),1], maxColor: [...hexToRgb("#D4A574"),1] },
+      { timeFraction: 0.5, minColor: [...hexToRgb("#FFAA00"),0.9], maxColor: [...hexToRgb("#8B7355"),0.9] },
+      { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"),0], maxColor: [...hexToRgb("#8B4513"),0] },
+    ],
+  }),
+  golemStompShockwave: () => ({
+    texture: PARTICLE_TEXTURES.star, minLifeTime: 0.4, maxLifeTime: 0.7, minEmitPower: 2.2, maxEmitPower: 3.8, minSize: 0.30, maxSize: 0.55, gravity: [0, 0.2, 0], blendMode: 1, manualEmitCount: 32,
+    colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#FFD700"),1], maxColor: [...hexToRgb("#FF1A1A"),1] }, { timeFraction: 1, minColor: [...hexToRgb("#FFD700"),0], maxColor: [...hexToRgb("#FFFFFF"),0] }],
+  }),
+  // Slam corridor: directional streaks + impact
+  golemSlamTelegraph: () => ({
+    texture: PARTICLE_TEXTURES.star, minLifeTime: 0.8, maxLifeTime: 1.2, minEmitPower: 1.0, maxEmitPower: 2.2, minSize: 0.28, maxSize: 0.42, gravity: [0, 0.6, 0], blendMode: 1, manualEmitCount: 28,
+    colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#FF4D00"),1], maxColor: [...hexToRgb("#FF8800"),1] }, { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"),0.7], maxColor: [...hexToRgb("#FFAA00"),0] }],
+  }),
+  golemSlamImpact: () => ({
+    texture: PARTICLE_TEXTURES.flame, minLifeTime: 0.5, maxLifeTime: 0.9, minEmitPower: 1.5, maxEmitPower: 3.0, minSize: 0.36, maxSize: 0.62, gravity: [0, 1.2, 0], blendMode: 1, manualEmitCount: 36,
+    colorGradients: [
+      { timeFraction: 0, minColor: [...hexToRgb("#D4A574"),1], maxColor: [...hexToRgb("#8B5A2B"),1] },
+      { timeFraction: 0.5, minColor: [...hexToRgb("#FF6B00"),1], maxColor: [...hexToRgb("#FFAA00"),1] },
+      { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"),0.5], maxColor: [...hexToRgb("#D4A574"),0] },
+    ],
+  }),
+  golemSlamDust: () => ({
+    texture: PARTICLE_TEXTURES.smoke, minLifeTime: 0.6, maxLifeTime: 1.0, minEmitPower: 0.8, maxEmitPower: 1.6, minSize: 0.32, maxSize: 0.52, gravity: [0, 0.4, 0], blendMode: 1, manualEmitCount: 22,
+    colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#8B7355"),0.9], maxColor: [...hexToRgb("#D4A574"),0.9] }, { timeFraction: 1, minColor: [...hexToRgb("#8B7355"),0], maxColor: [...hexToRgb("#FFFFFF"),0] }],
+  }),
 };
