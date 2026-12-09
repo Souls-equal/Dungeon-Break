@@ -347,17 +347,15 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       }
     } catch (_) {}
 
-    // Tirage + give simple demandé : message + giveItem 2 args, pas de roulette
+    // Tirage + give simple : rareté + nom uniquement
     for (let playerId of winners) {
       try {
         const reward = pickBossReward(Math.random);
         const weapon = reward ? reward.name : null;
         if (!weapon) continue;
-        const col = rewardColor(reward);
-        const lower = rewardLowerText(reward);
-        try { api.sendMessage(playerId, "you won " + weapon + (lower ? " • " + lower : "") ); } catch(_){
-          try { api.sendMessage(playerId, [{ str: "you won " + weapon, style:{color:col, fontWeight:"bold"}}, { str: lower ? " • "+lower : "", style:{color:"#FFFFFF"}}]); } catch(_){}
-        }
+        const rarity = reward.rarity ? reward.rarity.label : "";
+        const msg = rarity ? "you won " + weapon + " [" + rarity + "]" : "you won " + weapon;
+        try { api.sendMessage(playerId, msg); } catch(_){}
         try { api.giveItem(playerId, weapon); } catch(e){ try{ api.giveItem(playerId, weapon, 1); }catch(_){} }
         // TP spawn 5s après récompense
         try { scheduleTimeout(() => { try { returnToSpawn(playerId); } catch(_){} }, 100); } catch(_) { try { returnToSpawn(playerId); } catch(_){} }
