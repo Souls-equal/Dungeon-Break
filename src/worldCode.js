@@ -2295,14 +2295,19 @@ function applyBlessingOptions(playerId, base = {}) {
     const baseSpeed = 1;
     const clampSpeed = Math.max(baseSpeed, spawnOpts.speedMultiplier ?? baseSpeed);
     spawnOpts = { ...spawnOpts, speedMultiplier: clampSpeed, runningSpeed: Math.max(7, spawnOpts.runningSpeed ?? 7), walkingSpeed: Math.max(4, spawnOpts.walkingSpeed ?? 4) };
-    api.setClientOptions(playerId, spawnOpts);
+    const luckSpawn = spawnOpts.luck || 0;
+    try { if (!api._luckCache) api._luckCache = {}; api._luckCache[String(playerId)] = luckSpawn; } catch(_){}
+    const { luck: _luckSpawn, ...clientSpawnOpts } = spawnOpts;
+    api.setClientOptions(playerId, clientSpawnOpts);
     refreshDamageCache(playerId, spawnOpts);
     refreshWeaponStats(api, playerId, spawnOpts.dealingDamageMultiplier ?? 1);
     return spawnOpts;
   }
   const options = effects.optionsFrom(blessings().permanentOf(key), blessings().runOf(key), base);
-  api.setClientOptions(playerId, options);
-  try { if (!api._luckCache) api._luckCache = {}; api._luckCache[String(playerId)] = options.luck || 0; } catch(_){}
+  const luckVal = options.luck || 0;
+  try { if (!api._luckCache) api._luckCache = {}; api._luckCache[String(playerId)] = luckVal; } catch(_){}
+  const { luck: _luck, ...clientOpts } = options;
+  api.setClientOptions(playerId, clientOpts);
   refreshDamageCache(playerId, options);
   refreshWeaponStats(api, playerId, options.dealingDamageMultiplier ?? 1);
   return options;
