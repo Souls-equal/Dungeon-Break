@@ -44,6 +44,7 @@ export class GolemGuardian extends BossBase {
     this.phase = 1;
     this._nextBarTick = 0;
     this._lastBarStr = "";
+    this._lastBarPlayers = "";
   }
 
   _flying(playerIds, text, color = "#FFFFFF", lifetimeMs = 1200) {
@@ -185,10 +186,25 @@ export class GolemGuardian extends BossBase {
     return { bar, pctStr, barColor, nameColor, hpStr };
   }
 
+  // Force ré-affichage pour un joueur qui revient (cache HP inchangé ne doit pas bloquer)
+  forceBarRefresh() {
+    this._lastBarStr = "";
+    this._lastBarPlayers = "";
+    this._nextBarTick = 0;
+  }
+
   _updateHealthBar() {
     const t = this.fight.fightTick;
-    if (t < this._nextBarTick) return;
-    this._nextBarTick = t + 10; // 0.5s
+    // Récupère joueurs d'abord pour détecter un nouvel entrant même si throttle
+    let earlyPlayers = [];
+    let earlyPlayersKey = "";
+    try {
+      earlyPlayers = this.fight.getArenaPlayerIds() || [];
+      earlyPlayersKey = earlyPlayers.slice().sort().join(",");
+    } catch(_){}
+    const isNewPlayer = earlyPlayersKey !== this._lastBarPlayers;
+    if (t < this._nextBarTick && !isNewPlayer) return;
+    if (!isNewPlayer) this._nextBarTick = t + 10; // 0.5s throttle seulement si pas de nouvel entrant
     let hpPct = this.getHpPct();
     let hpCur = null, hpMax = null;
     try {
@@ -229,13 +245,17 @@ export class GolemGuardian extends BossBase {
     const { bar, pctStr, barColor, nameColor, hpStr } = this._buildBar(hpPct, hpCur, hpMax);
     // clé inclut hpCur pour rafraîchir même si % arrondi identique (80k → 1k = 1.2%)
     const key = `${this.phase}-${Math.round(hpPct*100)}-${Math.round(hpCur||0)}-${bar}`;
-    if (key === this._lastBarStr) return;
-    this._lastBarStr = key;
     const players = this.fight.getArenaPlayerIds();
     if (!players || players.length === 0) {
 
       return;
     }
+    const playersKey = players.slice().sort().join(",");
+    if (key === this._lastBarStr && playersKey === this._lastBarPlayers) return;
+    this._lastBarStr = key;
+    this._lastBarPlayers = playersKey;
+    // nouvel entrant: reset throttle pour ré-affichage immédiat la prochaine fois
+    this._nextBarTick = t + 10;
     const phaseLabel = this.phase === 1 ? "" : this.phase === 2 ? " — Phase 2" : " — FINAL";
     // debug log 1 fois sur 20 ticks pour ne pas spam
     if (t % 20 === 0) {
