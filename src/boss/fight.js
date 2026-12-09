@@ -457,6 +457,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     try { if (activeBoss && typeof activeBoss._clearHealthBar === "function") activeBoss._clearHealthBar(); } catch(_){}
   }
   return {
+    getActiveBoss: () => activeBoss,
     spawnBossMob,
     despawnBoss,
     handleMobKilled,
