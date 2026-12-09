@@ -40,8 +40,8 @@ export const BOSS_CONFIG = {
   // (pour la base on laisse 10 min, après quoi on reschedule un nouveau boss).
   arenaOpenTicks: 10 * 60 * 20,
 
-  // Cooldown après fermeture avant de re-tirer un boss (évite boucle instantanée)
-  cooldownAfterCloseTicks: 60 * 20,
+  // Cooldown après fermeture avant de re-tirer un boss — 10min fixe après mort (demande 2026-12-09)
+  cooldownAfterCloseTicks: 10 * 60 * 20,
 
   // Messages (anglais côté joueur)
   messages: {
