@@ -170,9 +170,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   function handleBossDeath(playerId) {
     const pidStr = String(playerId);
     // Nettoyage Top/Upper/Lower immédiat pour ce joueur (bar fantôme après mort)
-    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
-    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
-    try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
     try { if (fight && typeof fight.clearTopFor === "function") try{ fight.clearTopFor(playerId); }catch(_){} } catch(_){}
     try {
       if (pendingRequests.has(pidStr)) {
@@ -287,9 +287,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     try {
       const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
       for (const pid of ids) {
-        try { api.setClientOption(pid, "middleTextTop", ""); } catch(_){}
-        try { api.setClientOption(pid, "middleTextUpper", ""); } catch(_){}
-        try { api.setClientOption(pid, "middleTextLower", ""); } catch(_){}
+        try { api.setClientOption(pid, "middleTextTop", []); } catch(_){}
+        try { api.setClientOption(pid, "middleTextUpper", []); } catch(_){}
+        try { api.setClientOption(pid, "middleTextLower", []); } catch(_){}
         try { if (fight && typeof fight.clearTopFor === "function") fight.clearTopFor(pid); } catch(_){}
       }
     } catch(_){}
@@ -455,16 +455,16 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
 
   function returnToSpawn(playerId) {
     // clear roulette HUD + Top bar (fantôme après mort)
-    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
     try { cancelRouletteFor(api, playerId); } catch (_) {}
-    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch (_) {}
-    try { api.setClientOption(playerId, "middleTextLower", ""); } catch (_) {}
+    try { api.setClientOption(playerId, "middleTextUpper", []); } catch (_) {}
+    try { api.setClientOption(playerId, "middleTextLower", []); } catch (_) {}
     try { if (typeof teleportToSpawn === "function") teleportToSpawn(playerId); else if (getSpawnPosition) { const p = getSpawnPosition(); api.setPosition(playerId, p); } else api.setPosition(playerId, [10, 18, -128]); } catch (_) { try { api.setPosition(playerId, [10, 18, -128]); } catch (_) {} }
     // clear arrows déjà fait à l'entrée, mais au cas où
     try { clearBossArrow(playerId); } catch (_) {}
     arenaEntered.delete(String(playerId));
     // dernier filet: nettoie Top après TP (schedule 1 tick pour que le client ait bien changé de dimension)
-    try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop",""); }catch(_){} },1); } catch(_){}
+    try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []); }catch(_){} },1); } catch(_){}
   }
 
   // ── Hooks ────────────────────────────────────────────────────────────
@@ -476,9 +476,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   }
   function handlePlayerLeave(playerId) {
     const pidStr = String(playerId);
-    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
-    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
-    try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
     if (pendingRequests.has(pidStr)) {
       const reqId = pendingRequests.get(pidStr);
       try { if (typeof api.deleteUiRequest === "function") api.deleteUiRequest(playerId, reqId); } catch (_) {}

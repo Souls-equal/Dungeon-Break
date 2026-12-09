@@ -56,7 +56,7 @@ export class GolemGuardian extends BossBase {
           this.api.sendFlyingMessage(pid, text);
         } else {
           this.api.setClientOption(pid, "middleTextUpper", [{ str: text, style: { color, fontWeight: "bold" } }]);
-          scheduleTimeout(() => { try{ this.api.setClientOption(pid, "middleTextUpper","");}catch(_){} }, Math.round(lifetimeMs/50));
+          scheduleTimeout(() => { try{ this.api.setClientOption(pid, "middleTextUpper", []);}catch(_){} }, Math.round(lifetimeMs/50));
         }
       } catch(_) {}
     }
@@ -190,12 +190,12 @@ export class GolemGuardian extends BossBase {
     // Top bar retirée définitivement — nettoie TOUS les joueurs online pour éviter fantôme après mort/TP
     try {
       const ids = typeof this.api.getPlayerIds === "function" ? this.api.getPlayerIds() : [];
-      for (const pid of ids) try { this.api.setClientOption(pid, "middleTextTop", ""); } catch(_){}
+      for (const pid of ids) try { this.api.setClientOption(pid, "middleTextTop", []); } catch(_){}
     } catch(_){}
     // aussi les joueurs d'arène au cas où getPlayerIds filtré
     try {
       const aids = this.fight.getArenaPlayerIds();
-      for (const pid of aids) try { this.api.setClientOption(pid, "middleTextTop", ""); } catch(_){}
+      for (const pid of aids) try { this.api.setClientOption(pid, "middleTextTop", []); } catch(_){}
     } catch(_){}
     return;
   }
@@ -205,9 +205,9 @@ export class GolemGuardian extends BossBase {
   }
 
   clearForPlayer(playerId) {
-    try { this.api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
-    try { this.api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
-    try { this.api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+    try { this.api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+    try { this.api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+    try { this.api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
   }
 
   _clearHealthBar() {
@@ -215,15 +215,15 @@ export class GolemGuardian extends BossBase {
     try {
       const ids = typeof this.api.getPlayerIds === "function" ? this.api.getPlayerIds() : [];
       for (const pid of ids) {
-        try { this.api.setClientOption(pid, "middleTextTop", ""); } catch(_){}
+        try { this.api.setClientOption(pid, "middleTextTop", []); } catch(_){}
       }
     } catch(_){}
     try {
       const aids = this.fight.getArenaPlayerIds();
       for (const pid of aids) {
-        try { this.api.setClientOption(pid, "middleTextTop", ""); } catch(_){}
-        try { this.api.setClientOption(pid, "middleTextUpper", ""); } catch(_){}
-        try { this.api.setClientOption(pid, "middleTextLower", ""); } catch(_){}
+        try { this.api.setClientOption(pid, "middleTextTop", []); } catch(_){}
+        try { this.api.setClientOption(pid, "middleTextUpper", []); } catch(_){}
+        try { this.api.setClientOption(pid, "middleTextLower", []); } catch(_){}
       }
     } catch(_){}
   }
