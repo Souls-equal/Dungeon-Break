@@ -371,46 +371,23 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
 
   function giveRewardToPlayer(playerId, reward) {
     if (!reward || !reward.name) return;
-    const pidStr = String(playerId);
-    // Une seule arme: on ne retire pas les armes existantes, mais on ne donne qu'une fois
-    // Si le joueur a déjà reçu pendant cette arène, on ignore (fightWon guard déjà)
     const name = reward.name;
-    const amount = 1;
-
-    // Give — always inventory + physical drop (else-if was skipping drop when giveItem existed but custom name silent no-op)
-    let gave=false;
-    let giveErr=null;
-    
-    const tryGive = (fnName, fn) => {
-      try { fn(); gave=true;  return true; } catch(e){ giveErr=e;  return false; }
-    };
-    if (typeof api.giveItem === "function") tryGive("giveItem", () => api.giveItem(playerId, name, amount));
-    if (!gave && typeof api.giveItemStack === "function") tryGive("giveItemStack", () => api.giveItemStack(playerId, name, amount));
-    if (!gave && typeof api.giveItemToPlayer === "function") tryGive("giveItemToPlayer", () => api.giveItemToPlayer(playerId, name, amount));
-    if (!gave && typeof api.addItemToInventory === "function") tryGive("addItemToInventory", () => api.addItemToInventory(playerId, name, amount));
-    // Always drop physically too — guarantees visible reward
-    try {
-      if (typeof api.createItemDrop === "function") {
+    // Simple: api.giveItem, si inventaire plein (return 0) on drop
+    let gave = false;
+    if (typeof api.giveItem === "function") {
+      try {
+        const n = api.giveItem(playerId, name, 1);
+        if (Number.isFinite(n)) gave = n > 0;
+        else gave = true; // api ne retourne rien mais n'a pas throw => considéré ok
+      } catch (_) {}
+    }
+    if (!gave && typeof api.createItemDrop === "function") {
+      try {
         const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
         const p = pos || [67.5, 37, -160.5];
-        try { api.createItemDrop(p[0], p[1], p[2], name, amount, false);  gave=true; }
-        catch(e){  }
-      }
-    } catch(_){}
-    if (!gave) {
-      try{ logToOwner(giveErr||new Error(`give failed no API for ${name}`), `giveReward ${pidStr} ${name}`); }catch(_){}
-      
-      try{
-        const fb = "Diamond Sword";
-        if (typeof api.giveItem === "function") api.giveItem(playerId, fb, 1);
-        else if (typeof api.createItemDrop === "function") {
-          const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : [0,18,0];
-          api.createItemDrop(pos[0], pos[1]+1, pos[2], fb, 1, false);
-        }
-        
-      }catch(e){  }
-    } else {
-      
+        api.createItemDrop(p[0], p[1], p[2], name, 1, false);
+        gave = true;
+      } catch (_) {}
     }
 
     // set damage si modded
