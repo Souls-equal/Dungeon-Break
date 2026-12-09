@@ -55,6 +55,10 @@ export const BOSS_CONFIG = {
     enteringArena: "Entering boss arena...",
     noBossActive: "No boss is active right now.",
     bossEnded: "The boss has left. Next one in 10-30 min.",
+    // Mort en arène — popup de retour + guidage
+    deathPopup: "You died in the boss arena! Teleport to spawn and be guided to the boss platform?",
+    deathAlreadyAtSpawn: "You died in the boss arena — follow the arrow to return to the boss!",
+    goToBossPopup: "A boss is active! Teleport to spawn and be guided to the boss platform?",
   },
 
   // Flèche vers plateforme

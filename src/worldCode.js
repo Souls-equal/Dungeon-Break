@@ -1714,6 +1714,7 @@ playerCommand = (playerId, command) => {
 
 const SHOP_CATEGORY = "Utilities";
 const SPAWN_ITEM = "Teleport to spawn";
+const BOSS_GO_ITEM = "Go to Boss";
 
 // -------------------------------------------------------------- blessings --
 //
@@ -2617,6 +2618,17 @@ const SHOP_ITEMS = [
       sortPriority: 0,
     },
   },
+  {
+    category: SHOP_CATEGORY,
+    key: BOSS_GO_ITEM,
+    item: {
+      image: "Compass",
+      customTitle: [{ str: "Go to Boss", style:{color:"#FF3B30", fontWeight:"bold"}}],
+      description: [{ str: "When a boss is active, teleport to spawn and be guided to the boss platform", style:{color:"#aaaaaa"}}],
+      canBuy: true,
+      sortPriority: 1,
+    },
+  },
 ];
 
 /**
@@ -2705,6 +2717,25 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
   }
   if (categoryKey === "Pass") {
     try { onPassBought(api, playerId, itemKey); } catch (e) { try { api.log(`[Pass] bought failed ${e && e.message}`); } catch(_){} }
+    return;
+  }
+  // Boss plaque: bouton qui demande TP spawn + guidage (demande utilisateur)
+  if (categoryKey === SHOP_CATEGORY && itemKey === BOSS_GO_ITEM) {
+    try {
+      if (!boss().isBossActive()) {
+        api.sendMessage(playerId, [{ str:"No boss is active right now.", style:{color:"#aaaaaa"}}]);
+        return;
+      }
+      // Popup oui/non: TP spawn puis guidé
+      try { boss().sendGoToBossPopup(playerId); } catch(e){ reportErrorToOwner(e); }
+      // Fallback si popup non dispo: direct guidage
+      try {
+        if (typeof api.addUiRequestPopup !== "function") {
+          try { boss().setBossArrow(playerId); } catch(_){}
+          api.sendMessage(playerId, [{ str:"Boss platform marked — follow the arrow!", style:{color:"#FF3B30"}}]);
+        }
+      } catch(_){}
+    } catch(e){ reportErrorToOwner(e); }
     return;
   }
   if (categoryKey !== SHOP_CATEGORY || itemKey !== SPAWN_ITEM) return;
@@ -3376,6 +3407,58 @@ onRespawnRequest = (playerId) => {
       try { const p = api.getPosition(pidStr); if (p && Array.isArray(p) && p.length===3) return p; } catch(_){}
       // fallback: keep at current pos or lobby, never return false (Bloxd requires true/undefined/[x,y,z])
       try { const p2 = api.getPosition(pidStr); if (p2) return p2; } catch(_){}
+      return LOBBY_POSITION;
+    }
+  } catch(_){}
+  // ── Boss arena death — on meurt dans la salle → respawn au spawn + flèche plaque (demande utilisateur) ──
+  // On détecte AVANT le check dungeon: l'arène boss n'est pas un donjon, mais on veut quand même TP spawn + guidage plaque + retirer top bar
+  try {
+    const b = boss();
+    let wasInBossArena = false;
+    try { if (b.isPlayerInBossArena && b.isPlayerInBossArena(playerId)) wasInBossArena = true; } catch(_){}
+    try { if (!wasInBossArena && b.getState) { const st=b.getState(); if (st && st.arenaEntered && st.arenaEntered.includes(pidStr)) wasInBossArena = true; } } catch(_){}
+    // Fallback positionnel si arenaEntered pas encore rempli (mort très rapide après TP)
+    if (!wasInBossArena) {
+      try {
+        const f=b.getFight ? b.getFight() : null;
+        if (f && f.isInArena && f.isInArena(api, playerId)) wasInBossArena = true;
+      } catch(_){}
+    }
+    if (wasInBossArena) {
+      // Retire la top bar immédiatement
+      try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
+      try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+      try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+      try { if (typeof b.handleBossDeath === "function") b.handleBossDeath(playerId); } catch(_){}
+      // Heal si encore mort (évite boucle respawn)
+      try { if (typeof api.getHealth === "function") { const h2=api.getHealth(playerId); if (Number.isFinite(h2) && h2<=0) try{ api.setHealth(playerId,20);}catch(_){} } } catch(_){}
+      try { cleanupReviveForPlayer(pidStr); } catch(_){}
+      try { removePlayerFromTeam(pidStr); } catch(_){}
+      try { clearFinishForPlayer(playerId); } catch(_){}
+      // TP spawn + mode spawn (comme une mort donjon)
+      try { service().teleportToSpawn(playerId); } catch(_) { try{ api.setPosition(playerId, LOBBY_POSITION);}catch(_){} }
+      try { spawnMode.set(pidStr, true); } catch(e){ reportErrorToOwner(e); }
+      try { ensureSurvivalGamemode(playerId); } catch(e){ reportErrorToOwner(e); }
+      try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e){ reportErrorToOwner(e); }
+      try { applyMusic(playerId); } catch(e){ reportErrorToOwner(e); }
+      // Nettoyage dungeon si jamais il en avait un (cas TP donjon → boss → mort)
+      try { if (service().inDungeon(playerId)) service().teleportToSpawn(playerId); } catch(_){}
+      // Re-guidage plaque après TP (2 ticks pour que la position soit bien spawn)
+      try {
+        scheduleTimeout(()=>{
+          try { b.setBossArrow(playerId); } catch(_){}
+          // Popup "tp au spawn puis guidé" — déjà au spawn, on propose le guidage + message
+          try {
+            if (b.isBossActive && b.isBossActive()) {
+              try { b.sendDeathPopup(playerId); } catch(_){}
+            } else {
+              const msg = (typeof BOSS_CONFIG!=="undefined" && BOSS_CONFIG.messages.deathAlreadyAtSpawn) ? BOSS_CONFIG.messages.deathAlreadyAtSpawn : "You died in the boss arena — follow the arrow to return to the boss!";
+              try { api.sendMessage(playerId, [{ str: msg, style:{color:"#FF3B30"}}]); } catch(_){}
+              try { b.setBossArrow(playerId); } catch(_){}
+            }
+          } catch(_){}
+        }, 2);
+      } catch(_) { try{ b.setBossArrow(playerId);}catch(_){} }
       return LOBBY_POSITION;
     }
   } catch(_){}

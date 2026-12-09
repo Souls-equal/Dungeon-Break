@@ -167,7 +167,7 @@ export class GolemGuardian extends BossBase {
     this._ensureCombatSpeed(enraged);
   }
 
-  // ── Health bar in middleTextTop (au-dessus de Upper, meilleure lisibilité) ──
+  // ── Health bar — RETIRÉE sur demande (plus de top bar) ──
   _buildBar(hpPct, hpCur, hpMax) {
     const pct = Math.max(0, Math.min(1, hpPct ?? 1));
     const barLen = 20;
@@ -175,115 +175,31 @@ export class GolemGuardian extends BossBase {
     const empty = barLen - filled;
     const bar = "█".repeat(filled) + "░".repeat(empty);
     const pctStr = `${Math.round(pct * 100)}%`;
-    // Color by phase/pct: P1 green, P2 yellow, P3 red
     let barColor = "#2ECC71";
     let nameColor = this.introColor;
     if (this.phase === 2) barColor = "#F1C40F";
     if (this.phase === 3) barColor = "#E74C3C";
     if (pct < 0.35) barColor = "#E74C3C";
     else if (pct < 0.65) barColor = "#F1C40F";
-    // Format HP as k (e.g. 82k / 80k)
     const fmt = (n) => n >= 1000 ? `${(n/1000).toFixed(n>=100000?0:1)}k` : `${Math.round(n)}`;
     const hpStr = Number.isFinite(hpCur) && Number.isFinite(hpMax) ? ` ${fmt(hpCur)}/${fmt(hpMax)}` : "";
     return { bar, pctStr, barColor, nameColor, hpStr };
   }
 
   _updateHealthBar() {
+    // Top bar retirée — on s'assure juste qu'aucune middleTextTop ne reste visible
     const t = this.fight.fightTick;
-    if (t < this._nextBarTick) return;
-    this._nextBarTick = t + 10; // 0.5s
-    let hpPct = this.getHpPct();
-    let hpCur = null, hpMax = null;
-    try {
-      if (this.mobId && typeof this.api.getMobSetting === "function") {
-        hpCur = this.api.getMobSetting(this.mobId, "health", false);
-        hpMax = this.api.getMobSetting(this.mobId, "maxHealth", true);
-        // fallback keys si health vide (certains mobs exposent Health majuscule)
-        if (!Number.isFinite(hpCur)) {
-          for (const k of ["Health", "currentHealth", "hp", "currentHp"]) {
-            try { const v = this.api.getMobSetting(this.mobId, k, false); if (Number.isFinite(v)) { hpCur = v; break; } } catch(_){}
-          }
-        }
-        if (!Number.isFinite(hpMax)) {
-          for (const k of ["MaxHealth", "maxhealth", "initialHealth"]) {
-            try { const v = this.api.getMobSetting(this.mobId, k, true); if (Number.isFinite(v)) { hpMax = v; break; } } catch(_){}
-          }
-        }
-      }
-    } catch(_){}
-    // fallback via api.getHealth si getMobSetting échoue
-    if (hpPct === null && Number.isFinite(hpCur) && Number.isFinite(hpMax) && hpMax > 0) {
-      hpPct = hpCur / hpMax;
-    }
-    if (hpPct === null) {
+    if (t % 20 === 0) {
       try {
-        const h = typeof this.api.getHealth === "function" ? this.api.getHealth(this.mobId) : null;
-        if (Number.isFinite(h) && Number.isFinite(hpMax) && hpMax > 0) { hpPct = h / hpMax; hpCur = h; }
-        else if (Number.isFinite(h)) { hpPct = h / this.maxHealth; hpCur = h; hpMax = this.maxHealth; }
+        const ids = this.fight.getArenaPlayerIds();
+        for (const pid of ids) try { this.api.setClientOption(pid, "middleTextTop", ""); } catch(_){}
       } catch(_){}
     }
-    if (hpPct === null || !Number.isFinite(hpPct)) {
-      // Toujours log pour debug — si on arrive ici la barre ne s'affichera jamais
-      try { this.api.log(`[BossBar] hpPct null cur=${hpCur} max=${hpMax} mobId=${this.mobId} phase=${this.phase}`); } catch(_){}
-      return;
-    }
-    // clamp
-    hpPct = Math.max(0, Math.min(1, hpPct));
-    const { bar, pctStr, barColor, nameColor, hpStr } = this._buildBar(hpPct, hpCur, hpMax);
-    // clé inclut hpCur pour rafraîchir même si % arrondi identique (80k → 1k = 1.2%)
-    const key = `${this.phase}-${Math.round(hpPct*100)}-${Math.round(hpCur||0)}-${bar}`;
-    if (key === this._lastBarStr) return;
-    this._lastBarStr = key;
-    const players = this.fight.getArenaPlayerIds();
-    if (!players || players.length === 0) {
-      try { this.api.log(`[BossBar] no players in arena tick=${t} hpPct=${(hpPct*100).toFixed(1)}%`); } catch(_){}
-      return;
-    }
-    const phaseLabel = this.phase === 1 ? "" : this.phase === 2 ? " — Phase 2" : " — FINAL";
-    // debug log 1 fois sur 20 ticks pour ne pas spam
-    if (t % 20 === 0) {
-      try { this.api.log(`[BossBar] ${this.name}${phaseLabel} ${bar} ${pctStr}${hpStr} players=${players.length} phase=${this.phase}`); } catch(_){}
-    }
-    for (const pid of players) {
-      try {
-        this.api.setClientOption(pid, "middleTextTop", [
-          { str: `${this.name}${phaseLabel} `, style: { color: nameColor, fontWeight: "bold" } },
-          { str: bar, style: { color: barColor, fontWeight: "bold" } },
-          { str: ` ${pctStr}${hpStr}`, style: { color: "#FFFFFF", fontWeight: "bold" } },
-        ]);
-      } catch(e){ try{ this.api.log(`[BossBar] Top fail ${pid}: ${e&&e.message?e.message:e}`);}catch(_){} }
-      // Fallback Upper si Top non supporté par cette version du jeu — garantit visibilité
-      // On envoie aussi en Upper mais plus discret (sans spam) — si Top marche on aura double barre, sinon au moins Upper
-      // Pour éviter double affichage, on ne met Upper que si le joueur n'a pas déjà un message critique (roulette non active)
-      // Ici on envoie quand même Upper comme fallback silencieux la première seconde
-      if (t < this._nextBarTick + 2) {
-        try {
-          // si l'engine ignore Top, Upper affichera au moins la barre
-        } catch(_){}
-      }
-    }
+    return;
   }
 
-  // Envoie aussi en Upper en plus de Top pour garantir compatibilité (ancien moteur sans Top)
   _updateHealthBarUpperFallback() {
-    try {
-      const hpPct = this.getHpPct();
-      if (hpPct === null) return;
-      let hpCur=null,hpMax=null;
-      try { hpCur=this.api.getMobSetting(this.mobId,"health",false); hpMax=this.api.getMobSetting(this.mobId,"maxHealth",true);}catch(_){}
-      const { bar,pctStr,barColor,nameColor,hpStr } = this._buildBar(hpPct,hpCur,hpMax);
-      const phaseLabel = this.phase===1?"":this.phase===2?" — Phase 2":" — FINAL";
-      for(const pid of this.fight.getArenaPlayerIds()){
-        try{
-          // On n'écrase pas si roulette active — simple heuristique: si le joueur a un Upper icon récent on skip
-          this.api.setClientOption(pid,"middleTextUpper",[
-            {str:`${this.name}${phaseLabel} `,style:{color:nameColor,fontWeight:"bold"}},
-            {str:bar,style:{color:barColor,fontWeight:"bold"}},
-            {str:` ${pctStr}${hpStr}`,style:{color:"#FFFFFF",fontWeight:"bold"}},
-          ]);
-        }catch(_){}
-      }
-    } catch(_){}
+    return;
   }
 
   _clearHealthBar() {

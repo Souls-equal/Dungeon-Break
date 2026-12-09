@@ -128,28 +128,95 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     const pidStr = String(playerId);
     const inDungeon = (() => { try { return !!isInDungeon(playerId); } catch(e){ logToOwner(e, "isInDungeon "+pidStr); return false; } })();
     const text = inDungeon ? BOSS_CONFIG.messages.dungeonPopup : BOSS_CONFIG.messages.spawnPopup;
-    if (!inDungeon) {
-      try { api.sendMessage(playerId, [{ str: text, style: { color: BOSS_CONFIG.arrow.color } }]); } catch(e){ logToOwner(e, "sendPopup non-dungeon "+pidStr); }
-      setBossArrow(playerId);
-      return null;
-    }
+    // Nouveau: bouton popup même au spawn (demande utilisateur: TP spawn + guidage plaque)
     try {
-      if (typeof api.addUiRequestPopup !== "function") {
-        api.sendMessage(playerId, [{ str: text, style: { color: "#FF3B30" } }]);
-        return null;
-      }
-      const reqId = api.addUiRequestPopup(playerId, text);
-      if (reqId === null || reqId === undefined) {
+      if (typeof api.addUiRequestPopup === "function") {
+        const reqId = api.addUiRequestPopup(playerId, text);
+        if (reqId !== null && reqId !== undefined) {
+          pendingRequests.set(pidStr, reqId);
+          try { setBossArrow(playerId); } catch(_){}
+          return reqId;
+        }
         log(`popup rate-limited for ${pidStr}`);
-        try { api.sendMessage(playerId, [{ str: text, style: { color: "#FF3B30" } }]); } catch (_) {}
-        return null;
       }
-      pendingRequests.set(pidStr, reqId);
-      return reqId;
     } catch (e) {
       try { api.log(`[Boss] popup failed for ${pidStr}: ${e && e.message ? e.message : e}`); } catch (_) {}
-      return null;
     }
+    // Fallback message + flèche
+    try { api.sendMessage(playerId, [{ str: text, style: { color: BOSS_CONFIG.arrow.color } }]); } catch(e){ logToOwner(e, "sendPopup non-dungeon "+pidStr); }
+    try { setBossArrow(playerId); } catch(_){}
+    return null;
+  }
+
+  // ── Helpers mort en arène — guidage plaque + nettoyage top bar ──
+  function isPlayerInBossArena(playerId) {
+    const pidStr = String(playerId);
+    if (arenaEntered.has(pidStr)) return true;
+    try {
+      if (fight && typeof fight.isInArena === "function" && fight.isInArena(api, playerId)) return true;
+      if (!fight) {
+        const p = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
+        if (p && p.length >= 3) {
+          const c = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos;
+          const dx = p[0]-c[0], dy = p[1]-c[1], dz = p[2]-c[2];
+          const r = BOSS_CONFIG.arena.radius ?? 50;
+          if (dx*dx+dy*dy+dz*dz <= r*r + 25) return true;
+        }
+      }
+    } catch(_){}
+    return false;
+  }
+
+  function handleBossDeath(playerId) {
+    const pidStr = String(playerId);
+    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+    try {
+      if (pendingRequests.has(pidStr)) {
+        const old = pendingRequests.get(pidStr);
+        try { if (typeof api.deleteUiRequest === "function") api.deleteUiRequest(playerId, old); } catch(_){}
+        pendingRequests.delete(pidStr);
+      }
+    } catch(_){}
+  }
+
+  function sendDeathPopup(playerId) {
+    if (!isEligibleForBossInfo(playerId)) { try { setBossArrow(playerId); } catch(_){} return null; }
+    const pidStr = String(playerId);
+    const text = BOSS_CONFIG.messages.deathPopup || "You died in the boss arena! Teleport to spawn and be guided to the boss platform?";
+    try {
+      if (typeof api.addUiRequestPopup === "function") {
+        const reqId = api.addUiRequestPopup(playerId, text);
+        if (reqId !== null && reqId !== undefined) {
+          pendingRequests.set(pidStr, reqId);
+          try { setBossArrow(playerId); } catch(_){}
+          return reqId;
+        }
+      }
+    } catch(e){ try{ api.log(`[Boss] death popup failed ${pidStr}: ${e && e.message?e.message:e}`);}catch(_){} }
+    try { api.sendMessage(playerId, [{ str: text, style:{color: BOSS_CONFIG.arrow.color}}]); } catch(_){}
+    try { setBossArrow(playerId); } catch(_){}
+    return null;
+  }
+
+  function sendGoToBossPopup(playerId) {
+    if (!isEligibleForBossInfo(playerId)) return null;
+    if (!bossActive) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style:{color:"#aaaaaa"}}]); } catch(_){} return null; }
+    const pidStr = String(playerId);
+    const text = BOSS_CONFIG.messages.goToBossPopup || BOSS_CONFIG.messages.dungeonPopup;
+    try {
+      if (typeof api.addUiRequestPopup === "function") {
+        const reqId = api.addUiRequestPopup(playerId, text);
+        if (reqId !== null && reqId !== undefined) {
+          pendingRequests.set(pidStr, reqId);
+          return reqId;
+        }
+      }
+    } catch(e){ try{ api.log(`[Boss] goToBoss popup failed ${pidStr}: ${e && e.message?e.message:e}`);}catch(_){} }
+    try { api.sendMessage(playerId, [{ str: text, style:{color: BOSS_CONFIG.arrow.color}}]); } catch(_){}
+    try { setBossArrow(playerId); } catch(_){}
+    return null;
   }
 
   // ── Fight instance (lazy, a besoin de getState)
@@ -566,5 +633,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     setNextBossTickForTest,
     forceSpawnFightForTest,
     forceVictoryForTest,
+    isPlayerInBossArena,
+    handleBossDeath,
+    sendDeathPopup,
+    sendGoToBossPopup,
   };
 }
