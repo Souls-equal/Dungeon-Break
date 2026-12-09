@@ -449,6 +449,13 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
 
   function forceBossMobIdForTest(id) { bossMobId = String(id); bossMobType = FIGHT_CONFIG.mobType; }
 
+  function clearTopFor(playerId) {
+    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+    try { if (activeBoss && typeof activeBoss.clearForPlayer === "function") activeBoss.clearForPlayer(playerId); } catch(_){}
+    try { if (activeBoss && typeof activeBoss._clearHealthBar === "function") activeBoss._clearHealthBar(); } catch(_){}
+  }
   return {
     spawnBossMob,
     despawnBoss,
@@ -462,5 +469,6 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     getBossMobId: () => bossMobId,
     resetForTest,
     forceBossMobIdForTest,
+    clearTopFor,
   };
 }

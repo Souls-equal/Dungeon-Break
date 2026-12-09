@@ -3443,9 +3443,12 @@ onRespawnRequest = (playerId) => {
       try { applyMusic(playerId); } catch(e){ reportErrorToOwner(e); }
       // Nettoyage dungeon si jamais il en avait un (cas TP donjon → boss → mort)
       try { if (service().inDungeon(playerId)) service().teleportToSpawn(playerId); } catch(_){}
-      // Re-guidage plaque après TP (2 ticks pour que la position soit bien spawn)
+      // Re-guidage plaque après TP (2 ticks pour que la position soit bien spawn) + re-nettoyage Top bar fantôme
       try {
         scheduleTimeout(()=>{
+          try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
+          try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+          try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
           try { b.setBossArrow(playerId); } catch(_){}
           // Popup "tp au spawn puis guidé" — déjà au spawn, on propose le guidage + message
           try {
