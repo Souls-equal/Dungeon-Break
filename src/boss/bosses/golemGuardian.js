@@ -679,3 +679,4 @@ export class GolemGuardian extends BossBase {
     try { this._safeSetAi("idle", null, {}); } catch(_){}
   }
 }
+// re-merge 2026-12-09T12:53:06Z
