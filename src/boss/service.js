@@ -408,10 +408,28 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         return gave;
       } catch (e) { lastErr = e; return false; }
     };
-    if (!gave && typeof api.giveItem === "function") tryGive("giveItem", () => api.giveItem(playerId, name, 1));
-    if (!gave && typeof api.giveItemStack === "function") tryGive("giveItemStack", () => api.giveItemStack(playerId, name, 1));
-    if (!gave && typeof api.giveItemToPlayer === "function") tryGive("giveItemToPlayer", () => api.giveItemToPlayer(playerId, name, 1));
-    if (!gave && typeof api.addItemToInventory === "function") tryGive("addItemToInventory", () => api.addItemToInventory(playerId, name, 1));
+    // Essaye d'abord signature Bloxd réelle: giveItem(playerId, itemName) — 2 args (demande utilisateur)
+    if (!gave && typeof api.giveItem === "function") {
+      // 2 args d'abord, puis 3 args legacy si besoin
+      if (!tryGive("giveItem", () => api.giveItem(playerId, name))) {
+        tryGive("giveItem", () => api.giveItem(playerId, name, 1));
+      }
+    }
+    if (!gave && typeof api.giveItemStack === "function") {
+      if (!tryGive("giveItemStack", () => api.giveItemStack(playerId, name))) {
+        tryGive("giveItemStack", () => api.giveItemStack(playerId, name, 1));
+      }
+    }
+    if (!gave && typeof api.giveItemToPlayer === "function") {
+      if (!tryGive("giveItemToPlayer", () => api.giveItemToPlayer(playerId, name))) {
+        tryGive("giveItemToPlayer", () => api.giveItemToPlayer(playerId, name, 1));
+      }
+    }
+    if (!gave && typeof api.addItemToInventory === "function") {
+      if (!tryGive("addItemToInventory", () => api.addItemToInventory(playerId, name))) {
+        tryGive("addItemToInventory", () => api.addItemToInventory(playerId, name, 1));
+      }
+    }
     // Fallback drop si inventaire plein ou API manquante — on drop au pied du joueur (ou spawn si pas de pos)
     if (!gave && typeof api.createItemDrop === "function") {
       try {
@@ -429,7 +447,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       try { logToOwner(lastErr || new Error(`give failed no API for ${name}`), `giveReward ${pidStr} ${name}`); } catch(_){}
       try {
         const fb = "Diamond Sword";
-        if (typeof api.giveItem === "function") { try { api.giveItem(playerId, fb, 1); gave = true; } catch(_){} }
+        if (typeof api.giveItem === "function") { try { api.giveItem(playerId, fb); gave = true; } catch(_) { try { api.giveItem(playerId, fb, 1); gave = true; } catch(_){} } }
         if (!gave && typeof api.createItemDrop === "function") {
           const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
           const p = pos || [10, 19, 10];

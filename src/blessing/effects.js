@@ -31,6 +31,7 @@ export const BASE_CLIENT_OPTIONS = Object.freeze({
   runningSpeed: 7,
   walkingSpeed: 4,
   healthRegenAmount: 0.05,
+  luck: 0,
 });
 
 /**
@@ -117,6 +118,7 @@ const RUN_BONUS_OPTIONS = {
   reduction: "receivingDamageMultiplier",
   speed: "speedMultiplier",
   maxHealth: "maxHealth",
+  luck: "luck",
 };
 
 /** Adds every blessing of a list to a fresh accumulator. */
