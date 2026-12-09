@@ -234,7 +234,20 @@ function isInSpawnPosition(playerId) {
   const dz = pos[2] - SPAWN_CENTER[2];
   return Math.sqrt(dx*dx+dy*dy+dz*dz) <= SPAWN_RADIUS;
 }
+function isPlayerInBossArenaByPos(playerId) {
+  try {
+    const pos = api.getPosition(playerId);
+    if (!pos || !Array.isArray(pos) || pos.length < 3) return false;
+    const c = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos;
+    const r = BOSS_CONFIG.arena.radius ?? 50;
+    const dx = pos[0] - c[0], dy = pos[1] - c[1], dz = pos[2] - c[2];
+    return dx*dx + dy*dy + dz*dz <= r*r + 25;
+  } catch(_){ return false; }
+}
 function shouldBeInSpawn(playerId) {
+  // Boss arena = dungeon-like (vitesse/dégâts), pas spawn
+  try { if (isPlayerInBossArenaByPos(playerId)) return false; } catch(_){}
+  try { if (bossService && typeof bossService.isPlayerInBossArena === "function" && bossService.isPlayerInBossArena(playerId)) return false; } catch(_){}
   if (!service().inDungeon(playerId)) return true;
   return isInSpawnPosition(playerId);
 }
@@ -276,6 +289,19 @@ function tickSpawnCheck() {
 // Lobby quest arrow — yellow arrow to Quest NPC when no quest or quest finished, only at spawn, never overrides tutorial
 function refreshLobbyQuestArrow(playerId) {
   try {
+    // En arène boss: ne pas laisser voir groundArrowPath / directionArrow quête
+    try {
+      if (isPlayerInBossArenaByPos(playerId)) {
+        try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", null); } catch(_){}
+        try { if (typeof api.clearDirectionArrow === "function") api.clearDirectionArrow(playerId, "quest-npc"); } catch(_){}
+        return;
+      }
+      if (bossService && typeof bossService.isPlayerInBossArena === "function" && bossService.isPlayerInBossArena(playerId)) {
+        try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", null); } catch(_){}
+        try { if (typeof api.clearDirectionArrow === "function") api.clearDirectionArrow(playerId, "quest-npc"); } catch(_){}
+        return;
+      }
+    } catch(_){}
     if (!isAtSpawn(playerId)) {
       // left spawn (entered dungeon) → clear quest arrow
       try { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "groundArrowPath", null); } catch(_){}
@@ -399,7 +425,11 @@ const MUSIC_LOBBY = "ramblinglibrarian-I-Have-Often-T";
 
 function applyMusic(playerId) {
   try {
-    const desired = service().inDungeon(playerId) ? MUSIC_DUNGEON : MUSIC_LOBBY;
+    let inDungeonLike = false;
+    try { if (service().inDungeon(playerId)) inDungeonLike = true; } catch(_){}
+    try { if (!inDungeonLike && isPlayerInBossArenaByPos(playerId)) inDungeonLike = true; } catch(_){}
+    try { if (!inDungeonLike && bossService && typeof bossService.isPlayerInBossArena === "function" && bossService.isPlayerInBossArena(playerId)) inDungeonLike = true; } catch(_){}
+    const desired = inDungeonLike ? MUSIC_DUNGEON : MUSIC_LOBBY;
     let current = null;
     try { if (typeof api.getClientOption === "function") current = api.getClientOption(playerId, "music"); } catch (_) {}
     if (current !== desired) api.setClientOption(playerId, "music", desired);
@@ -1416,7 +1446,19 @@ function handleFinishBlock(playerId, x, y, z, blockName) {
 }
 
 onBlockStandStart = (playerId, x, y, z, blockName) => {
-  try { if (boss().handleBlockStand(playerId, x, y, z, blockName)) return; } catch(e) { reportErrorToOwner(e); }
+  try {
+    const b = boss();
+    if (b.handleBlockStand(playerId, x, y, z, blockName)) {
+      // Entrée arène boss: simuler dungeon-like immédiatement (vitesse/dégâts + clear quêtes)
+      try { spawnMode.set(String(playerId), false); } catch(_){}
+      try { ensureSurvivalGamemode(playerId); } catch(_){}
+      try { applyBlessingOptions(playerId, baseClientOptions()); } catch(_){}
+      try { api.setClientOption(playerId, "RightInfoText", []); } catch(_){}
+      try { api.setClientOption(playerId, "groundArrowPath", null); } catch(_){}
+      try { if (typeof api.clearDirectionArrow === "function") api.clearDirectionArrow(playerId, "quest-npc"); } catch(_){}
+      return;
+    }
+  } catch(e) { reportErrorToOwner(e); }
   if (startFinishCountdown(playerId, x, y, z, blockName)) return;
   onPadStart(playerId, x, y, z, difficultyForPadBlock(blockName));
 };
@@ -2719,22 +2761,32 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
     try { onPassBought(api, playerId, itemKey); } catch (e) { try { api.log(`[Pass] bought failed ${e && e.message}`); } catch(_){} }
     return;
   }
-  // Boss plaque: bouton qui demande TP spawn + guidage (demande utilisateur)
+  // Boss plaque: bouton qui demande TP spawn + guidage (demande utilisateur) — doit fonctionner même si popup fail / aura <10k
   if (categoryKey === SHOP_CATEGORY && itemKey === BOSS_GO_ITEM) {
     try {
       if (!boss().isBossActive()) {
         api.sendMessage(playerId, [{ str:"No boss is active right now.", style:{color:"#aaaaaa"}}]);
         return;
       }
-      // Popup oui/non: TP spawn puis guidé
-      try { boss().sendGoToBossPopup(playerId); } catch(e){ reportErrorToOwner(e); }
-      // Fallback si popup non dispo: direct guidage
+      // Essaie d'abord la méthode forcée (bypass aura, TP si en donjon + flèche)
+      let handled = false;
       try {
-        if (typeof api.addUiRequestPopup !== "function") {
-          try { boss().setBossArrow(playerId); } catch(_){}
-          api.sendMessage(playerId, [{ str:"Boss platform marked — follow the arrow!", style:{color:"#FF3B30"}}]);
+        if (typeof boss().handleGoToBossRequest === "function") {
+          const ok = boss().handleGoToBossRequest(playerId);
+          handled = !!ok;
         }
-      } catch(_){}
+      } catch(e){ reportErrorToOwner(e); }
+      if (!handled) {
+        // Fallback popup classique (pour compat, garde flèche forcée)
+        try { boss().sendGoToBossPopup(playerId, { force: true }); } catch(e){ reportErrorToOwner(e); }
+        // Fallback si popup non dispo: direct guidage forcé
+        try {
+          if (typeof api.addUiRequestPopup !== "function") {
+            try { boss().setBossArrow(playerId, { force: true }); } catch(_){}
+            api.sendMessage(playerId, [{ str:"Boss platform marked — follow the arrow!", style:{color:"#FF3B30"}}]);
+          }
+        } catch(_){}
+      }
     } catch(e){ reportErrorToOwner(e); }
     return;
   }
@@ -2781,6 +2833,26 @@ tick = () => {
   try { tickRoomEvents(api, service()); } catch(e) { reportErrorToOwner(e); }
   try { tickTutorialHighlight(api); } catch(e) { reportErrorToOwner(e); }
   try { onQuestTick(api); } catch(e) { reportErrorToOwner(e); }
+  // En arène boss: pas de quêtes sidebar (RightInfoText=[]), pas de flèche quête, vitesse dungeon-like
+  try {
+    const idsBossTick = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
+    for (const pid of idsBossTick) {
+      let inBossArena = false;
+      try { if (isPlayerInBossArenaByPos(pid)) inBossArena = true; } catch(_){}
+      try { if (!inBossArena && bossService && typeof bossService.isPlayerInBossArena === "function" && bossService.isPlayerInBossArena(pid)) inBossArena = true; } catch(_){}
+      if (inBossArena) {
+        // 1) Sidebar quêtes masquée
+        try { if (typeof api.setClientOption === "function") api.setClientOption(pid, "RightInfoText", []); } catch(_){}
+        // 2) Flèches quête masquées (renforce refreshLobbyQuestArrow)
+        try { if (typeof api.setClientOption === "function") api.setClientOption(pid, "groundArrowPath", null); } catch(_){}
+        try { if (typeof api.clearDirectionArrow === "function") api.clearDirectionArrow(pid, "quest-npc"); } catch(_){}
+        // 3) Assure sync spawnMode -> dungeon-like (vitesse/dégâts)
+        try { syncPlayerSpawnState(pid); } catch(_){}
+        // 4) Force gamemode survivalAdventure (comme donjon)
+        try { ensureSurvivalGamemode(pid); } catch(_){}
+      }
+    }
+  } catch(e){ reportErrorToOwner(e); }
   try { tickLobbyQuestArrows(); } catch(e) { reportErrorToOwner(e); }
   try { boss().tick(); } catch(e) { reportErrorToOwner(e); }
   // ranks time tracking

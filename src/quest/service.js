@@ -37,8 +37,21 @@ import {
   findTemplate,
   todayDateUTC,
 } from "./config.js";
+import { BOSS_CONFIG } from "../boss/config.js";
 import { rollQuestPassXp } from "../pass/config.js";
 import { addPassXp } from "../pass/service.js";
+
+// Boss arena detection for quest suppression — position based, no circular dep
+function isInBossArenaForQuest(api, playerId) {
+  try {
+    const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
+    if (!pos || !Array.isArray(pos) || pos.length < 3) return false;
+    const c = (BOSS_CONFIG && BOSS_CONFIG.arena && (BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos)) || [67.25, 35.5, -172.75];
+    const r = (BOSS_CONFIG && BOSS_CONFIG.arena && BOSS_CONFIG.arena.radius) || 50;
+    const dx = pos[0]-c[0], dy = pos[1]-c[1], dz = pos[2]-c[2];
+    return dx*dx+dy*dy+dz*dz <= r*r + 25;
+  } catch(_){ return false; }
+}
 
 let npcId = null;
 let npcSpawnTries = 0;
@@ -214,6 +227,8 @@ function buildSidebarLines(api, playerId, state) {
 
 function refreshSidebar(api, playerId) {
   try {
+    // En arène boss: sidebar vide (RightInfoText:[])
+    try { if (isInBossArenaForQuest(api, playerId)) { if (typeof api.setClientOption === "function") api.setClientOption(playerId, "RightInfoText", []); return; } } catch(_){}
     const state = loadQuestState(api, playerId);
     const lines = buildSidebarLines(api, playerId, state);
     if (typeof api.setClientOption === "function") {

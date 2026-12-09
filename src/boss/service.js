@@ -107,8 +107,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       }
     } catch(e){ logToOwner(e, "broadcastAnnouncement"); }
   }
-  function setBossArrow(playerId) {
-    if (!isEligibleForBossInfo(playerId)) return; // hide for <10k
+  function setBossArrow(playerId, opts = {}) {
+    const force = opts && opts.force === true;
+    if (!force && !isEligibleForBossInfo(playerId)) return; // hide for <10k sauf bouton forcé
     const target = BOSS_CONFIG.platform.center;
     const arrowId = BOSS_CONFIG.arrow.id;
     const color = BOSS_CONFIG.arrow.color;
@@ -204,8 +205,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     return null;
   }
 
-  function sendGoToBossPopup(playerId) {
-    if (!isEligibleForBossInfo(playerId)) return null;
+  function sendGoToBossPopup(playerId, opts = {}) {
+    const force = opts && opts.force === true;
+    if (!force && !isEligibleForBossInfo(playerId)) return null;
     if (!bossActive) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style:{color:"#aaaaaa"}}]); } catch(_){} return null; }
     const pidStr = String(playerId);
     const text = BOSS_CONFIG.messages.goToBossPopup || BOSS_CONFIG.messages.dungeonPopup;
@@ -214,13 +216,32 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         const reqId = api.addUiRequestPopup(playerId, text);
         if (reqId !== null && reqId !== undefined) {
           pendingRequests.set(pidStr, reqId);
+          // aussi guider immédiatement même si popup affiché (évite impression de non-réponse)
+          try { setBossArrow(playerId, { force }); } catch(_){}
           return reqId;
         }
       }
     } catch(e){  }
     try { api.sendMessage(playerId, [{ str: text, style:{color: BOSS_CONFIG.arrow.color}}]); } catch(_){}
-    try { setBossArrow(playerId); } catch(_){}
+    try { setBossArrow(playerId, { force }); } catch(_){}
     return null;
+  }
+
+  // Version forcée pour bouton shop — bypass eligibility et garantit flèche + guidage
+  function handleGoToBossRequest(playerId) {
+    if (!bossActive) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style:{color:"#aaaaaa"}}]); } catch(_){} return false; }
+    // Si le joueur est en donjon, on le téléporte d'abord au spawn (comme accept popup)
+    let wasInDungeon = false;
+    try { wasInDungeon = !!isInDungeon(playerId); } catch(_){}
+    if (wasInDungeon) {
+      try { if (typeof teleportToSpawn === "function") teleportToSpawn(playerId); else if (getSpawnPosition) { const pos = getSpawnPosition(); api.setPosition(playerId, pos); } } catch(_){}
+      try { scheduleTimeout(() => { try { setBossArrow(playerId, { force: true }); } catch(_){} }, 2); } catch(_){ try { setBossArrow(playerId, { force: true }); } catch(_){} }
+      try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.teleportAccept || "Teleporting to spawn for boss...", style:{color:"#55ff55"}}]); } catch(_){}
+    } else {
+      try { setBossArrow(playerId, { force: true }); } catch(_){}
+      try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.alreadyAtSpawn || "Boss platform is marked — follow the arrow!", style:{color:"#55ff55"}}]); } catch(_){}
+    }
+    return true;
   }
 
   // ── Fight instance (lazy, a besoin de getState)
@@ -342,11 +363,11 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         
         // Give item
         try { giveRewardToPlayer(playerId, reward); } catch (e) {  }
-        // Retour spawn après un court délai supplémentaire (le hold de roulette a déjà duré)
+        // Retour spawn 5s après récompense (100 ticks)
         try {
           scheduleTimeout(() => {
             try { returnToSpawn(playerId); } catch (_) {}
-          }, 20);
+          }, 100);
         } catch (_) {
           try { returnToSpawn(playerId); } catch (_) {}
         }
@@ -603,11 +624,31 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         logToOwner(new Error(`Boss already active (${bossType}), /spawnboss will queue next`), "spawnboss already active");
         forcedBossId = entry.id;
         log(`[Owner] /spawnboss ${entry.id} queued (boss already active ${bossType}) by ${playerId}`);
+        // Même quand déjà actif, on broadcast que le prochain est programmé
+        try { api.sendMessage(playerId, [{ str: `Next boss ${entry.name} queued — will spawn after current arena closes.`, style:{color:"#FF3B30"}}]); } catch(_){}
         return true;
       }
       forcedBossId = entry.id;
       nextBossTick = currentTick + 100; // 5s (100 ticks) — natural tick will spawn
       log(`[Owner] /spawnboss ${entry.id} forced — ticks in 5s (nextTick ${nextBossTick}) by ${playerId}`);
+      // Feedback owner immédiat
+      try { api.sendMessage(playerId, [{ str: `Boss ${entry.name} will spawn in 5s!`, style:{color:"#FF3B30", fontWeight:"bold"}}]); } catch(_){}
+      // Broadcast à tous après 5s via le tick naturel (spawnBoss() broadcast) + annonce intermédiaire
+      try {
+        scheduleTimeout(() => {
+          try {
+            if (!bossActive) {
+              // si le tick n'a pas encore spawn (rare race), on force l'annonce
+              // le spawnBoss() du tick fera le vrai broadcast; celui-ci est un filet
+              const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
+              for (const pid of ids) {
+                if (!isEligibleForBossInfo(pid)) continue;
+                try { api.sendMessage(pid, [{ str: `Boss ${entry.name} incoming! Go to the boss platform!`, style:{color:"#FF3B30", fontWeight:"bold"}}]); } catch(_){}
+              }
+            }
+          } catch(_){}
+        }, 100);
+      } catch(_){}
       return true;
     } catch(e){ logToOwner(e, "spawnboss"); return false; }
   }
@@ -642,5 +683,6 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     handleBossDeath,
     sendDeathPopup,
     sendGoToBossPopup,
+    handleGoToBossRequest,
   };
 }
