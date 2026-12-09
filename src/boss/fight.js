@@ -49,8 +49,8 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   let emptyTicks = 0;
   let fightTick = 0;
 
-  // ── Anti-rest: pas de regen en arène (30 rayon) ──
-  // Si le joueur s'éloigne et se regen, on bloque + boss se heal
+  // ── Anti-fuite: regen laissée, mais pas de fuite boss (30 rayon) ──
+  // Regen autorisée — on punit la fuite par boss regen + dégâts bord
   let bossConfiguredMaxHp = null; // cible HP au spawn (80k)
   let lastBossHp = null;
   let lastBossHitTick = 0;
@@ -461,42 +461,13 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       }
     }
 
-    // 3) Suppression heal joueurs en arène — pas de repos
+    // 3) Anti-fuite: si idle > 3s et joueur loin (bord arène), punition
+    // Regen laissée intacte — on punit la fuite par dégâts + boss regen déjà ci-dessus
     const arenaIds = getArenaPlayerIds();
-    const bossPos = (() => { try { const p = api.getPosition(bossMobId); if (p && p.length>=3) return p; } catch(_){} return BOSS_CONFIG.arena.bossSpawn || BOSS_CONFIG.arena.center; })();
-    const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos;
-    for (const pid of arenaIds) {
-      let cur = null;
-      try { cur = typeof api.getHealth === "function" ? api.getHealth(pid) : null; } catch(_){}
-      if (!Number.isFinite(cur)) continue;
-      const key = String(pid);
-      const last = playerLastHealth.get(key);
-      if (Number.isFinite(last) && cur > last + 0.5) {
-        const delta = cur - last;
-        const recentHit = (fightTick - lastBossHitTick) <= 20; // 1s après hit boss -> autorise lifesteal
-        if (!recentHit) {
-          // annule le heal
-          try {
-            if (typeof api.applyHealthChange === "function") api.applyHealthChange(pid, -Math.round(delta), undefined, false);
-            else if (typeof api.setHealth === "function") api.setHealth(pid, last);
-          } catch(_){}
-          // warn throttlé 3s
-          const lastWarn = playerIdleWarnCd.get(key) || -9999;
-          if (fightTick - lastWarn >= 60) {
-            playerIdleWarnCd.set(key, fightTick);
-            try { api.sendMessage(pid, [{ str: "Healing suppressed in boss arena — keep fighting!", style: { color: "#FFAA00", fontWeight: "bold" } }]); } catch(_){}
-            try { api.setClientOption(pid, "middleTextLower", [{ str: "Healing blocked — attack!", style: { color: "#FF5555", fontWeight: "bold" } }]); } catch(_){}
-            scheduleTimeout(() => { try { api.setClientOption(pid, "middleTextLower", ""); } catch(_){} }, 20);
-            try { api.log(`[BossFight] heal blocked ${pid} +${delta.toFixed(1)} idle=${idle}`); } catch(_){}
-          }
-          continue; // ne pas mettre à jour lastHealth, on reste à l'ancienne valeur
-        }
-      }
-      playerLastHealth.set(key, cur);
-
-      // 4) Punition kite extrême: bord d'arène + idle
-      // Si joueur > 24 du centre (proche mur) et idle > 3s, dégâts de zone
-      if (idle > 60) {
+    if (idle > 60) {
+      const bossPos = (() => { try { const p = api.getPosition(bossMobId); if (p && p.length>=3) return p; } catch(_){} return BOSS_CONFIG.arena.bossSpawn || BOSS_CONFIG.arena.center; })();
+      const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos;
+      for (const pid of arenaIds) {
         try {
           const pp = api.getPosition(pid);
           if (pp && pp.length>=3) {
@@ -506,7 +477,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
             const distBoss = Math.sqrt(bdx*bdx + bdz*bdz);
             const far = distCenter > 22 || distBoss > 20;
             if (far && fightTick % 20 === 0) {
-              const dmg = 12; // ~0.6 cœur
+              const dmg = 12;
               try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(pid, -dmg, bossMobId, true); else if (typeof api.setHealth === "function" && typeof api.getHealth === "function") { const ch=api.getHealth(pid); if(Number.isFinite(ch)) api.setHealth(pid, Math.max(0, ch-dmg)); } } catch(_){}
               try { api.sendMessage(pid, [{ str: "The arena punishes cowards! Come closer!", style: { color: "#FF6B00" } }]); } catch(_){}
             }
@@ -514,9 +485,6 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         } catch(_){}
       }
     }
-    // nettoyage joueurs sortis
-    const aliveKeys = new Set(arenaIds.map(String));
-    for (const k of [...playerLastHealth.keys()]) if (!aliveKeys.has(k)) { playerLastHealth.delete(k); playerIdleWarnCd.delete(k); }
   }
 
   function tick() {
@@ -555,7 +523,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       return;
     }
 
-    // Anti-rest en arène (30 rayon): bloque heal + regen boss + zone punition
+    // Anti-fuite en arène (30 rayon): boss regen + punition bord (regen laissée)
     try { tickAntiRest(); } catch(e) { try { api.log(`[BossFight] antiRest err ${e && e.message ? e.message : e}`); } catch(_){} }
 
     // Empty arena check
