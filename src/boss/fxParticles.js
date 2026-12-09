@@ -16,7 +16,7 @@ function p(api, pos, presetFn, opts){
   }
   let preset=null;
   try { preset = presetFn(PRESETS); } catch(e){
-    try { api.log(`[BossFX] presetFn threw ${e && e.message?e.message:e}`);} catch(_){}
+    
   }
   if(!preset || !preset.texture){
     // Fallback to direct valid particle using example from docs (bubble blue) tinted

@@ -12,7 +12,7 @@ import { BOSS_CONFIG } from "./config.js";
 function logFightToOwner(api, err, where) {
   const raw = err && err.stack ? err.stack : (err && err.message ? err.message : String(err ?? "unknown"));
   const line = `[BossFight][${where}] ${raw}`;
-  try { api.log(line); } catch(_){}
+  
   try {
     let ownerId=null;
     if (typeof api.getPlayerId === "function") { try { ownerId = api.getPlayerId("K4miNoK4mi"); } catch(_){} }
@@ -124,16 +124,16 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     let mobId = null;
     try {
       if (typeof api.attemptSpawnMob !== "function") {
-        api.log("[BossFight] attemptSpawnMob not available");
+        
         return null;
       }
       mobId = api.attemptSpawnMob(mobType, x, y, z, {});
     } catch (e) {
-      api.log(`[BossFight] spawn failed: ${e && e.message ? e.message : e}`);
+      
       return null;
     }
     if (!mobId) {
-      api.log(`[BossFight] spawn returned null for ${mobType}`);
+      
       return null;
     }
     bossMobId = String(mobId);
@@ -178,10 +178,10 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       scheduleTimeout(() => applyTuning(), 1);
     } catch (_) { applyTuning(); }
 
-    try { api.log(`[BossFight] spawned ${bossMobType} id=${bossMobId} hp=${health} at ${x},${y},${z} boss=${activeBossId}`); } catch (_) {}
+    
 
     // Hook boss onSpawn
-    try { if (activeBoss && typeof activeBoss.onSpawn === "function") activeBoss.onSpawn(bossMobId); } catch(e) { try { api.log(`[Boss] onSpawn error: ${e && e.message ? e.message : e}`); } catch(_) {} }
+    try { if (activeBoss && typeof activeBoss.onSpawn === "function") activeBoss.onSpawn(bossMobId); } catch(e) {  }
 
     try {
       // Annonce dans l'arène
@@ -268,7 +268,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
               if (!Number.isFinite(cur2)) try { cur2 = api.getHealth(mobId); } catch(_){}
               if (Number.isFinite(cur2) && cur2 < target * 0.95) {
                 const more = target - cur2;
-                try { api.log(`[BossFight] re-heal ${cur2} -> ${target} need ${more} for ${mobId}`); } catch(_){}
+                
                 try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, more, undefined, false); } catch(_){}
                 try { if (typeof api.setHealth === "function") api.setHealth(mobId, target); } catch(_){}
                 try { api.setMobSetting(mobId, "health", target); api.setMobSetting(mobId, "Health", target); } catch(_){}
@@ -314,7 +314,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
               try { cur2 = api.getMobSetting(mobId, "health", false); } catch(_){}
               if (!Number.isFinite(cur2)) try { cur2 = api.getHealth(mobId); } catch(_){}
               if (Number.isFinite(cur2) && cur2 < target * 0.95) {
-                try { api.log(`[BossFight] re-heal fallback ${cur2} -> ${target}`); } catch(_){}
+                
                 try { api.applyHealthChange(mobId, target - cur2, undefined, false); } catch(_){}
                 try { api.setHealth(mobId, target); } catch(_){}
               }
@@ -322,15 +322,15 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
           }, 2);
         } catch(_){}
       }
-      try { api.log(`[BossFight] tuning applied hp=${health} curMax=${curMax} for ${mobId}`); } catch(_){}
+      
       // log actual health after tuning for debug
       try {
         const afterMax = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "maxHealth", true) : null;
         const afterHp = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "health", false) : (typeof api.getHealth === "function" ? api.getHealth(mobId) : null);
-        api.log(`[BossFight] after tuning max=${afterMax} hp=${afterHp} for ${mobId}`);
+        
       } catch(_){}
     } catch (e) {
-      try { api.log(`[BossFight] tuning failed: ${e && e.message ? e.message : e}`); } catch (_) {}
+      
     }
   }
 
@@ -344,7 +344,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     pendingTuning = null;
     bossConfiguredMaxHp = null;
     try { if (typeof api.despawnMob === "function") api.despawnMob(id); } catch (_) {}
-    try { api.log(`[BossFight] despawned ${id} (${reason})`); } catch (_) {}
+    
   }
 
   function handleMobKilled(playerId, mobId) {
@@ -358,7 +358,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     bossSpawnTick = null;
     pendingTuning = null;
     bossConfiguredMaxHp = null;
-    try { api.log(`[BossFight] boss killed by ${playerId} id=${id}`); } catch (_) {}
+    
     try { if (deadBoss && typeof deadBoss.onDeath === "function") deadBoss.onDeath(playerId); } catch(_) {}
     activeBoss = null;
     // Participants = joueurs en arène au moment de la mort
@@ -395,7 +395,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     // tick boss abilities même si mobId null? non
     if (activeBoss) {
       try { activeBoss.fight.fightTick = fightTick; } catch(_) {}
-      try { activeBoss.tick(); } catch(e) { logFightToOwner(api, e, "activeBoss.tick"); try { api.log(`[Boss] tick error: ${e && e.message ? e.message : e}`); } catch(_){} }
+      try { activeBoss.tick(); } catch(e) { logFightToOwner(api, e, "activeBoss.tick");  }
     }
 
     if (!bossMobId) return;
@@ -413,7 +413,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         bossMobId = null;
         bossMobType = null;
         pendingTuning = null;
-        try { api.log(`[BossFight] boss missing (poll) id=${id}, treating as kill`); } catch (_) {}
+        
         const winners = getArenaPlayerIds();
         try { if (typeof onVictory === "function") onVictory(winners, null); } catch (_) {}
       } else {

@@ -63,16 +63,13 @@ export class GolemGuardian extends BossBase {
   }
 
   // ── AI helpers ──────────────────────────────────────────────────
-  _logAi(where, err) {
-    try { this.api.log(`[GolemAI][${where}] ${err && err.stack ? err.stack : err}`); } catch(_){}
-  }
+  _logAi(_where, _err) {}
   _safeSetAi(state, params, opts) {
     if (!this.mobId || typeof this.api.setMobAiState !== "function") return false;
     try {
       this.api.setMobAiState(this.mobId, state, params, opts);
       return true;
-    } catch (e) {
-      this._logAi(`setAi ${state}`, e && e.message ? e.message : e);
+    } catch (_) {
       return false;
     }
   }
@@ -89,7 +86,7 @@ export class GolemGuardian extends BossBase {
       try { this.api.setMobSetting(this.mobId, "stoppingRadius", 1.2); } catch(_){}
       try { this.api.setMobSetting(this.mobId, "minFollowingDistance", 2.0); } catch(_){}
       try { this.api.setMobSetting(this.mobId, "maxFollowingDistance", 64); } catch(_){}
-    }} catch(e){ this._logAi("ensureSpeed", e); }
+    }} catch(_){}
   }
   _rootBoss() {
     try { if (typeof this.api.setMobSetting === "function") {
@@ -224,7 +221,7 @@ export class GolemGuardian extends BossBase {
     }
     if (hpPct === null || !Number.isFinite(hpPct)) {
       // Toujours log pour debug — si on arrive ici la barre ne s'affichera jamais
-      try { this.api.log(`[BossBar] hpPct null cur=${hpCur} max=${hpMax} mobId=${this.mobId} phase=${this.phase}`); } catch(_){}
+
       return;
     }
     // clamp
@@ -236,13 +233,13 @@ export class GolemGuardian extends BossBase {
     this._lastBarStr = key;
     const players = this.fight.getArenaPlayerIds();
     if (!players || players.length === 0) {
-      try { this.api.log(`[BossBar] no players in arena tick=${t} hpPct=${(hpPct*100).toFixed(1)}%`); } catch(_){}
+
       return;
     }
     const phaseLabel = this.phase === 1 ? "" : this.phase === 2 ? " — Phase 2" : " — FINAL";
     // debug log 1 fois sur 20 ticks pour ne pas spam
     if (t % 20 === 0) {
-      try { this.api.log(`[BossBar] ${this.name}${phaseLabel} ${bar} ${pctStr}${hpStr} players=${players.length} phase=${this.phase}`); } catch(_){}
+
     }
     for (const pid of players) {
       try {
@@ -251,7 +248,7 @@ export class GolemGuardian extends BossBase {
           { str: bar, style: { color: barColor, fontWeight: "bold" } },
           { str: ` ${pctStr}${hpStr}`, style: { color: "#FFFFFF", fontWeight: "bold" } },
         ]);
-      } catch(e){ try{ this.api.log(`[BossBar] Top fail ${pid}: ${e&&e.message?e.message:e}`);}catch(_){} }
+      } catch(_){}
       // Fallback Upper si Top non supporté par cette version du jeu — garantit visibilité
       // On envoie aussi en Upper mais plus discret (sans spam) — si Top marche on aura double barre, sinon au moins Upper
       // Pour éviter double affichage, on ne met Upper que si le joueur n'a pas déjà un message critique (roulette non active)
@@ -373,7 +370,7 @@ export class GolemGuardian extends BossBase {
         this._nextMoveTick = this.fight.fightTick;
         this._updateMovement(false);
         this._updateHealthBar();
-      } catch(e){ this._logAi("onSpawn speed/ai", e); }
+      } catch(_){}
     }, 15);
 
     try {
@@ -477,7 +474,7 @@ export class GolemGuardian extends BossBase {
     try {
       clearTelegraphMeshes(this.api, this.activeMeshIds);
       this.activeMeshIds = spawnStompTelegraph(this.api, pos);
-    } catch(e){ try{ this.api.log(`[Golem] stomp mesh fail: ${e && e.message?e.message:e}`);}catch(_){} }
+    } catch(_){}
     try { stompChargeFX(this.api, pos); } catch(_){}
     try { stompWarningFX(this.api, pos); } catch(_){}
     this._rootBoss();
@@ -587,7 +584,7 @@ export class GolemGuardian extends BossBase {
     try {
       clearTelegraphMeshes(this.api, this.activeMeshIds);
       this.activeMeshIds = spawnSlamTelegraph(this.api, pos, dir);
-    } catch(e){ try{ this.api.log(`[Golem] slam mesh fail: ${e && e.message?e.message:e}`);}catch(_){} }
+    } catch(_){}
     try { slamTelegraphFX(this.api, pos, dir); } catch(_){}
   }
 
