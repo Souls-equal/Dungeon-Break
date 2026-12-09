@@ -347,47 +347,25 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       }
     } catch (_) {}
 
-    // Tirage par joueur
-    const rewards = {};
-    for (const pid of winners) {
+    // Tirage + give simple demandé : message + giveItem 2 args, pas de roulette
+    for (let playerId of winners) {
       try {
-        const r = pickBossReward(Math.random);
-        if (r) rewards[String(pid)] = r;
-      } catch (_) {}
-    }
-
-    // Lancement roulette par joueur
-    try {
-      
-      startRoulette(api, winners, rewards, (playerId, reward) => {
-        
-        // Give item
-        try { giveRewardToPlayer(playerId, reward); } catch (e) {  }
-        // Retour spawn 5s après récompense (100 ticks)
-        try {
-          scheduleTimeout(() => {
-            try { returnToSpawn(playerId); } catch (_) {}
-          }, 100);
-        } catch (_) {
-          try { returnToSpawn(playerId); } catch (_) {}
+        const reward = pickBossReward(Math.random);
+        const weapon = reward ? reward.name : null;
+        if (!weapon) continue;
+        const col = rewardColor(reward);
+        const lower = rewardLowerText(reward);
+        try { api.sendMessage(playerId, "you won " + weapon + (lower ? " • " + lower : "") ); } catch(_){
+          try { api.sendMessage(playerId, [{ str: "you won " + weapon, style:{color:col, fontWeight:"bold"}}, { str: lower ? " • "+lower : "", style:{color:"#FFFFFF"}}]); } catch(_){}
         }
-      });
-    } catch (e) {
-      
-      // Fallback direct give
-      for (const pid of winners) {
-        const r = rewards[String(pid)];
-        if (r) try { giveRewardToPlayer(pid, r); } catch (_) {}
-        try { returnToSpawn(pid); } catch (_) {}
-      }
+        try { api.giveItem(playerId, weapon); } catch(e){ try{ api.giveItem(playerId, weapon, 1); }catch(_){} }
+        // TP spawn 5s après récompense
+        try { scheduleTimeout(() => { try { returnToSpawn(playerId); } catch(_){} }, 100); } catch(_) { try { returnToSpawn(playerId); } catch(_){} }
+      } catch(_){}
     }
 
-    // Fermeture arène différée: après hold roulette + TP (environ 6s)
-    try {
-      scheduleTimeout(() => {
-        try { closeBossArena("victory"); } catch (_) {}
-      }, 220);
-    } catch (_) {}
+    // Fermeture arène 5s + hold visuel (220 ticks ~11s)
+    try { scheduleTimeout(() => { try { closeBossArena("victory"); } catch(_){} }, 220); } catch(_){}
   }
 
   function giveRewardToPlayer(playerId, reward) {
