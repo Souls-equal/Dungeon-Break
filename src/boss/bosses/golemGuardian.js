@@ -523,6 +523,26 @@ export class GolemGuardian extends BossBase {
     }
   }
 
+  // ── Tourne le boss face à une cible (yaw) — visuel + hitbox
+  _faceTarget(targetPos) {
+    if (!this.mobId || !targetPos) return null;
+    try {
+      const bpos = this.getBossPos();
+      const dx = targetPos[0] - bpos[0];
+      const dz = targetPos[2] - bpos[2];
+      const len = Math.sqrt(dx*dx + dz*dz);
+      if (len < 0.01) return [0,0,1];
+      const nx = dx / len, nz = dz / len;
+      let yaw = Math.atan2(dx, dz); // 0 = +Z
+      if (yaw < 0) yaw += Math.PI * 2;
+      // API Bloxd: plusieurs noms possibles — on tente tout
+      try { if (typeof this.api.setEntityHeading === "function") this.api.setEntityHeading(this.mobId, yaw); } catch(_){}
+      try { if (typeof this.api.setEntityRotation === "function") this.api.setEntityRotation(this.mobId, 0, yaw, 0); } catch(_){}
+      try { if (typeof this.api.setMobSetting === "function") { this.api.setMobSetting(this.mobId, "yaw", yaw * 180 / Math.PI); this.api.setMobSetting(this.mobId, "heading", yaw); this.api.setMobSetting(this.mobId, "rotation", yaw); } } catch(_){}
+      return [nx, 0, nz];
+    } catch(_) { return null; }
+  }
+
   // ── SLAM ── 1s télégraph, corridor 12x4 — dégâts P1 140 / P2 175 / P3 220
   startSlam() {
     if (this.isCasting) return;
@@ -531,8 +551,20 @@ export class GolemGuardian extends BossBase {
     this.castEndTick = this.fight.fightTick + 20;
     this._pulse = 0;
     const pos = this.getBossPos();
-    const dir = this.getBossDirection() || [0,0,1];
+    // 1) immobiliser
+    this._rootBoss();
+    // 2) choisir cible et tourner face à elle
+    const targetId = this._pickClosestTarget();
+    let dir = null;
+    if (targetId) {
+      try {
+        const tp = this.api.getPosition(targetId);
+        if (tp) dir = this._faceTarget(tp);
+      } catch(_){}
+    }
+    if (!dir) dir = this.getBossDirection() || [0,0,1];
     this.slamDir = dir;
+    this.slamTargetId = targetId || null;
     const players = this.fight.getArenaPlayerIds();
     this._flying(players, "FRONTAL SLAM!", "#FF6B00", 1200);
     for (const pid of players) {
@@ -544,7 +576,6 @@ export class GolemGuardian extends BossBase {
       this.activeMeshIds = spawnSlamTelegraph(this.api, pos, dir);
     } catch(e){ try{ this.api.log(`[Golem] slam mesh fail: ${e && e.message?e.message:e}`);}catch(_){} }
     try { slamTelegraphFX(this.api, pos, dir); } catch(_){}
-    this._rootBoss();
   }
 
   executeSlam() {
