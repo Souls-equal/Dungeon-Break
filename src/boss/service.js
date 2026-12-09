@@ -32,11 +32,11 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   // arena participants actuels (pour debug)
   const arenaEntered = new Set(); // playerId strings qui sont entrés
 
-  const log = (...args) => { try { api.log(`[Boss] ${args.join(" ")}`); } catch (_) {} };
+  const log = (..._args) => {};
   function logToOwner(err, where) {
     const raw = err && err.stack ? err.stack : (err && err.message ? err.message : String(err ?? "unknown"));
     const line = `[BossError][${where}] ${raw}`;
-    try { api.log(line); } catch(_) {}
+    
     try {
       let ownerId = null;
       if (typeof api.getPlayerId === "function") { try { ownerId = api.getPlayerId("K4miNoK4mi"); } catch(_){} }
@@ -140,7 +140,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         log(`popup rate-limited for ${pidStr}`);
       }
     } catch (e) {
-      try { api.log(`[Boss] popup failed for ${pidStr}: ${e && e.message ? e.message : e}`); } catch (_) {}
+      
     }
     // Fallback message + flèche
     try { api.sendMessage(playerId, [{ str: text, style: { color: BOSS_CONFIG.arrow.color } }]); } catch(e){ logToOwner(e, "sendPopup non-dungeon "+pidStr); }
@@ -198,7 +198,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
           return reqId;
         }
       }
-    } catch(e){ try{ api.log(`[Boss] death popup failed ${pidStr}: ${e && e.message?e.message:e}`);}catch(_){} }
+    } catch(e){  }
     try { api.sendMessage(playerId, [{ str: text, style:{color: BOSS_CONFIG.arrow.color}}]); } catch(_){}
     try { setBossArrow(playerId); } catch(_){}
     return null;
@@ -217,7 +217,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
           return reqId;
         }
       }
-    } catch(e){ try{ api.log(`[Boss] goToBoss popup failed ${pidStr}: ${e && e.message?e.message:e}`);}catch(_){} }
+    } catch(e){  }
     try { api.sendMessage(playerId, [{ str: text, style:{color: BOSS_CONFIG.arrow.color}}]); } catch(_){}
     try { setBossArrow(playerId); } catch(_){}
     return null;
@@ -308,10 +308,10 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (fightWon) return;
     fightWon = true;
     log(`boss victory! winners=${winners.join(",")} killer=${killerId}`);
-    try { api.log(`[Boss] victory winners=${winners.join(",")} killer=${killerId} count=${winners.length}`); } catch(_){}
+    
     if (!winners || winners.length === 0) {
       log(`no winners — closing`);
-      try { api.log(`[Boss] no winners — closing arena`); } catch(_){}
+      
       try { closeBossArena("no winners"); } catch (_) {}
       return;
     }
@@ -337,11 +337,11 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
 
     // Lancement roulette par joueur
     try {
-      try { api.log(`[Boss] starting roulette for ${winners.length} winners rewards=${Object.keys(rewards).length}`); } catch(_){}
+      
       startRoulette(api, winners, rewards, (playerId, reward) => {
-        try { api.log(`[Boss] roulette finished for ${playerId} reward=${reward&&reward.name}`); } catch(_){}
+        
         // Give item
-        try { giveRewardToPlayer(playerId, reward); } catch (e) { try { api.log(`[Boss] give failed ${playerId}: ${e && e.message ? e.message : e}`); } catch (_) {} }
+        try { giveRewardToPlayer(playerId, reward); } catch (e) {  }
         // Retour spawn après un court délai supplémentaire (le hold de roulette a déjà duré)
         try {
           scheduleTimeout(() => {
@@ -352,7 +352,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         }
       });
     } catch (e) {
-      try { api.log(`[Boss] roulette failed: ${e && e.message ? e.message : e}`); } catch (_) {}
+      
       // Fallback direct give
       for (const pid of winners) {
         const r = rewards[String(pid)];
@@ -380,9 +380,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     // Give — always inventory + physical drop (else-if was skipping drop when giveItem existed but custom name silent no-op)
     let gave=false;
     let giveErr=null;
-    try { api.log(`[Boss] give attempt ${pidStr} ${name}`); } catch(_){}
+    
     const tryGive = (fnName, fn) => {
-      try { fn(); gave=true; try{api.log(`[Boss] gave via ${fnName} ${pidStr} ${name}`);}catch(_){} return true; } catch(e){ giveErr=e; try{api.log(`[Boss] ${fnName} threw ${pidStr} ${name}: ${e&&e.message?e.message:e}`);}catch(_){} return false; }
+      try { fn(); gave=true;  return true; } catch(e){ giveErr=e;  return false; }
     };
     if (typeof api.giveItem === "function") tryGive("giveItem", () => api.giveItem(playerId, name, amount));
     if (!gave && typeof api.giveItemStack === "function") tryGive("giveItemStack", () => api.giveItemStack(playerId, name, amount));
@@ -393,13 +393,13 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       if (typeof api.createItemDrop === "function") {
         const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
         const p = pos || [67.5, 37, -160.5];
-        try { api.createItemDrop(p[0], p[1], p[2], name, amount, false); try{api.log(`[Boss] physical drop ${pidStr} ${name} at ${p.join(",")}`);}catch(_){} gave=true; }
-        catch(e){ try{api.log(`[Boss] drop threw ${pidStr}: ${e&&e.message?e.message:e}`);}catch(_){} }
+        try { api.createItemDrop(p[0], p[1], p[2], name, amount, false);  gave=true; }
+        catch(e){  }
       }
     } catch(_){}
     if (!gave) {
       try{ logToOwner(giveErr||new Error(`give failed no API for ${name}`), `giveReward ${pidStr} ${name}`); }catch(_){}
-      try{ api.log(`[Boss] give failed ${pidStr} ${name}: ${giveErr? (giveErr.message||String(giveErr)) : "no giveItem API"}`); }catch(_){}
+      
       try{
         const fb = "Diamond Sword";
         if (typeof api.giveItem === "function") api.giveItem(playerId, fb, 1);
@@ -407,10 +407,10 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
           const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : [0,18,0];
           api.createItemDrop(pos[0], pos[1]+1, pos[2], fb, 1, false);
         }
-        try{api.log(`[Boss] fallback Diamond Sword for ${pidStr} after ${name} fail`);}catch(_){}
-      }catch(e){ try{api.log(`[Boss] fallback failed ${pidStr}: ${e&&e.message?e.message:e}`);}catch(_){} }
+        
+      }catch(e){  }
     } else {
-      try{ api.log(`[Boss] give success ${pidStr} ${name} effective=${reward.effectiveDamage}`);}catch(_){}
+      
     }
 
     // set damage si modded
@@ -509,7 +509,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (!bossActive) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style: { color: "#aaaaaa" } }]); } catch (_) {} return true; }
     try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.enteringArena, style: { color: BOSS_CONFIG.arrow.color, fontWeight: "bold" } }]); } catch (_) {}
     try { clearBossArrow(playerId); } catch (_) {}
-    try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { logToOwner(e, "arena teleport"); try { api.log(`[Boss] arena teleport failed: ${e && e.message ? e.message : e}`); } catch (_) {} }
+    try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { logToOwner(e, "arena teleport");  }
     // track entered
     arenaEntered.add(String(playerId));
     // Si boss mob pas encore spawn, on le spawn maintenant (lazy)

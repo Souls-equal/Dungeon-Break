@@ -112,7 +112,7 @@ export function spawnTelegraphMeshes(api, origin, nodes, yawRad=0) {
       }
     }catch(e){
       // mesh creation failed — fallback to block highlight later
-      try{ api.log(`[MeshTelegraph] spawn fail: ${e && e.message?e.message:e}`);}catch(_){}
+      
     }
   }
   return ids;
