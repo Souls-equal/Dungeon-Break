@@ -132,17 +132,20 @@ export class GolemGuardian extends BossBase {
     if (this.isCasting) return;
     const t = this.fight.fightTick;
     if (t < this._nextMoveTick) return;
-    this._nextMoveTick = t + 12;
+    this._nextMoveTick = t + 8; // plus réactif — n'oublie jamais de combattre
     const target = this._pickClosestTarget();
     if (!target) {
       const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.bossSpawn;
+      // pas de joueur trouvé (rare) — revient au centre et réessaie vite
       if (!this._safeSetAi("walkingToPosition", { pos: center }, {})) {
         this._safeSetAi("idle", null, {});
       }
       this._lastTarget = null;
+      this._ensureCombatSpeed(enraged);
       return;
     }
-    if (target !== this._lastTarget || t % 24 === 0) {
+    // Toujours poursuivre : refresh fréquent pour ne jamais rester idle
+    if (target !== this._lastTarget || t % 16 === 0) {
       let ok = this._safeSetAi("chasing", { targetId: target }, {});
       if (!ok) ok = this._safeSetAi("following", { targetId: target }, {});
       if (!ok) {
@@ -151,7 +154,15 @@ export class GolemGuardian extends BossBase {
           if (tp) ok = this._safeSetAi("runningToPosition", { pos: tp }, {});
         } catch(_){}
       }
+      // fallback ultime : marche vers le joueur même si chasing échoue
+      if (!ok) {
+        try {
+          const tp = this.api.getPosition(target);
+          if (tp) this._safeSetAi("walkingToPosition", { pos: tp }, {});
+        } catch(_){}
+      }
       if (ok) this._lastTarget = target;
+      else this._lastTarget = target; // évite spam mais retentera à 16 ticks
     }
     this._ensureCombatSpeed(enraged);
   }
