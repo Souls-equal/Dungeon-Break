@@ -32,16 +32,18 @@ export const BOSS_CONFIG = {
   },
 
   // Timer aléatoire après le join du premier joueur dans un lobby non vide.
-  // 10–30 min = 12000–36000 ticks.
-  spawnMinTicks: 10 * 60 * 20,
-  spawnMaxTicks: 30 * 60 * 20,
+  // TEST: très court pour vérifier le spawn naturel (10–20s au lieu de 10–30 min).
+  // Prod: remettre 10*60*20 / 30*60*20.
+  spawnMinTicks: 10 * 20,
+  spawnMaxTicks: 20 * 20,
 
   // Combien de temps l'arène reste ouverte / annoncée avant de se refermer
-  // (pour la base on laisse 10 min, après quoi on reschedule un nouveau boss).
-  arenaOpenTicks: 10 * 60 * 20,
+  // TEST: 2 min au lieu de 10 min.
+  arenaOpenTicks: 2 * 60 * 20,
 
   // Cooldown après fermeture avant de re-tirer un boss (évite boucle instantanée)
-  cooldownAfterCloseTicks: 60 * 20,
+  // TEST: 10s au lieu de 60s.
+  cooldownAfterCloseTicks: 10 * 20,
 
   // Messages (anglais côté joueur)
   messages: {
