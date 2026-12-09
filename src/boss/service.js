@@ -318,7 +318,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
       for (const pid of ids) try { api.sendMessage(pid, [{ str: BOSS_CONFIG.messages.bossEnded, style: { color: "#aaaaaa" } }]); } catch (_) {}
     } catch (_) {}
-    nextBossTick = currentTick + BOSS_CONFIG.cooldownAfterCloseTicks + randomDelayTicks();
+    nextBossTick = currentTick + BOSS_CONFIG.cooldownAfterCloseTicks;
     bossSpawnTick = null;
     bossType = null;
     arenaCloseTick = null;
@@ -393,22 +393,49 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   function giveRewardToPlayer(playerId, reward) {
     if (!reward || !reward.name) return;
     const name = reward.name;
-    // Simple: api.giveItem, si inventaire plein (return 0) on drop
+    const pidStr = String(playerId);
     let gave = false;
-    if (typeof api.giveItem === "function") {
+    let lastErr = null;
+    const tryGive = (label, fn) => {
       try {
-        const n = api.giveItem(playerId, name, 1);
-        if (Number.isFinite(n)) gave = n > 0;
-        else gave = true; // api ne retourne rien mais n'a pas throw => considéré ok
-      } catch (_) {}
-    }
+        const res = fn();
+        if (Number.isFinite(res)) {
+          if (res > 0) gave = true;
+          else gave = false; // 0 = inventaire plein
+        } else {
+          gave = true; // pas de retour mais pas d'exception => considéré ok
+        }
+        return gave;
+      } catch (e) { lastErr = e; return false; }
+    };
+    if (!gave && typeof api.giveItem === "function") tryGive("giveItem", () => api.giveItem(playerId, name, 1));
+    if (!gave && typeof api.giveItemStack === "function") tryGive("giveItemStack", () => api.giveItemStack(playerId, name, 1));
+    if (!gave && typeof api.giveItemToPlayer === "function") tryGive("giveItemToPlayer", () => api.giveItemToPlayer(playerId, name, 1));
+    if (!gave && typeof api.addItemToInventory === "function") tryGive("addItemToInventory", () => api.addItemToInventory(playerId, name, 1));
+    // Fallback drop si inventaire plein ou API manquante — on drop au pied du joueur (ou spawn si pas de pos)
     if (!gave && typeof api.createItemDrop === "function") {
       try {
         const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
         const p = pos || [67.5, 37, -160.5];
-        api.createItemDrop(p[0], p[1], p[2], name, 1, false);
-        gave = true;
-      } catch (_) {}
+        try { api.createItemDrop(p[0], p[1] + 0.5, p[2], name, 1, false); gave = true; } catch (e) { lastErr = e; }
+        if (!gave) { try { api.createItemDrop(p[0], p[1] + 0.5, p[2], name, 1); gave = true; } catch(_){} }
+      } catch (e) { lastErr = e; }
+      // dernier filet: drop au spawn si pos invalide
+      if (!gave) {
+        try { api.createItemDrop(10, 19, 10, name, 1, false); gave = true; } catch(_){}
+      }
+    }
+    if (!gave) {
+      try { logToOwner(lastErr || new Error(`give failed no API for ${name}`), `giveReward ${pidStr} ${name}`); } catch(_){}
+      try {
+        const fb = "Diamond Sword";
+        if (typeof api.giveItem === "function") { try { api.giveItem(playerId, fb, 1); gave = true; } catch(_){} }
+        if (!gave && typeof api.createItemDrop === "function") {
+          const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
+          const p = pos || [10, 19, 10];
+          try { api.createItemDrop(p[0], p[1] + 0.5, p[2], fb, 1, false); gave = true; } catch(_){}
+        }
+      } catch(_){}
     }
 
     // set damage si modded
