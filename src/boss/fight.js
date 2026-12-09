@@ -34,7 +34,7 @@ export const FIGHT_CONFIG = {
   baseSpeed: 1.35,
   minHealth: 50000,
   maxHealth: 200000,
-  arenaRadius: 30,
+  arenaRadius: 50,
   despawnIfEmptyTicks: 20 * 60, // 60s sans joueur -> despawn
   // Coords fixes de la salle (unique)
   bossSpawn: [67, 35, -185],
@@ -290,7 +290,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
             doSet("baseRunningSpeed", Math.round(run * 100) / 100);
             try { api.setMobSetting(mobId, "stoppingRadius", 1.2); } catch(_){}
             try { api.setMobSetting(mobId, "minFollowingDistance", 2.0); } catch(_){}
-            try { api.setMobSetting(mobId, "maxFollowingDistance", 32); } catch(_){}
+            try { api.setMobSetting(mobId, "maxFollowingDistance", 64); } catch(_){}
           } else {
             doSet("baseWalkingSpeed", 6.2);
             doSet("baseRunningSpeed", 7.8);
