@@ -58,21 +58,21 @@ function tryPlaySound(api, playerId, sound, pitch = 1) {
 function setMiddleText(api, playerId, upperParts, lowerStr, lowerColor) {
   try {
     if (upperParts && upperParts.length) api.setClientOption(playerId, "middleTextUpper", upperParts);
-    else api.setClientOption(playerId, "middleTextUpper", "");
+    else api.setClientOption(playerId, "middleTextUpper", []);
   } catch (_) {}
   try {
     if (lowerStr) {
       const col = lowerColor || "#FFFFFF";
       api.setClientOption(playerId, "middleTextLower", [{ str: lowerStr, style: { color: col } }]);
     } else {
-      api.setClientOption(playerId, "middleTextLower", "");
+      api.setClientOption(playerId, "middleTextLower", []);
     }
   } catch (_) {}
 }
 
 function clearMiddleText(api, playerId) {
-  try { api.setClientOption(playerId, "middleTextUpper", ""); } catch (_) {}
-  try { api.setClientOption(playerId, "middleTextLower", ""); } catch (_) {}
+  try { api.setClientOption(playerId, "middleTextUpper", []); } catch (_) {}
+  try { api.setClientOption(playerId, "middleTextLower", []); } catch (_) {}
 }
 
 // Very big icon/text helper — on met un nom énorme + un icon.

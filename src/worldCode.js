@@ -456,7 +456,7 @@ function showLobbyParty(difficulty) {
 }
 
 function clearLobbyPartyFor(playerId) {
-  try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
 }
 
 function clearLobbyPartyGroup(difficulty) {
@@ -483,7 +483,7 @@ function stopLobbyCountdown(playerId) {
   const state = playerPadState[pidStr];
   const members = state ? lobbyGroups[state.difficulty.id] : null;
   // clear his upper/lower
-  try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
   clearLobbyPartyFor(playerId);
   delete lobbyCountdowns[playerId];
   return !!state;
@@ -542,8 +542,8 @@ function completeLobbyCountdown(playerIdOrGroup, countdownMaybe) {
 
   // teleport everyone together
   for (const pid of membersSnapshot) {
-    try { api.setClientOption(pid, "middleTextUpper", ""); } catch(_){}
-    try { api.setClientOption(pid, "middleTextLower", ""); } catch(_){}
+    try { api.setClientOption(pid, "middleTextUpper", []); } catch(_){}
+    try { api.setClientOption(pid, "middleTextLower", []); } catch(_){}
     // clear player pad state (they are leaving lobby)
     delete playerPadState[String(pid)];
   }
@@ -660,7 +660,7 @@ function startLobbyCountdown(playerId, x, y, z, difficulty) {
     }
     delete lobbyCountdowns[pidStr];
     // clear HUD for the leaving player (old countdown)
-    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
     clearLobbyPartyFor(playerId);
     try { api.sendMessage(playerId, [cStr("Countdown cancelled", MSG_COLORS.gray)]); } catch(_){}
     delete playerPadState[pidStr];
@@ -769,7 +769,7 @@ function handlePadLeave(playerId, difficulty, padKeyStr) {
   const members = lobbyGroups[difficulty.id];
   if (!members || !members.has(pidStr)) {
     clearLobbyPartyFor(playerId);
-    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
     delete lobbyCountdowns[pidStr];
     return;
   }
@@ -785,7 +785,7 @@ function handlePadLeave(playerId, difficulty, padKeyStr) {
 
   members.delete(pidStr);
   clearLobbyPartyFor(playerId);
-  try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
   delete lobbyCountdowns[pidStr];
   try { api.sendMessage(playerId, [cStr("Countdown cancelled", MSG_COLORS.gray)]); } catch(_){}
 
@@ -1006,15 +1006,15 @@ function revivePlayer(downedId) {
     spawnParticles(api, pos, PRESETS.crateFountain("#55ff55", "Common"), { radius: 0.8, height: 1.5 });
     if(typeof api.applyEffect==="function") api.applyEffect(pidStr, "Invulnerable", 8000, { inbuiltLevel: 1 });
   }catch{}
-  try { api.setClientOption(pidStr, "middleTextUpper", ""); } catch(_){}
-  try { api.setClientOption(pidStr, "middleTextLower", ""); } catch(_){}
+  try { api.setClientOption(pidStr, "middleTextUpper", []); } catch(_){}
+  try { api.setClientOption(pidStr, "middleTextLower", []); } catch(_){}
   // notify revivers
   const members = getTeamMembers(info.teamId);
   for (const pid of members) {
     if (String(pid)===pidStr) continue;
     try { const n = getPlayerName(pidStr); api.sendMessage(pid, [cStr(`${n} has been revived!`, MSG_COLORS.green)]); } catch(_){}
-    try { api.setClientOption(pid, "middleTextLower", ""); } catch(_){}
-    try { api.setClientOption(pid, "middleTextUpper", ""); } catch(_){}
+    try { api.setClientOption(pid, "middleTextLower", []); } catch(_){}
+    try { api.setClientOption(pid, "middleTextUpper", []); } catch(_){}
   }
 }
 
@@ -1147,8 +1147,8 @@ function tickRevive() {
       try { api.setClientOption(downedId, "middleTextUpper", [{ str: `Being revived ${pct}%`, style:{color:"#ff5555"}}]); } catch(_){}
       if (info.progress >= 1) {
         // clear progress HUD
-        for (const pid of revivers) { try{ api.setClientOption(pid, "middleTextLower", ""); }catch(_){} }
-        try{ api.setClientOption(downedId, "middleTextUpper", ""); }catch(_){}
+        for (const pid of revivers) { try{ api.setClientOption(pid, "middleTextLower", []); }catch(_){} }
+        try{ api.setClientOption(downedId, "middleTextUpper", []); }catch(_){}
         revivePlayer(downedId);
       }
     } else {
@@ -1169,8 +1169,8 @@ function tickRevive() {
         // team wipe
         for (const [did, inf] of teamDowned) {
           try { api.sendMessage(did, [cStr("Team wiped — returning to spawn", MSG_COLORS.red)]); } catch(_){}
-          try { api.setClientOption(did, "middleTextUpper", ""); } catch(_){}
-          try { api.setClientOption(did, "middleTextLower", ""); } catch(_){}
+          try { api.setClientOption(did, "middleTextUpper", []); } catch(_){}
+          try { api.setClientOption(did, "middleTextLower", []); } catch(_){}
           try { clearReviveArrowForTeam(did, teamId); } catch(_){}
           try { downedPlayers.delete(did); } catch(_){}
           try { setDownedPose(did, false); } catch(_){}
@@ -1206,7 +1206,7 @@ function removePlayerFromAllLobbyGroups(playerId) {
     const st = playerPadState[pidStr];
     if (st && st.difficulty.id === diffId) delete playerPadState[pidStr];
     clearLobbyPartyFor(playerId);
-    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
     if (members.size === 0) {
       const grp = lobbyGroupTimers[diffId];
       if (grp) {
@@ -1266,8 +1266,8 @@ function showFinishCountdown(playerId, secondsLeft) {
   } catch(_){}
 }
 function clearFinishHud(playerId) {
-  try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
-  try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
 }
 function clearFinishForPlayer(playerId) {
   const pidStr = String(playerId);
@@ -1714,6 +1714,7 @@ playerCommand = (playerId, command) => {
 
 const SHOP_CATEGORY = "Utilities";
 const SPAWN_ITEM = "Teleport to spawn";
+const BOSS_GO_ITEM = "Go to Boss";
 
 // -------------------------------------------------------------- blessings --
 //
@@ -2617,6 +2618,17 @@ const SHOP_ITEMS = [
       sortPriority: 0,
     },
   },
+  {
+    category: SHOP_CATEGORY,
+    key: BOSS_GO_ITEM,
+    item: {
+      image: "Compass",
+      customTitle: [{ str: "Go to Boss", style:{color:"#FF3B30", fontWeight:"bold"}}],
+      description: [{ str: "When a boss is active, teleport to spawn and be guided to the boss platform", style:{color:"#aaaaaa"}}],
+      canBuy: true,
+      sortPriority: 1,
+    },
+  },
 ];
 
 /**
@@ -2707,6 +2719,25 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
     try { onPassBought(api, playerId, itemKey); } catch (e) { try { api.log(`[Pass] bought failed ${e && e.message}`); } catch(_){} }
     return;
   }
+  // Boss plaque: bouton qui demande TP spawn + guidage (demande utilisateur)
+  if (categoryKey === SHOP_CATEGORY && itemKey === BOSS_GO_ITEM) {
+    try {
+      if (!boss().isBossActive()) {
+        api.sendMessage(playerId, [{ str:"No boss is active right now.", style:{color:"#aaaaaa"}}]);
+        return;
+      }
+      // Popup oui/non: TP spawn puis guidé
+      try { boss().sendGoToBossPopup(playerId); } catch(e){ reportErrorToOwner(e); }
+      // Fallback si popup non dispo: direct guidage
+      try {
+        if (typeof api.addUiRequestPopup !== "function") {
+          try { boss().setBossArrow(playerId); } catch(_){}
+          api.sendMessage(playerId, [{ str:"Boss platform marked — follow the arrow!", style:{color:"#FF3B30"}}]);
+        }
+      } catch(_){}
+    } catch(e){ reportErrorToOwner(e); }
+    return;
+  }
   if (categoryKey !== SHOP_CATEGORY || itemKey !== SPAWN_ITEM) return;
   // Teleport and forget are one call, so the tick can never see a player at spawn
   // with a dungeon: `teleportToSpawn` moves first, then drops the record.
@@ -2722,7 +2753,7 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
   try { ensureSurvivalGamemode(playerId); } catch(e) { reportErrorToOwner(e); }
   try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e) { reportErrorToOwner(e); }
   try { applyMusic(playerId); } catch(e) { reportErrorToOwner(e); }
-  api.setClientOption(playerId, "middleTextUpper", "");
+  api.setClientOption(playerId, "middleTextUpper", []);
   closeShop(playerId);
   api.sendMessage(playerId, [{ str: { translationKey: "classicGame:teleportedToSpawn" } }]);
 };
@@ -2906,7 +2937,7 @@ onPlayerLeave = (playerId) => {
 
   stopLobbyCountdown(playerId);
   try {
-    api.setClientOption(playerId, "middleTextUpper", "");
+    api.setClientOption(playerId, "middleTextUpper", []);
   } catch(e) { reportErrorToOwner(e); }
   shopOpen.delete(playerId);
   try { savedAura.delete(String(playerId)); } catch(_){}
@@ -3379,6 +3410,61 @@ onRespawnRequest = (playerId) => {
       return LOBBY_POSITION;
     }
   } catch(_){}
+  // ── Boss arena death — on meurt dans la salle → respawn au spawn + flèche plaque (demande utilisateur) ──
+  // On détecte AVANT le check dungeon: l'arène boss n'est pas un donjon, mais on veut quand même TP spawn + guidage plaque + retirer top bar
+  try {
+    const b = boss();
+    let wasInBossArena = false;
+    try { if (b.isPlayerInBossArena && b.isPlayerInBossArena(playerId)) wasInBossArena = true; } catch(_){}
+    try { if (!wasInBossArena && b.getState) { const st=b.getState(); if (st && st.arenaEntered && st.arenaEntered.includes(pidStr)) wasInBossArena = true; } } catch(_){}
+    // Fallback positionnel si arenaEntered pas encore rempli (mort très rapide après TP)
+    if (!wasInBossArena) {
+      try {
+        const f=b.getFight ? b.getFight() : null;
+        if (f && f.isInArena && f.isInArena(api, playerId)) wasInBossArena = true;
+      } catch(_){}
+    }
+    if (wasInBossArena) {
+      // Retire la top bar immédiatement
+      try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+      try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+      try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
+      try { if (typeof b.handleBossDeath === "function") b.handleBossDeath(playerId); } catch(_){}
+      // Heal si encore mort (évite boucle respawn)
+      try { if (typeof api.getHealth === "function") { const h2=api.getHealth(playerId); if (Number.isFinite(h2) && h2<=0) try{ api.setHealth(playerId,20);}catch(_){} } } catch(_){}
+      try { cleanupReviveForPlayer(pidStr); } catch(_){}
+      try { removePlayerFromTeam(pidStr); } catch(_){}
+      try { clearFinishForPlayer(playerId); } catch(_){}
+      // TP spawn + mode spawn (comme une mort donjon)
+      try { service().teleportToSpawn(playerId); } catch(_) { try{ api.setPosition(playerId, LOBBY_POSITION);}catch(_){} }
+      try { spawnMode.set(pidStr, true); } catch(e){ reportErrorToOwner(e); }
+      try { ensureSurvivalGamemode(playerId); } catch(e){ reportErrorToOwner(e); }
+      try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e){ reportErrorToOwner(e); }
+      try { applyMusic(playerId); } catch(e){ reportErrorToOwner(e); }
+      // Nettoyage dungeon si jamais il en avait un (cas TP donjon → boss → mort)
+      try { if (service().inDungeon(playerId)) service().teleportToSpawn(playerId); } catch(_){}
+      // Re-guidage plaque après TP (2 ticks pour que la position soit bien spawn) + re-nettoyage Top bar fantôme
+      try {
+        scheduleTimeout(()=>{
+          try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+          try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+          try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
+          try { b.setBossArrow(playerId); } catch(_){}
+          // Popup "tp au spawn puis guidé" — déjà au spawn, on propose le guidage + message
+          try {
+            if (b.isBossActive && b.isBossActive()) {
+              try { b.sendDeathPopup(playerId); } catch(_){}
+            } else {
+              const msg = (typeof BOSS_CONFIG!=="undefined" && BOSS_CONFIG.messages.deathAlreadyAtSpawn) ? BOSS_CONFIG.messages.deathAlreadyAtSpawn : "You died in the boss arena — follow the arrow to return to the boss!";
+              try { api.sendMessage(playerId, [{ str: msg, style:{color:"#FF3B30"}}]); } catch(_){}
+              try { b.setBossArrow(playerId); } catch(_){}
+            }
+          } catch(_){}
+        }, 2);
+      } catch(_) { try{ b.setBossArrow(playerId);}catch(_){} }
+      return LOBBY_POSITION;
+    }
+  } catch(_){}
   // Not in a dungeon: let the game's own respawn handle it (return undefined, not false)
   // Special case: player re-joined while dead (health 0) after leaving - ensure they go to lobby, not error
   if (!service().inDungeon(playerId)) {
@@ -3424,7 +3510,7 @@ onRespawnRequest = (playerId) => {
   try { ensureSurvivalGamemode(playerId); } catch(e) { reportErrorToOwner(e); }
   try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e) { reportErrorToOwner(e); }
   try { applyMusic(playerId); } catch(e) { reportErrorToOwner(e); }
-  api.setClientOption(playerId, "middleTextUpper", "");
+  api.setClientOption(playerId, "middleTextUpper", []);
   // "permanent stay" et "but XP kept" retirés — endRun silencieux, puis message minimal non conditionné par hadSomething
   endRun(playerId, "");
   try { api.sendMessage(playerId, [cStr("You died", MSG_COLORS.gray)]); } catch(_){}
