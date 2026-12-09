@@ -1684,7 +1684,7 @@ playerCommand = (playerId, command) => {
     }
   }
   const verb = parseDebugCommand(command);
-  if (!verb) return false;
+  if (!verb) return;
   try {
     if (verb === "vider") {
       const chestPos = findNearbyChestForVider(api, playerId, 6);
