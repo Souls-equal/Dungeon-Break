@@ -2060,6 +2060,12 @@ function statsDescriptionOf(playerId) {
     const regenBase = base.healthRegenAmount;
     const regenCol = regen > regenBase ? green : regen < regenBase ? red : gray;
     lines.push({str:`Health Regen: ${regen}\n`, style:{color: regenCol}});
+    // Luck — rare stat, 0-30%
+    const luck = cur.luck ?? base.luck ?? 0;
+    const luckBase = base.luck ?? 0;
+    const luckPct = pct(luck);
+    const luckCol = luck > luckBase ? gold : gray;
+    lines.push({str:`Luck: ${luckPct}%\n`, style:{color: luckCol}});
     // Wall climb (bonus rare)
     if (cur.canClimbWalls) lines.push({str:`Wall Climb: ON\n`, style:{color: gold}});
     else if (base.canClimbWalls) lines.push({str:`Wall Climb: OFF\n`, style:{color: gray}});
