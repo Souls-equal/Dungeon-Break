@@ -88,7 +88,7 @@ export class GolemGuardian extends BossBase {
       this.api.setMobSetting(this.mobId, "baseRunningSpeed", run);
       try { this.api.setMobSetting(this.mobId, "stoppingRadius", 1.2); } catch(_){}
       try { this.api.setMobSetting(this.mobId, "minFollowingDistance", 2.0); } catch(_){}
-      try { this.api.setMobSetting(this.mobId, "maxFollowingDistance", 32); } catch(_){}
+      try { this.api.setMobSetting(this.mobId, "maxFollowingDistance", 64); } catch(_){}
     }} catch(e){ this._logAi("ensureSpeed", e); }
   }
   _rootBoss() {

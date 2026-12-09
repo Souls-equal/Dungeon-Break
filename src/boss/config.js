@@ -25,8 +25,8 @@ export const BOSS_CONFIG = {
     bossSpawn: [67, 35, -185],
     // Pour compat historique: insidePos = playerSpawn
     insidePos: [67.5, 36, -160.5],
-    // Rayon de l'arène pour isInArena / anti-rest — 30 comme demandé (pas de kite regen)
-    radius: 30,
+    // Rayon de l'arène pour isInArena — 50 (arène réelle >30, sinon boss ne trouve pas le joueur)
+    radius: 50,
     // Centre arène (milieu entre les deux spawns) pour checks
     center: [67.25, 35.5, -172.75],
   },
