@@ -2794,7 +2794,7 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
         try {
           if (typeof api.addUiRequestPopup !== "function") {
             try { boss().setBossArrow(playerId, { force: true }); } catch(_){}
-            api.sendMessage(playerId, [{ str:"Boss platform marked — follow the arrow!", style:{color:"#FF3B30"}}]);
+            api.sendMessage(playerId, [{ str:"Boss platform marked! Next goal: follow the RED arrow to the Bowling Alley Floor — stand on it to enter the boss arena!", style:{color:"#FF3B30", fontWeight:"bold"}}]);
           }
         } catch(_){}
       }
