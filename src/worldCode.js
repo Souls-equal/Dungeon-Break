@@ -1288,10 +1288,10 @@ const finishPadState = {}; // playerId str -> Set<padKey> — tous les Finish Bl
 function showFinishCountdown(playerId, secondsLeft) {
   try {
     api.setClientOption(playerId, "middleTextUpper", [
-      { str: `Returning to spawn in ${secondsLeft}s`, style: { color: "#ffd700", fontWeight: "bold" } },
+      { str: `Leaving dungeon in ${secondsLeft}s — stay on the WHITE Finish Block!`, style: { color: "#ffd700", fontWeight: "bold" } },
     ]);
     api.setClientOption(playerId, "middleTextLower", [
-      { str: "Stay on Finish Block to leave", style: { color: "#aaaaaa" } },
+      { str: "Stay STILL on the block — move = cancel, rewards at spawn", style: { color: "#FFFFFF", fontWeight:"bold" } },
     ]);
   } catch(_){}
 }
@@ -2897,7 +2897,8 @@ tick = () => {
 };
 
 onPlayerJoin = (playerId) => {
-
+  try { if(typeof api.registerAnalyticsEvent==="function") api.registerAnalyticsEvent(playerId, "joined", null, null, Date.now()); } catch(_){}
+  try { track(playerId, "session", "joined"); } catch(_){}
   // Crafts custom: shards -> materials -> armors (12 sets, 72 recipes) + renames/descriptions
   try { registerCraftingRecipes(api, playerId); } catch(e) { reportErrorToOwner(e); }
   try { applyItemStats(api, playerId); } catch(e) { reportErrorToOwner(e); }
