@@ -50,7 +50,7 @@ export const BOSS_CONFIG = {
     spawnPopup: "A boss has spawned! Go to the boss platform to join the arena!",
     teleportAccept: "Teleporting to spawn for boss...",
     teleportDeclined: "You stay in your dungeon. Go to spawn via Utilities if you change your mind.",
-    alreadyAtSpawn: "Boss platform is marked — follow the arrow!",
+    alreadyAtSpawn: "Boss platform marked! Next goal: follow the RED arrow to the Bowling Alley Floor at the north edge of spawn — stand on it to enter the boss arena!",
     needToBeAtSpawn: "Go to spawn first, then step on the boss platform.",
     enteringArena: "Entering boss arena...",
     noBossActive: "No boss is active right now.",
