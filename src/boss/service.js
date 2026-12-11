@@ -747,8 +747,18 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   function handleSpawnBossCommand(playerId, requestedName) {
     const entry = (() => {
       if (requestedName) {
-        const low = String(requestedName).toLowerCase().trim();
-        // by id
+        const raw = String(requestedName).trim();
+        const low = raw.toLowerCase();
+        // Numeric 1-based index: /spawnboss 1 -> first enabled, 2 -> second, etc.
+        // Stable order = Object.values(BOSS_REGISTRY) filtered by enabled, as declared
+        if (/^\d+$/.test(low)) {
+          const idx = parseInt(low, 10);
+          const enabled = getEnabledBosses();
+          if (idx >= 1 && idx <= enabled.length) return enabled[idx - 1];
+          // out of range: fall through to allow message listing max
+          return null;
+        }
+        // by id (exact key)
         if (BOSS_REGISTRY[low]) return BOSS_REGISTRY[low];
         // by id case-insensitive / name
         for (const b of Object.values(BOSS_REGISTRY)) {
@@ -773,7 +783,11 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     })();
 
     if (!entry) {
-      try { api.sendMessage(playerId, [{ str: `Boss \"${requestedName}\" not found. `, style:{color:"#FF5555"}}, { str: `Available: ${getEnabledBosses().map(b=>b.id).join(", ")}`, style:{color:"#AAAAAA"}}]); } catch(_) {}
+      try {
+        const enabled = getEnabledBosses();
+        const list = enabled.map((b,i) => `${i+1}:${b.id}`).join(", ");
+        api.sendMessage(playerId, [{ str: `Boss "${requestedName}" not found. `, style:{color:"#FF5555"}}, { str: `Available: ${list || getEnabledBosses().map(b=>b.id).join(", ")}  | use /spawnboss 1..${enabled.length} or name`, style:{color:"#AAAAAA"}}]);
+      } catch(_) {}
       return false;
     }
     if (entry.disabled) {
