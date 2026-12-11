@@ -44,7 +44,7 @@ export const BOSS_REGISTRY = {
       maxHealth: 200000,
       arenaRadius: 50,
     },
-    description: "Golem de glace qui punit l'immobilité — traverse l'arène, gèle et écrase. Cache-toi derrière les piliers.",
+    description: "Golem de glace qui punit l'immobilité — traverse l'arène, gèle et écrase. Reste en mouvement et esquive.",
     color: "#7DD3FC",
     icon: "❄️",
     difficulty: 2,
