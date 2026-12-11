@@ -54,7 +54,7 @@ export const PASS_TIERS = [
   { tier: 17, title: "Geo Shards x2", icon: "Geo Shard", rewards: [{ type: "item", name: "Geo Shard", amount: 2 }], extraDesc: "Earthbound power." },
   { tier: 18, title: "Astral Shards x2", icon: "Astral Shard", rewards: [{ type: "item", name: "Astral Shard", amount: 2 }], extraDesc: "Celestial material." },
   { tier: 19, title: "20,000 Gold + Key", icon: "Gold Coin", rewards: [{ type: "gold", amount: 20000 }, { type: "item", name: "Gold Key", amount: 1 }], extraDesc: "Penultimate haul." },
-  { tier: 20, title: "Nova Alloy", icon: "Nova Alloy", rewards: [{ type: "item", name: "Nova Alloy", amount: 1 }], extraDesc: "Ultimate reward — endgame material." },
+  { tier: 20, title: "Star Alloy", icon: "Star Alloy", rewards: [{ type: "item", name: "Star Alloy", amount: 1 }], extraDesc: "Ultimate reward — endgame material." },
 ];
 
 export function tierRequirement(tier) {
