@@ -174,7 +174,7 @@ export class IceShard extends BossBase {
       const players=this.fight.getArenaPlayerIds();
       this._flying(players, "❄️ FROST ENRAGED — Faster! ❄️", "#7DD3FC", 2600);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [{str:"▶ PHASE 2: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Ice hardens — dashes & shards accelerate! Stay behind pillars!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
+        try{ this.api.sendMessage(pid, [{str:"▶ PHASE 2: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Ice hardens — dashes & shards accelerate! Keep moving!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
         try{ this.api.playSound(pid, "block.glass.break", 1, 1.1);}catch(_){}
         try{ this.api.playSound(pid, "entity.ender_dragon.growl", 1, 0.6);}catch(_){}
         try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"FROST ENRAGED",style:{color:"#7DD3FC",fontWeight:"bold"}}]); }catch(_){}
@@ -209,8 +209,8 @@ export class IceShard extends BossBase {
     this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr="";
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
-      try{ this._flying(pid, "❄️ Eclat Glacial awakens! DODGE ice — hide behind pillars! ❄️", "#7DD3FC", 3000); }catch(_){}
-      try{ this.api.sendMessage(pid, [{str:"BOSS FIGHT: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Eclat Glacial hunts the strongest! Dodge DASH (blue trail) — break ICEBALL behind pillars — flee SMASH (white ring)!",style:{color:"#FFFFFF"}}]); }catch(_){}
+      try{ this._flying(pid, "❄️ Eclat Glacial awakens! DODGE ice — keep moving! ❄️", "#7DD3FC", 3000); }catch(_){}
+      try{ this.api.sendMessage(pid, [{str:"BOSS FIGHT: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Eclat Glacial hunts the strongest! Dodge DASH (blue trail) — dodge ICEBALL (freeze) — flee SMASH (white ring)!",style:{color:"#FFFFFF"}}]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"FROST FIGHT!",style:{color:"#7DD3FC",fontWeight:"bold"}}]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextLower",[{str:"Move & Hide!",style:{color:"#FFFFFF"}}]); }catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}
@@ -271,8 +271,8 @@ export class IceShard extends BossBase {
     if(this.isCasting) return;
     this.isCasting=true; this.castType="iceball"; this.castEndTick=this.fight.fightTick + 20; // 1s
     const players=this.fight.getArenaPlayerIds();
-    this._flying(players, "🧊 ICEBALL! Hide behind pillar! 🧊", "#7DD3FC", 1400);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [{str:"⚠ ICEBALL: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Incoming freeze — hide behind pillar!",style:{color:"#FFFFFF"}}]); }catch(_){}
+    this._flying(players, "🧊 ICEBALL! Dodge or freeze! 🧊", "#7DD3FC", 1400);
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [{str:"⚠ ICEBALL: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Incoming freeze — dodge!",style:{color:"#FFFFFF"}}]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.snow.break",1,1.0);}catch(_){} try{ this.api.playSound(pid,"entity.snow_golem.shoot",1,0.9);}catch(_){} }
     this._rootBoss();
   }

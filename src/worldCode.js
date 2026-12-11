@@ -244,6 +244,11 @@ function isPlayerInBossArenaByPos(playerId) {
     return dx*dx + dy*dy + dz*dz <= r*r + 25;
   } catch(_){ return false; }
 }
+function isInBossArena(playerId) {
+  try { if (isPlayerInBossArenaByPos(playerId)) return true; } catch(_){}
+  try { if (bossService && typeof bossService.isPlayerInBossArena === "function" && bossService.isPlayerInBossArena(playerId)) return true; } catch(_){}
+  return false;
+}
 function shouldBeInSpawn(playerId) {
   // Boss arena = dungeon-like (vitesse/dégâts), pas spawn
   try { if (isPlayerInBossArenaByPos(playerId)) return false; } catch(_){}
@@ -252,9 +257,18 @@ function shouldBeInSpawn(playerId) {
   return isInSpawnPosition(playerId);
 }
 function syncPlayerSpawnState(playerId) {
+  const wasInBossArena = isInBossArena(playerId);
   const shouldSpawn = shouldBeInSpawn(playerId);
   const wasSpawn = spawnMode.get(String(playerId));
-  if (wasSpawn === shouldSpawn) return;
+  const willBeInBossArena = (() => {
+    // Après le changement, on sera en arène si on y est déjà (le TP a déjà eu lieu)
+    // ou si shouldSpawn false et on est en position boss (anticipation 1 tick)
+    try { if (isPlayerInBossArenaByPos(playerId)) return true; } catch(_){}
+    try { if (bossService && bossService.isPlayerInBossArena && bossService.isPlayerInBossArena(playerId)) return true; } catch(_){}
+    return false;
+  })();
+  const bossArenaChanged = wasInBossArena !== willBeInBossArena;
+  if (wasSpawn === shouldSpawn && !bossArenaChanged) return;
   spawnMode.set(String(playerId), shouldSpawn);
   try { applyMusic(playerId); } catch (_) {}
   if (shouldSpawn) {
@@ -281,6 +295,8 @@ function syncPlayerSpawnState(playerId) {
       if (shouldTrack) rememberSessionEffect(playerId, ef.effectName);
     }
   }
+  // Refresh blessing shop visibility (spawn vs donjon vs boss arena)
+  try { refreshBlessingTiles(playerId); } catch(_){}
 }
 function tickSpawnCheck() {
   for (const pid of [...spawnMode.keys()]) syncPlayerSpawnState(pid);
@@ -2106,8 +2122,6 @@ function removePlayerTile(playerId, itemKey) {
  */
 function refreshBlessingTiles(playerId) {
   const key = accountKeyOf(playerId);
-  // The engine ends a timed effect on time; this drops the **bookkeeping** of it, so the
-  // report and the tiles never claim a bonus that has already run out.
   blessings().pruneTimed(key, tickNow());
   const level = auraLevelOf(playerId);
   const points = blessings().pointsFor(key, level);
@@ -2115,20 +2129,40 @@ function refreshBlessingTiles(playerId) {
   const offer = account.offer;
   showPoints(playerId, points);
   const atSpawn = spawnMode.get(String(playerId)) === true;
+  const inBossArena = isInBossArena(playerId);
 
-  try {
-    if (atSpawn) {
-      api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, ROLL_ITEM, {
-        image: "Beacon",
-        customTitle: "Blessings disabled at spawn",
-        description: "Enter a dungeon to roll Blessings · " + blessingSummary(playerId, level),
+  // ── Boss arena: pas de blessings du tout (même pas Stats) ──
+  if (inBossArena) {
+    try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, ROLL_ITEM); } catch(_){}
+    CHOICE_KEYS.forEach((k) => { try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, k); } catch(_){} });
+    try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, STATS_ITEM); } catch(_){}
+    try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, REROLL_ITEM); } catch(_){}
+    try { api.configureShopCategoryForPlayer(playerId, BLESSING_CATEGORY, { customTitle: "Blessings", redDot: false }); } catch(_){}
+    return points;
+  }
+
+  // ── Spawn: on garde le nom \"Blessings\" mais seul Stats reste ──
+  if (atSpawn) {
+    try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, ROLL_ITEM); } catch(_){}
+    CHOICE_KEYS.forEach((k) => { try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, k); } catch(_){} });
+    try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, REROLL_ITEM); } catch(_){}
+    // Stats — seul bouton visible au spawn
+    try {
+      api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, STATS_ITEM, {
+        image: "Book",
+        customTitle: "Stats",
+        description: statsDescriptionOf(playerId),
         canBuy: false,
         redDot: false,
-        sortPriority: 10,
+        sortPriority: 30,
       });
-    } else {
-    // One tile, two states, **one line of text**: the level and the points. While an offer
-    // is live the same tile says so and cannot be bought - a roll would cost a second point.
+    } catch (error) { logShopFailure(STATS_ITEM, error); }
+    try { api.configureShopCategoryForPlayer(playerId, BLESSING_CATEGORY, { customTitle: "Blessings", redDot: false }); } catch(_){}
+    return points;
+  }
+
+  // ── Donjon: comportement normal ──
+  try {
     api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, ROLL_ITEM, offer.length > 0
       ? {
         image: "Beacon",
@@ -2149,32 +2183,14 @@ function refreshBlessingTiles(playerId) {
         sortPriority: 10,
         onBoughtMessage: "Rolling...",
       });
-    }
-  } catch (error) {
-    logShopFailure(ROLL_ITEM, error);
-  }
+  } catch (error) { logShopFailure(ROLL_ITEM, error); }
 
-  // **The choices second**, after the roll tile above: `createShopItemForPlayer` is what
-  // creates the category, so resetting a key in a category that does not exist yet is an
-  // avoidable edge. The screen order is `sortPriority`, not creation order.
-  // At spawn, blessings cannot be chosen — hide stale choice tiles.
-  if (atSpawn) {
-    CHOICE_KEYS.forEach((itemKey) => removePlayerTile(playerId, itemKey));
-  } else {
   CHOICE_KEYS.forEach((itemKey, position) => {
     const draw = offer[position];
-    if (!draw) {
-      removePlayerTile(playerId, itemKey);
-      return;
-    }
-    try {
-      api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, itemKey, choiceTile(draw, position));
-    } catch (error) {
-      logShopFailure(itemKey, error);
-    }
+    if (!draw) { removePlayerTile(playerId, itemKey); return; }
+    try { api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, itemKey, choiceTile(draw, position)); } catch (error) { logShopFailure(itemKey, error); }
   });
-  }
-  // Stats — simple bonus/malus display, always visible
+
   try {
     api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, STATS_ITEM, {
       image: "Book",
@@ -2184,17 +2200,14 @@ function refreshBlessingTiles(playerId) {
       redDot: false,
       sortPriority: 30,
     });
-  } catch (error) {
-    logShopFailure(STATS_ITEM, error);
-  }
+  } catch (error) { logShopFailure(STATS_ITEM, error); }
 
-  // Reroll tile — gold reroll, price scales with blessings already taken
   try {
     const spent = account.spent | 0;
     const cost = rerollGoldCost(spent);
     const gold = getGoldAmount(playerId);
     const hasGold = gold === null ? true : (Number.isFinite(gold) && gold >= cost);
-    const canReroll = !atSpawn && offer.length > 0 && hasGold;
+    const canReroll = offer.length > 0 && hasGold;
     api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, REROLL_ITEM, {
       image: "Compass",
       customTitle: "Reroll Blessings",
@@ -2215,25 +2228,14 @@ function refreshBlessingTiles(playerId) {
       redDot: canReroll,
       sortPriority: 20,
     });
-  } catch (error) {
-    logShopFailure(REROLL_ITEM, error);
-  }
+  } catch (error) { logShopFailure(REROLL_ITEM, error); }
 
   try {
-    if (atSpawn) {
-      api.configureShopCategoryForPlayer(playerId, BLESSING_CATEGORY, {
-        customTitle: "Blessings (disabled at spawn)",
-        redDot: false,
-      });
-    } else {
     api.configureShopCategoryForPlayer(playerId, BLESSING_CATEGORY, {
       customTitle: offer.length > 0 ? "Select one" : "Blessings",
       redDot: offer.length > 0 || points > 0,
     });
-    }
-  } catch (_) {
-    // The title is a nicety; the tiles are the feature.
-  }
+  } catch (_) {}
   return points;
 }
 
