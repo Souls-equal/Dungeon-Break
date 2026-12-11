@@ -60,6 +60,10 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     const max = BOSS_CONFIG.spawnMaxTicks;
     return min + Math.floor(Math.random() * (max - min + 1));
   }
+  // Anti-quit warnings — 5 min et 2 min
+  let warned5Min = false;
+  let warned2Min = false;
+
   function scheduleNextBoss(fromTick = currentTick) {
     const delay = randomDelayTicks();
     nextBossTick = fromTick + delay;
@@ -69,6 +73,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     arenaCloseTick = null;
     fightWon = false;
     arenaEntered.clear();
+    // Reset warnings — si délai court (<5 min) on considère le warning déjà passé
+    warned5Min = delay < (BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000);
+    warned2Min = delay < (BOSS_CONFIG.warnings?.twoMinTicks ?? 2400);
     log(`next boss in ${Math.round(delay / 20 / 60)} min (tick ${nextBossTick})`);
   }
   function ensureScheduled() {
@@ -122,6 +129,33 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         try { if (typeof api.broadcast === "function") api.broadcast(announce); } catch(_){ }
       }
     } catch(e){ logToOwner(e, "broadcastBossSpawn"); }
+  }
+
+  function broadcastBossWarning(kind) {
+    const is5Min = kind === "5min";
+    const msgKey = is5Min ? "bossWarning5Min" : "bossWarning2Min";
+    const subKey = is5Min ? "bossWarning5MinSub" : "bossWarning2MinSub";
+    const msg = BOSS_CONFIG.messages[msgKey] || (is5Min ? "Boss in 5 minutes!" : "Boss in 2 minutes!");
+    const sub = BOSS_CONFIG.messages[subKey] || msg;
+    const color = is5Min ? "#FFA500" : "#FF3B30"; // orange for 5min, red for 2min
+    try {
+      const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
+      for (const pid of ids) {
+        if (!isEligibleForBossInfo(pid)) continue;
+        try { api.sendMessage(pid, [{ str: msg, style: { color, fontWeight: "bold" } }]); } catch(e){ logToOwner(e, "broadcastWarning msg "+String(pid)); }
+        // Middle text — grand bandeau 4s
+        try { if (typeof api.queueMiddleTextUpper === "function") api.queueMiddleTextUpper(pid, [{ str: sub, style: { color } }], 4000); } catch(_){}
+        try {
+          if (typeof api.setClientOption === "function") {
+            api.setClientOption(pid, "middleTextTop", [{ str: sub, style: { color, fontWeight: "bold" } }]);
+            scheduleTimeout(() => { try { api.setClientOption(pid, "middleTextTop", []); } catch(_){} }, 80);
+          }
+        } catch(_){}
+        // Son d'alerte
+        try { if (typeof api.playSound === "function") api.playSound(pid, is5Min ? "block.note_block.pling" : "block.note_block.bell", 1, is5Min ? 1.0 : 1.2); } catch(_){}
+        try { if (typeof api.playSound === "function" && !is5Min) api.playSound(pid, "entity.ender_dragon.growl", 0.7, 0.8); } catch(_){}
+      }
+    } catch(e){ logToOwner(e, "broadcastBossWarning"); }
   }
   function setBossArrow(playerId, opts = {}) {
     const force = opts && opts.force === true;
@@ -341,6 +375,10 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     bossSpawnTick = null;
     bossType = null;
     arenaCloseTick = null;
+    // Reset warnings for next cycle — cooldown 10 min => both warnings will fire (5+2 min)
+    const cd = BOSS_CONFIG.cooldownAfterCloseTicks;
+    warned5Min = cd < (BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000);
+    warned2Min = cd < (BOSS_CONFIG.warnings?.twoMinTicks ?? 2400);
   }
 
   // ── Boss damage tracking for flawless ──
@@ -551,7 +589,26 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (nextBossTick === null) { scheduleNextBoss(currentTick); return; }
     if (bossActive) {
       try { scheduleTimeout(() => { try { sendPopupForPlayer(playerId); } catch (_) {} }, 1); } catch (_) { try { sendPopupForPlayer(playerId); } catch (_) {} }
+      return;
     }
+    // Si un boss arrive bientôt, prévient le nouvel arrivant pour le retenir
+    try {
+      const remaining = nextBossTick - currentTick;
+      const five = BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000;
+      const two = BOSS_CONFIG.warnings?.twoMinTicks ?? 2400;
+      if (remaining > 0 && remaining <= five) {
+        const mins = Math.ceil(remaining / 1200);
+        const label = mins <= 2 ? BOSS_CONFIG.messages.bossWarning2Min : BOSS_CONFIG.messages.bossWarning5Min;
+        const color = mins <= 2 ? "#FF3B30" : "#FFA500";
+        try { api.sendMessage(playerId, [{ str: `⏳ Boss in ~${mins} min! Stay at spawn — `, style:{color: "#AAAAAA"} }, { str: label, style:{color, fontWeight:"bold"} }]); } catch(_){}
+        // Petit rappel visuel
+        try {
+          const sub = mins <= 2 ? BOSS_CONFIG.messages.bossWarning2MinSub : BOSS_CONFIG.messages.bossWarning5MinSub;
+          api.setClientOption(playerId, "middleTextTop", [{ str: sub, style:{color, fontWeight:"bold"} }]);
+          scheduleTimeout(() => { try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){} }, 80);
+        } catch(_){}
+      }
+    } catch(_){}
   }
   function handlePlayerLeave(playerId) {
     const pidStr = String(playerId);
@@ -621,6 +678,20 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   function tick() {
     currentTick += 1;
     ensureScheduled();
+    // Warnings anti-quit — 5 min puis 2 min avant spawn
+    if (!bossActive && nextBossTick !== null) {
+      const remaining = nextBossTick - currentTick;
+      const five = BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000;
+      const two = BOSS_CONFIG.warnings?.twoMinTicks ?? 2400;
+      if (!warned5Min && remaining <= five && remaining > two && remaining > 0) {
+        warned5Min = true;
+        try { broadcastBossWarning("5min"); } catch(_){}
+      }
+      if (!warned2Min && remaining <= two && remaining > 0) {
+        warned2Min = true;
+        try { broadcastBossWarning("2min"); } catch(_){}
+      }
+    }
     if (!bossActive && nextBossTick !== null && currentTick >= nextBossTick) spawnBoss();
     if (bossActive && arenaCloseTick !== null && currentTick >= arenaCloseTick) closeBossArena("arena timeout");
     // tick fight si actif
@@ -634,7 +705,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
 
   function getState() {
     const fightState = (() => { try { return fight ? fight.getStateFight() : null; } catch (_) { return null; } })();
-    return { currentTick, nextBossTick, bossActive, bossSpawnTick, bossType, arenaCloseTick, fightWon, arenaEntered: [...arenaEntered], pendingRequests: Object.fromEntries(pendingRequests.entries()), arrows: [...playerArrow], fight: fightState };
+    return { currentTick, nextBossTick, bossActive, bossSpawnTick, bossType, arenaCloseTick, fightWon, warned5Min, warned2Min, nextBossInTicks: nextBossTick !== null ? nextBossTick - currentTick : null, arenaEntered: [...arenaEntered], pendingRequests: Object.fromEntries(pendingRequests.entries()), arrows: [...playerArrow], fight: fightState };
   }
 
   function forceSpawnForTest(type = "generic") {
@@ -647,11 +718,21 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   }
   function resetForTest() {
     nextBossTick = null; bossActive = false; bossSpawnTick = null; bossType = null; arenaCloseTick = null; currentTick = 0; fightWon = false; pendingRequests.clear(); playerArrow.clear(); arenaEntered.clear();
+    warned5Min = false; warned2Min = false;
     try { if (fight) fight.resetForTest(); } catch (_) {}
     try { cancelAllRoulettes(api); } catch (_) {}
   }
   function setTickForTest(t) { currentTick = t; }
-  function setNextBossTickForTest(t) { nextBossTick = t; }
+  function setNextBossTickForTest(t) {
+    nextBossTick = t;
+    // Reset warnings si on force le tick de test — permet de tester les warnings
+    if (t !== null) {
+      const remaining = t - currentTick;
+      warned5Min = remaining < (BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000);
+      warned2Min = remaining < (BOSS_CONFIG.warnings?.twoMinTicks ?? 2400);
+      if (remaining <= 0) { warned5Min = true; warned2Min = true; }
+    }
+  }
 
   // Debug helpers: spawn fight mob + trigger victory
   function forceSpawnFightForTest() {
@@ -711,6 +792,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       }
       forcedBossId = entry.id;
       nextBossTick = currentTick + 100; // 5s (100 ticks) — natural tick will spawn
+      warned5Min = true; warned2Min = true; // pas de warning pour spawn forcé 5s
       log(`[Owner] /spawnboss ${entry.id} forced — ticks in 5s (nextTick ${nextBossTick}) by ${playerId}`);
       // Feedback owner immédiat
       try { api.sendMessage(playerId, [{ str: `Boss ${entry.name} will spawn in 5s!`, style:{color:"#FF3B30", fontWeight:"bold"}}]); } catch(_){}

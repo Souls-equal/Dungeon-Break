@@ -43,6 +43,12 @@ export const BOSS_CONFIG = {
   // Cooldown après fermeture avant de re-tirer un boss — 10min fixe après mort (demande 2026-12-09)
   cooldownAfterCloseTicks: 10 * 60 * 20,
 
+  // Warnings avant spawn (ticks) — anti-quit
+  warnings: {
+    fiveMinTicks: 5 * 60 * 20, // 5 min = 6000 ticks
+    twoMinTicks: 2 * 60 * 20, // 2 min = 2400 ticks
+  },
+
   // Messages (anglais côté joueur)
   messages: {
     spawnAnnouncement: "A boss has spawned!",
@@ -55,6 +61,11 @@ export const BOSS_CONFIG = {
     enteringArena: "Entering boss arena...",
     noBossActive: "No boss is active right now.",
     bossEnded: "The boss has left. Next one in 10-30 min.",
+    // Warnings — pour retenir les joueurs
+    bossWarning5Min: "⚠️ Boss incoming in 5 minutes! Stay — rewards await!",
+    bossWarning5MinSub: "BOSS IN 5 MIN — Get ready at spawn!",
+    bossWarning2Min: "🔥 Boss in 2 minutes! Head to spawn now — don't miss it!",
+    bossWarning2MinSub: "BOSS IN 2 MIN — Go to Boss Platform!",
     // Mort en arène — popup de retour + guidage
     deathPopup: "You died in the boss arena! Teleport to spawn and be guided to the boss platform?",
     deathAlreadyAtSpawn: "You died in the boss arena — follow the arrow to return to the boss!",
