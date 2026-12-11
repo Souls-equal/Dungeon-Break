@@ -4,6 +4,7 @@
  */
 
 import { GolemGuardian } from "./golemGuardian.js";
+import { IceShard } from "./iceShard.js";
 
 export const BOSS_REGISTRY = {
   // Premier boss — solo, toujours la même salle
@@ -28,16 +29,25 @@ export const BOSS_REGISTRY = {
     difficulty: 1, // 1-5
   },
 
-  // Placeholders pour la suite
+  // Second boss — Éclat Glacial (Ice, proposition §3) — base jouable, dégâts complets en V2
   iceShard: {
     id: "iceShard",
     name: "Éclat Glacial",
-    BossClass: null, // TODO
-    config: { mobType: "Draugr Knight", baseMaxHealth: 1800, perPlayerHealth: 600 },
-    description: "TODO",
+    BossClass: IceShard,
+    config: {
+      mobType: "Draugr Knight",
+      baseMaxHealth: 120000,
+      perPlayerHealth: 18000, // +15% per player
+      baseDamage: 180,
+      baseSpeed: 1.0,
+      minHealth: 50000,
+      maxHealth: 200000,
+      arenaRadius: 50,
+    },
+    description: "Golem de glace qui punit l'immobilité — traverse l'arène, gèle et écrase. Cache-toi derrière les piliers.",
     color: "#7DD3FC",
     icon: "❄️",
-    disabled: true,
+    difficulty: 2,
   },
   voidTitan: {
     id: "voidTitan",
