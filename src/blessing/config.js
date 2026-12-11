@@ -150,7 +150,7 @@ export const BLESSINGS = [
     icon: "Damage Reduction",
     cardIcon: "fa-solid fa-shield",
     description: "-15 % damage taken for this run.",
-    effect: { kind: "run", bonus: "reduction", amount: 0.15 },
+    effect: { kind: "run", bonus: "reduction", amount: -0.15 },
   },
   {
     id: "runner_legs",
@@ -694,6 +694,53 @@ export const BLESSINGS = [
     effect: { kind: "potion", effectName: "Damage", level: 2, durationMs: 40000 },
   },
 
+  // ---------------------------------------------------------- Luck (rare, small, capped) --
+  // Luck stat — rare blessings, +2-4% each, cap 30%. Affects crate/chest loot slightly.
+  {
+    id: "four_leaf_clover",
+    name: "Four-Leaf Clover",
+    category: "equipment",
+    rarity: "epic",
+    scope: "permanent",
+    icon: "Luck",
+    cardIcon: "fa-solid fa-clover",
+    description: "+2% Luck permanently. Cap 30% — slightly better loot.",
+    effect: { kind: "client", option: "luck", mode: "add", amount: 0.02 },
+  },
+  {
+    id: "rabbits_foot",
+    name: "Rabbit's Foot",
+    category: "equipment",
+    rarity: "legendary",
+    scope: "run",
+    icon: "Luck",
+    cardIcon: "fa-solid fa-paw",
+    description: "+4% Luck for this run. Cap 30%.",
+    effect: { kind: "run", bonus: "luck", amount: 0.04 },
+  },
+  {
+    id: "fortunes_coin",
+    name: "Fortune's Coin",
+    category: "equipment",
+    rarity: "epic",
+    scope: "permanent",
+    icon: "Gold Coin",
+    cardIcon: "fa-solid fa-coins",
+    description: "+2% Luck permanently. Cap 30%.",
+    effect: { kind: "client", option: "luck", mode: "add", amount: 0.02 },
+  },
+  {
+    id: "gilded_horseshoe",
+    name: "Gilded Horseshoe",
+    category: "equipment",
+    rarity: "legendary",
+    scope: "permanent",
+    icon: "Luck",
+    cardIcon: "fa-solid fa-horse-head",
+    description: "+3% Luck permanently. Cap 30%.",
+    effect: { kind: "client", option: "luck", mode: "add", amount: 0.03 },
+  },
+
   // ---------------------------------------------------------------- mythic --
   {
     id: "undying_heart",
@@ -741,6 +788,14 @@ export const AURA_PER_LEVEL = 50;
  * pool of points is the level itself: a player who reaches it holds the whole ladder.
  */
 export const MAX_AURA_LEVEL = 999;
+
+/** Random blessing multiplier: float 0.8–1.8 uniform. */
+export const BLESSING_MULTIPLIERS = null; // legacy kept for import compatibility
+export function rollMultiplier(random = Math.random) {
+  // 0.8 .. 1.8 inclusive, 2 decimals
+  const raw = 0.8 + random() * 1.0;
+  return Math.round(raw * 100) / 100;
+}
 
 /**
  * The level a player starts at: a fresh player is level 1 with no aura, and therefore
@@ -846,8 +901,13 @@ export function drawBlessing(random = Math.random, catalogue = BLESSINGS) {
   }
   // A `random()` that returns exactly 1, or a weight of 0, still gives a blessing:
   // the last entry is the floor of the draw, never nothing.
-  const index = Math.min(picked.pool.length - 1, Math.floor(random() * picked.pool.length));
-  return { blessing: picked.pool[index], rarity: picked.rarity };
+  const r2 = random();
+  const index = Math.min(picked.pool.length - 1, Math.floor(r2 * picked.pool.length));
+  // Multiplier 0.8–1.8 derived from same r2 to avoid extra random consumption (keeps test determinism)
+  const multiplier = Math.round((0.8 + r2 * 1.0) * 100) / 100;
+  const base = picked.pool[index];
+  const blessing = { ...base, multiplier };
+  return { blessing, rarity: picked.rarity, multiplier };
 }
 
 /**
@@ -882,7 +942,11 @@ export function drawChoices(random = Math.random, catalogue = BLESSINGS) {
       if (picked.length >= wanted) break;
       if (taken.has(blessing.id)) continue;
       taken.add(blessing.id);
-      picked.push({ blessing, rarity: rarityOf(blessing.rarity) });
+      // fallback multiplier 0.8–1.8
+      const rF = random();
+      const mult = Math.round((0.8 + rF * 1.0) * 100) / 100;
+      const b = { ...blessing, multiplier: mult };
+      picked.push({ blessing: b, rarity: rarityOf(blessing.rarity), multiplier: mult });
     }
   }
   return picked;

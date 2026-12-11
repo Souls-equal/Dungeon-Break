@@ -18,6 +18,11 @@ function emptyStats() {
     timeTicks: 0,
     timeHardTicks: 0,
     timeHellTicks: 0,
+    // ── Boss ──
+    bossKills: 0,
+    bossKillsByType: {}, // bossId -> count
+    bossFlawless: 0, // victoires sans dégâts
+    bossMass: 0, // victoires à 5+ joueurs
   };
 }
 
@@ -61,6 +66,7 @@ export function createRanksService(options = {}) {
           if (parsed && typeof parsed === "object") {
             data.stats = { ...emptyStats(), ...(parsed.stats || {}) };
             data.stats.cratesByRarity = { ...(parsed.stats?.cratesByRarity || {}) };
+            data.stats.bossKillsByType = { ...(parsed.stats?.bossKillsByType || {}) };
             data.unlocked = { ...(parsed.unlocked || {}) };
             data.selected = parsed.selected ?? null;
           }
@@ -119,6 +125,18 @@ export function createRanksService(options = {}) {
       else if (u.type === "time") ok = (data.stats.timeTicks || 0) >= u.countTicks;
       else if (u.type === "timeHard") ok = (data.stats.timeHardTicks || 0) >= u.countTicks;
       else if (u.type === "timeHell") ok = (data.stats.timeHellTicks || 0) >= u.countTicks;
+      else if (u.type === "bossKills") ok = (data.stats.bossKills || 0) >= u.count;
+      else if (u.type === "bossFlawless") ok = (data.stats.bossFlawless || 0) >= u.count;
+      else if (u.type === "bossMass") ok = (data.stats.bossMass || 0) >= u.count;
+      else if (u.type === "bossTypeKills") {
+        const bid = u.bossId || u.boss || "";
+        const cur = (data.stats.bossKillsByType && data.stats.bossKillsByType[bid]) || 0;
+        ok = cur >= u.count;
+      } else if (u.type === "bossAllTypes") {
+        const byType = data.stats.bossKillsByType || {};
+        const distinct = Object.keys(byType).filter(k => (byType[k]||0) > 0).length;
+        ok = distinct >= u.count;
+      }
       if (ok) {
         data.unlocked[rank.id] = true;
         changed.push(rank);
@@ -166,6 +184,42 @@ export function createRanksService(options = {}) {
   function saveTime(playerId) {
     save(playerId);
     return checkUnlocks(playerId);
+  }
+
+  function recordBossKill(playerId, opts = {}) {
+    const data = ensure(playerId);
+    const bossId = opts.bossId ? String(opts.bossId) : null;
+    const participantCount = Number.isFinite(opts.participantCount) ? opts.participantCount : 0;
+    const tookDamage = !!opts.tookDamage;
+    const flawless = opts.flawless !== undefined ? !!opts.flawless : !tookDamage;
+    data.stats.bossKills = (data.stats.bossKills || 0) + 1;
+    if (bossId) {
+      if (!data.stats.bossKillsByType) data.stats.bossKillsByType = {};
+      data.stats.bossKillsByType[bossId] = (data.stats.bossKillsByType[bossId] || 0) + 1;
+    }
+    if (flawless) data.stats.bossFlawless = (data.stats.bossFlawless || 0) + 1;
+    if (participantCount >= 5) data.stats.bossMass = (data.stats.bossMass || 0) + 1;
+    save(playerId);
+    return checkUnlocks(playerId);
+  }
+
+  function recordBossDamage(playerId) {
+    // Mark player as having taken damage during current boss fight (for flawless)
+    // stored transiently in stats? Use in-memory set via data._bossDamaged
+    const data = ensure(playerId);
+    if (!data._bossDamaged) data._bossDamaged = new Set();
+    data._bossDamaged.add(String(playerId));
+  }
+
+  function hasTakenBossDamage(playerId) {
+    const data = ensure(playerId);
+    if (!data._bossDamaged) return false;
+    return data._bossDamaged.has(String(playerId));
+  }
+
+  function clearBossDamage(playerId) {
+    const data = ensure(playerId);
+    if (data._bossDamaged) data._bossDamaged.delete(String(playerId));
   }
 
   function getAvailableRanks(playerId) {
@@ -251,6 +305,10 @@ export function createRanksService(options = {}) {
     recordRoom,
     recordTime,
     saveTime,
+    recordBossKill,
+    recordBossDamage,
+    hasTakenBossDamage,
+    clearBossDamage,
     getAvailableRanks,
     getSelectedRank,
     getDisplayRank,

@@ -55,10 +55,13 @@ export function rollMessage(blessing, rarity) {
   const rawScope = scopeShortOf(blessing);
   const displayScope = rawScope === "TIMED" ? "TEMP" : rawScope;
   const scopeInfo = SCOPES.find(s => s.short === rawScope) || { textColour: "#ffffff" };
+  const mult = multOf(blessing);
+  const multPart = hasMult(mult) ? [{ str: ` ×${fmtMult(mult)}`, style: { color: "#FFD700", fontWeight: "bold" } }] : [];
   return [
     { str: `[${displayScope}] `, style: { color: scopeInfo.textColour, fontWeight: "bold" } },
     "Blessing: ",
     ...nameText(blessing, rarity),
+    ...multPart,
     " — ",
     ...tagText(blessing, rarity),
   ];
@@ -80,9 +83,14 @@ export function oddsOfTable() {
  */
 export function cardFor(blessing, rarity) {
   const category = categoryOf(blessing.category);
+  const mult = multOf(blessing);
+  const effDesc = effectDescription(blessing);
+  const multNote = hasMult(mult) ? ` (×${fmtMult(mult)})` : "";
+  // Keep original description for test compatibility, plus scaled effect
+  const descLine = hasMult(mult) ? `${blessing.description}${multNote} — ${effDesc}` : blessing.description;
   return {
     icon: blessing.cardIcon,
-    text: `${blessing.name}\n[${(() => { const s = scopeShortOf(blessing); return s === "TIMED" ? "TEMP" : s; })()}] ${rarity.label} · ${scopeLabelOf(blessing)} · ${category ? category.label : "Unknown"}\n${blessing.description}`,
+    text: `${blessing.name}\n[${(() => { const s = scopeShortOf(blessing); return s === "TIMED" ? "TEMP" : s; })()}] ${rarity.label} · ${scopeLabelOf(blessing)} · ${category ? category.label : "Unknown"}${multNote}\n${descLine}`,
     opts: {
       duration: 6,
       color: rgbOf(rarity.colour),
@@ -133,6 +141,10 @@ export function imageOf(categoryId) {
   return map[categoryId] || "Beacon";
 }
 
+function multOf(b) { const m = b && b.multiplier; return Number.isFinite(m) && m > 0 ? m : 1; }
+function fmtMult(m) { const v = Math.round(Number(m) * 100) / 100; let s = String(v); if (s.includes(".")) s = s.replace(/\.?0+$/,""); return s; }
+function hasMult(m) { return Number.isFinite(m) && Math.abs(m - 1) > 0.005; }
+
 // ---- Gain/Loose helpers for description (no +/-) ----
 function formatEffectAmount(option, amount) {
   // Human-readable label for client options
@@ -165,14 +177,16 @@ function formatEffectAmount(option, amount) {
   return amount > 0 ? `Gain ${pct} ${label}` : `Loose ${pct} ${label}`;
 }
 
-function describeClientEffect(effect) {
+function describeClientEffect(effect, mult = 1) {
   if (!effect || !effect.option) return null;
   if (effect.mode === "set") return formatEffectAmount(effect.option, effect.value ? 1 : -1);
-  const main = formatEffectAmount(effect.option, effect.amount);
+  const amt = Number.isFinite(effect.amount) ? effect.amount * mult : effect.amount;
+  const main = formatEffectAmount(effect.option, amt);
   if (effect.second) {
-    const sec = effect.second.option ? formatEffectAmount(effect.second.option, effect.second.amount ?? effect.second.value) : null;
+    const secAmt = Number.isFinite(effect.second.amount) ? effect.second.amount * mult : effect.second.amount;
+    const secEff = { ...effect.second, amount: secAmt };
+    const sec = secEff.option ? formatEffectAmount(secEff.option, secEff.amount ?? secEff.value) : null;
     if (sec) {
-      // Tradeoff: always line-break before Loose for readable shop tile
       if (sec.startsWith("Loose")) return `${main}\n${sec}`;
       return `${main} ${sec}`;
     }
@@ -180,43 +194,45 @@ function describeClientEffect(effect) {
   return main;
 }
 
-function describeRunBonus(effect) {
+function describeRunBonus(effect, mult = 1) {
   const map = { damage: "damage", reduction: "resistance", speed: "speed", maxHealth: "max health" };
   const label = map[effect.bonus] || effect.bonus;
-  const abs = Math.abs(effect.amount);
+  const amt = Number.isFinite(effect.amount) ? effect.amount * mult : effect.amount;
+  const abs = Math.abs(amt);
   const pct = effect.bonus === "maxHealth" ? `${abs}` : `${Math.round(abs * 100)}%`;
-  return effect.amount > 0 ? `Gain ${pct} ${label}` : `Loose ${pct} ${label}`;
+  if (effect.bonus === "reduction") return amt < 0 ? `Gain ${pct} ${label}` : `Loose ${pct} ${label}`;
+  return amt > 0 ? `Gain ${pct} ${label}` : `Loose ${pct} ${label}`;
 }
 
-function describePotionEffect(effect) {
+function describePotionEffect(effect, mult = 1) {
   if (!effect) return null;
   const name = effect.effectName || "effect";
-  const lvl = effect.level > 1 ? ` ${effect.level}` : "";
-  // Loose not used for potions (all positive), but handle negative level? always Gain
+  const lvlRaw = Number.isFinite(effect.level) ? effect.level * mult : effect.level;
+  const lvl = lvlRaw > 1 ? ` ${Math.max(1, Math.floor(lvlRaw))}` : "";
   return `Gain ${name}${lvl}`;
 }
 
 export function effectDescription(blessing) {
   const eff = blessing.effect;
+  const mult = multOf(blessing);
   if (!eff) return blessing.description || "";
   if (eff.kind === "client") {
     const parts = [];
-    const primary = describeClientEffect(eff);
+    const primary = describeClientEffect(eff, mult);
     if (primary) parts.push(primary);
     const out = parts.join(" ") || blessing.description;
-    // Ensure any remaining " Loose" is split onto new line (shop tile readability)
     return out.replace(/ Loose/g, "\nLoose");
   }
   if (eff.kind === "run") {
-    return describeRunBonus(eff);
+    return describeRunBonus(eff, mult);
   }
   if (eff.kind === "potion") {
-    // timed vs run potion
     if (Number.isFinite(eff.durationMs)) {
-      const secs = Math.round(eff.durationMs / 1000);
-      return `${describePotionEffect(eff)} for ${secs}s`;
+      const dur = eff.durationMs * mult;
+      const secs = Math.round(Math.min(120000, Math.max(30000, dur)) / 1000);
+      return `${describePotionEffect(eff, mult)} for ${secs}s`;
     }
-    return describePotionEffect(eff);
+    return describePotionEffect(eff, mult);
   }
   return blessing.description;
 }
@@ -243,7 +259,9 @@ export function choiceTile(draw, position) {
   const scopeInfo = SCOPES.find(s => s.short === rawScope) || { textColour: "#ffffff" };
   const scopeColor = scopeInfo ? scopeInfo.textColour : "#ffffff";
   const rawEffect = effectDescription(blessing);
-  const effectStr = rawEffect.replace(/ Loose/g, "\nLoose");
+  let effectStr = rawEffect.replace(/ Loose/g, "\nLoose");
+  const mult = multOf(blessing);
+  if (hasMult(mult)) effectStr += ` (×${fmtMult(mult)})`;
   return {
     image: imageForBlessing(blessing, rarity),
     customTitle: blessing.name,

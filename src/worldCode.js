@@ -64,6 +64,8 @@ import { QUEST_NPC_POS } from "./quest/config.js";
 import { onDamaged as onArmorDamaged, onDealingDamage as onArmorDealingDamage, onMobKilled as onArmorMobKilled, tick as tickArmors, forgetPlayer as forgetArmorAbility, getTemporaryDefense as armorTempDefense, refreshArmorDescriptions, getArmorLevel as getArmorLevelForHeat } from "./armor/service.js";
 import { shouldRunTutorial, onTutorialJoin, onTutorialCrateOpened, onTutorialDungeonEntered, tickTutorialHighlight } from "./tutorial/service.js";
 import { refreshPassShop, initPassForPlayer, onPassBought, forgetPass } from "./pass/service.js";
+import { createBossService } from "./boss/service.js";
+import { BOSS_CONFIG, isOnBossPlatform } from "./boss/config.js";
 const OWNER_NAME = "K4miNoK4mi";
 function getOwnerId() {
   if (typeof api.getPlayerId === "function") {
@@ -672,11 +674,21 @@ function onPadStop(playerId, x, y, z, difficulty) {
 }
 
 onBlockStandStart = (playerId, x, y, z, blockName) => {
+  try { if (boss() && boss().handleBlockStand(playerId, x, y, z, blockName)) return; } catch(_){}
   onPadStart(playerId, x, y, z, difficultyForPadBlock(blockName));
 };
 
 onBlockStandStop = (playerId, x, y, z, blockName) => {
   onPadStop(playerId, x, y, z, difficultyForPadBlock(blockName));
+};
+
+onUiRequestResponded = (playerId, uiRequestId, response) => {
+  try { if (boss() && boss().handleUiResponse(playerId, uiRequestId, response)) return; } catch(_){}
+};
+
+// Bloxd may use different name for UI popup response
+onPlayerRespondedToUiRequest = (playerId, uiRequestId, response) => {
+  try { if (boss() && boss().handleUiResponse(playerId, uiRequestId, response)) return; } catch(_){}
 };
 
 // ------------------------------------------------------------------ debug --
@@ -1069,6 +1081,22 @@ function handleRankUnlocks(playerId, newly) {
   refreshRanksShop(playerId);
 }
 let rankTickCounter = 0;
+
+// ------------------------------- boss ------------------------------------
+let bossService = null;
+function boss() {
+  if (!bossService) {
+    bossService = createBossService({
+      api,
+      isInDungeon: (pid) => { try { return service().inDungeon(pid); } catch(_) { return false; } },
+      teleportToSpawn: (pid) => { try { service().teleportToSpawn(pid); } catch(e){ reportErrorToOwner(e); } try { spawnMode.set(String(pid), true); } catch(_){} try { ensureSurvivalGamemode(pid); } catch(_){} try { applyMusic(pid); } catch(_){} },
+      getSpawnPosition: () => LOBBY_POSITION,
+    });
+  }
+  return bossService;
+}
+// expose ranks + boss for boss service (flawless tracking)
+try { globalThis.ranks = ranks; globalThis.__RANKS__ = ranks; globalThis.__refreshRanksShop = refreshRanksShop; } catch(_){}
 
 /**
  * The key an account is held under **for this session**.
@@ -1922,6 +1950,7 @@ tick = () => {
   try { tickLavaDamage(); } catch(e) { reportErrorToOwner(e); }
   try { tickTutorialHighlight(api); } catch(e) { reportErrorToOwner(e); }
   try { onQuestTick(api); } catch(e) { reportErrorToOwner(e); }
+  try { boss().tick(); } catch(e) { reportErrorToOwner(e); }
   // ranks time tracking
   try {
     rankTickCounter++;
@@ -1959,6 +1988,7 @@ onPlayerJoin = (playerId) => {
   // ranks load + visuals
   try { ranks().load(playerId); } catch(e) { reportErrorToOwner(e); }
   try { ranks().checkUnlocks(playerId); } catch(e) { reportErrorToOwner(e); }
+  try { boss().handlePlayerJoin(playerId); } catch(e) { reportErrorToOwner(e); }
   // **A join is a new run**: aura back to 0, points back to 0, no offer, no history.
   // Nothing is read from a database, because nothing was ever written to one.
   resetPlayerProgress(playerId);
@@ -2083,6 +2113,7 @@ onPlayerLeave = (playerId) => {
     showPoints(playerId, 0);
   } catch(e) { reportErrorToOwner(e); }
   try { ranks().forget(playerId); } catch(e) { reportErrorToOwner(e); }
+  try { boss().handlePlayerLeave(playerId); } catch(e) { reportErrorToOwner(e); }
   try { onQuestPlayerLeave(api, playerId); } catch(e) { reportErrorToOwner(e); }
 };
 
@@ -2209,6 +2240,8 @@ onPlayerKilledMob = (playerId, mobId) => {
     const newly = ranks().recordKill(playerId);
     if (newly && newly.length) handleRankUnlocks(playerId, newly);
   } catch(e) { reportErrorToOwner(e); }
+  // Boss: check if killed mob is a boss
+  try { if (boss().handleMobKilled(playerId, mobId)) { /* boss handled */ } } catch(e) { reportErrorToOwner(e); }
 };
 
 /**
@@ -2328,6 +2361,17 @@ onPlayerDamagingMob = (playerId, mobId, damageDealt, ...rest) => {
 };
 
 onMobDamagingPlayer = (mobId, playerId, damageDealt, ...rest) => {
+  // Boss flawless tracking: mark damaged if attacker is boss mob
+  try {
+    if (boss() && boss().isBossActive && boss().isBossActive()) {
+      const bFight = boss().getFight ? boss().getFight() : null;
+      const bId = bFight && bFight.getBossMobId ? bFight.getBossMobId() : null;
+      if (bId && String(bId) === String(mobId)) {
+        try { boss().markBossDamage(playerId); } catch(_){}
+        try { if (typeof globalThis.markBossDamage === "function") globalThis.markBossDamage(playerId); } catch(_){}
+      }
+    }
+  } catch(_){}
   try { if (Number.isFinite(Number(damageDealt)) && Number(damageDealt)>0) track((Number.isFinite(Number(playerId)) ? playerId : mobId), "combat", "damage_taken", { numericValue: Number(damageDealt) }); } catch(_){}
   try { if (Number.isFinite(Number(damageDealt)) && Number(damageDealt)>0) { const _pid = (Number.isFinite(Number(playerId)) ? playerId : mobId); onQuestDamageTaken(api, _pid, Number(damageDealt)); } } catch(e){ reportErrorToOwner(e); }
   let scaled = undefined;

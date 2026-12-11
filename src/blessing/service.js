@@ -25,7 +25,6 @@
  */
 
 import { BLESSINGS, drawChoices, pointsLeft, rarityOf } from "./config.js";
-import { track } from "../utils/analytics.js";
 
 
 /** How many chosen blessings the shop keeps for its history. */
@@ -100,7 +99,7 @@ export function createBlessingService(options = {}) {
     if (choices.length === 0) return null;
     account.offer = choices;
     account.reserved += 1;
-    try { track(playerKey, "blessing", "roll"); } catch(_){}
+
     return account.offer.slice();
   }
 
@@ -133,7 +132,7 @@ export function createBlessingService(options = {}) {
       scope: chosen.blessing.scope,
     });
     account.history = account.history.slice(0, HISTORY_LIMIT);
-    try { track(playerKey, "blessing", "pick", { gameCategoryId: chosen.blessing.id }); } catch(_){}
+
     return {
       blessing: chosen.blessing,
       rarity: chosen.rarity,
@@ -157,7 +156,7 @@ export function createBlessingService(options = {}) {
       if (!same) break;
     } while (tries < 5);
     account.offer = choices;
-    try { track(playerKey, "blessing", "reroll"); } catch(_){}
+
     return account.offer.slice();
   }
 
@@ -184,11 +183,14 @@ export function createBlessingService(options = {}) {
     return { ...holdingOf(playerKey).permanent };
   }
 
-  /** Records a permanent blessing: one more copy, and the new counts. */
+  /** Records a permanent blessing: one more copy, and the new counts (multiplied float). */
   function addPermanent(playerKey, blessing) {
     const holding = holdingOf(playerKey);
+    const raw = blessing && blessing.multiplier;
+    const mult = Number.isFinite(raw) && raw > 0 ? Math.round(Number(raw) * 100) / 100 : 1;
     holding.permanent = { ...holding.permanent };
-    holding.permanent[blessing.id] = (holding.permanent[blessing.id] || 0) + 1;
+    const cur = Number(holding.permanent[blessing.id] || 0);
+    holding.permanent[blessing.id] = Math.round((cur + mult) * 100) / 100;
     return { ...holding.permanent };
   }
 
