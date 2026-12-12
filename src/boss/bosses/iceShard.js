@@ -7,18 +7,19 @@
  *  - Contact damage: 180 (4% of 4500 HP)
  *  - Speed: 1.0 (catchable by sprinting)
  *
- * Kit prévu (base only — impl détaillée à venir):
+ * Kit:
  * 1. Ice Dash — 12s — charges 20 blocks toward top DPS, 220 dmg + slow 30% 2s
  * 2. Iceball — 8s — projectile 10 blocks/s, freeze 5s (attacks still possible)
  * 3. Ice Smash — 18s if <6 blocks — jump AoE 4 blocks, 250 center / 120 edge, frozen ground 4s
  *
- * Cette base implémente lifecycle + déplacements + annonces visibles,
- * sans les dégâts finaux. Les telegraphs réutilisent les FX existants.
+ * Visuals: mesh telegraphs (ice corridor/circle/ring) + ice particles + impact/damage.
  */
 
 import { BossBase } from "./base.js";
 import { setTimeout as scheduleTimeout } from "../../utils/scheduler.js";
 import { BOSS_CONFIG } from "../config.js";
+import { spawnIceDashTelegraph, spawnIceballTelegraph, spawnIceSmashTelegraph, clearTelegraphMeshes } from "../meshTelegraph.js";
+import { iceDashTelegraphFX, iceDashTrailFX, iceDashImpactFX, iceballChargeFX, iceballTelegraphFX, iceballImpactFX, iceSmashTelegraphFX, iceSmashImpactFX } from "../fxParticles.js";
 const CI={ gold:"#FFD700", white:"#FFFFFF", gray:"#AAAAAA", dark:"#777777", red:"#FF3B30", aqua:"#55FFFF", ice:"#7DD3FC", ice2:"#38BDF8", iceDeep:"#0EA5E9", pale:"#E0F2FE", blue:"#3B82F6" };
 const seg=(str,col,extra={})=>({str, style:{color:col, ...extra}});
 const b=(str,col)=>seg(str,col,{fontWeight:"bold"});
@@ -33,12 +34,12 @@ export class IceShard extends BossBase {
   constructor(opts) {
     super(opts);
     this.phase = 1;
-    this.nextDashTick = 160;   // 8s initial, puis 12s
-    this.nextIceballTick = 100; // 5s initial, puis 8s
-    this.nextSmashTick = 220;  // 11s initial, puis 18s
-    this.dashCooldown = 240;    // 12s
-    this.iceballCooldown = 160; // 8s
-    this.smashCooldown = 360;   // 18s
+    this.nextDashTick = 160;
+    this.nextIceballTick = 100;
+    this.nextSmashTick = 220;
+    this.dashCooldown = 240;
+    this.iceballCooldown = 160;
+    this.smashCooldown = 360;
     this.isCasting = false;
     this.castEndTick = 0;
     this.castType = null;
@@ -47,6 +48,13 @@ export class IceShard extends BossBase {
     this._nextBarTick = 0;
     this._lastBarStr = "";
     this._lastBarPlayers = "";
+    this.activeMeshIds = [];
+    this._pulse = 0;
+    this._dashDir = null;
+    this._dashTargetId = null;
+    this._iceballPos = null;
+    this._iceballTargetId = null;
+    this._smashPos = null;
   }
 
   _flying(playerIds, text, color = "#FFFFFF", lifetimeMs = 1800) {
@@ -75,7 +83,6 @@ export class IceShard extends BossBase {
 
   _ensureCombatSpeed() {
     if (!this.mobId) return;
-    // Ice is slightly faster than Golem — 1.0 base, P2 1.05, P3 1.12
     let walk = 6.4, run = 8.0;
     if (this.phase === 2) { walk = 6.9; run = 8.6; }
     else if (this.phase === 3) { walk = 7.4; run = 9.2; }
@@ -112,6 +119,29 @@ export class IceShard extends BossBase {
       }
       return best;
     } catch(_){ return null; }
+  }
+
+  _pickTopDpsTarget() {
+    // For now closest = top DPS; future: track damageDealt per player
+    return this._pickClosestTarget();
+  }
+
+  _faceTarget(targetPos) {
+    if (!this.mobId || !targetPos) return null;
+    try {
+      const bpos = this.getBossPos();
+      const dx = targetPos[0] - bpos[0];
+      const dz = targetPos[2] - bpos[2];
+      const len = Math.sqrt(dx*dx + dz*dz);
+      if (len < 0.01) return [0,0,1];
+      const nx = dx / len, nz = dz / len;
+      let yaw = Math.atan2(dx, dz);
+      if (yaw < 0) yaw += Math.PI * 2;
+      try { if (typeof this.api.setEntityHeading === "function") this.api.setEntityHeading(this.mobId, yaw); } catch(_){}
+      try { if (typeof this.api.setEntityRotation === "function") this.api.setEntityRotation(this.mobId, 0, yaw, 0); } catch(_){}
+      try { if (typeof this.api.setMobSetting === "function") { this.api.setMobSetting(this.mobId, "yaw", yaw * 180 / Math.PI); } } catch(_){}
+      return [nx, 0, nz];
+    } catch(_) { return null; }
   }
 
   _updateMovement() {
@@ -215,7 +245,8 @@ export class IceShard extends BossBase {
     this.nextIceballTick=this.fight.fightTick + 100;
     this.nextSmashTick=this.fight.fightTick + 220;
     this._lastTarget=null; this._nextMoveTick=this.fight.fightTick + 10;
-    this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr="";
+    this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr=""; this.activeMeshIds=[];
+    this._pulse=0; this._dashDir=null; this._dashTargetId=null; this._iceballPos=null; this._smashPos=null;
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
       try{ this._flying(pid, [ic("fa-solid fa-snowflake",CI.ice), b(" ",CI.ice), b("Ice Shard",CI.ice), seg(" awakens",CI.white), seg(" !  ",CI.gold), seg("DODGE ",CI.white), b("ice",CI.pale), seg(" — keep ",CI.white), b("moving",CI.aqua), seg(" ! ",CI.gold), ic("fa-solid fa-snowflake",CI.gold)], 3000); }catch(_){}
@@ -237,14 +268,24 @@ export class IceShard extends BossBase {
     this._updateHealthBar();
     this._checkPhaseTransition();
     if(this.isCasting){
+      this._pulse++;
+      // telegraph pulse FX
+      if(this.castType==="dash" && this._pulse % 6 === 0){
+        try{ if(this._dashDir) iceDashTelegraphFX(this.api, this.getBossPos(), this._iceballPos || this.getBossPos()); }catch(_){}
+      }
+      if(this.castType==="iceball" && this._pulse % 8 === 0){
+        try{ if(this._iceballPos) iceballTelegraphFX(this.api, this._iceballPos); }catch(_){}
+      }
+      if(this.castType==="smash" && this._pulse % 7 === 0){
+        try{ iceSmashTelegraphFX(this.api, this.getBossPos()); }catch(_){}
+      }
       if(t >= this.castEndTick){
         this.executeCast();
-        this.isCasting=false; this.castType=null;
+        this.isCasting=false; this.castType=null; this._pulse=0;
         this._releaseBoss();
       } else return;
     }
     this._updateMovement();
-    // Base only — attaques placeholder (messages +sons), dégâts réels en V2
     const dashCd = this.phase===3?180 : this.phase===2?200 : this.dashCooldown;
     const ballCd = this.phase===3?120 : this.phase===2?140 : this.iceballCooldown;
     const smashCd= this.phase===3?280 : this.phase===2?320 : this.smashCooldown;
@@ -265,41 +306,174 @@ export class IceShard extends BossBase {
   }
   getBossPos(){ try{ const p=this.api.getPosition(this.mobId); if(p && p.length>=3) return p; }catch(_){} return BOSS_CONFIG.arena.bossSpawn; }
 
-  // ── Abilities (base — annonces + telegraphs légers) ──
+  // ── Abilities ────────────────────────────────────────────────
   startDash(){
     if(this.isCasting) return;
-    this.isCasting=true; this.castType="dash"; this.castEndTick=this.fight.fightTick + 18; // 0.9s telegraph
+    this.isCasting=true; this.castType="dash"; this.castEndTick=this.fight.fightTick + 18; this._pulse=0;
+    const bossPos=this.getBossPos();
+    const targetId=this._pickTopDpsTarget();
+    this._dashTargetId=targetId;
+    let targetPos=null;
+    try{ if(targetId) targetPos=this.api.getPosition(targetId); }catch(_){}
+    if(!targetPos) targetPos=[bossPos[0]+12, bossPos[1], bossPos[2]];
+    // direction & face
+    let dir=null;
+    try{ dir=this._faceTarget(targetPos); }catch(_){}
+    if(!dir){ const dx=targetPos[0]-bossPos[0], dz=targetPos[2]-bossPos[2]; const len=Math.hypot(dx,dz)||1; dir=[dx/len,0,dz/len]; }
+    this._dashDir=dir;
+    this._iceballPos=[bossPos[0]+dir[0]*12, bossPos[1], bossPos[2]+dir[2]*12];
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-snowflake",CI.ice2), b(" ",CI.ice2), b("ICE DASH",CI.ice2), seg(" ! ",CI.pale), ic("fa-solid fa-snowflake",CI.pale)], 1400);
     for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.ice2), b(" ",CI.ice2), b("DASH",CI.ice2), seg(": ",CI.gray), b("Blue trail",CI.blue), seg(" incoming — ",CI.white), b("sidestep",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.glass.break",0.9,1.3);}catch(_){} try{ this.api.playSound(pid,"entity.ender_dragon.growl",0.8,0.8);}catch(_){} }
     this._rootBoss();
-    // TODO V2: dash vers top DPS (20 blocs), 220 dmg + slow. Pour l'instant: telegraph visuel seul.
+    try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
+    try{ const ids=spawnIceDashTelegraph(this.api, bossPos, dir); if(ids&&ids.length) this.activeMeshIds.push(...ids); }catch(_){}
+    try{ iceDashTelegraphFX(this.api, bossPos, this._iceballPos); }catch(_){}
   }
+
   startIceball(){
     if(this.isCasting) return;
-    this.isCasting=true; this.castType="iceball"; this.castEndTick=this.fight.fightTick + 20; // 1s
+    this.isCasting=true; this.castType="iceball"; this.castEndTick=this.fight.fightTick + 20; this._pulse=0;
     const players=this.fight.getArenaPlayerIds();
+    const targetId=players[Math.floor(Math.random()*Math.max(1,players.length))] || this._pickClosestTarget();
+    this._iceballTargetId=targetId;
+    let targetPos=null;
+    try{ if(targetId) targetPos=this.api.getPosition(targetId); }catch(_){}
+    if(!targetPos) targetPos=[...this.getBossPos()];
+    // floor pos for telegraph
+    this._iceballPos=[targetPos[0], this.getBossPos()[1], targetPos[2]];
+    // face
+    try{ this._faceTarget(targetPos); }catch(_){}
     this._flying(players, [ic("Frozen",CI.ice), seg(" ",CI.ice), b("ICEBALL",CI.ice), seg(" !  Dodge or ",CI.white), b("freeze",CI.pale), seg(" ! ",CI.gold), ic("Frozen",CI.gold)], 1400);
     for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.ice), b(" ",CI.ice), b("ICEBALL",CI.ice), seg(": ",CI.gray), seg("Incoming ",CI.white), b("freeze",CI.pale), seg(" — ",CI.gray), b("dodge",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.snow.break",1,1.0);}catch(_){} try{ this.api.playSound(pid,"entity.snow_golem.shoot",1,0.9);}catch(_){} }
     this._rootBoss();
+    try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
+    try{ const ids=spawnIceballTelegraph(this.api, this._iceballPos); if(ids&&ids.length) this.activeMeshIds.push(...ids); }catch(_){}
+    try{ iceballChargeFX(this.api, this.getBossPos()); }catch(_){}
+    try{ iceballTelegraphFX(this.api, this._iceballPos); }catch(_){}
   }
+
   startSmash(){
     if(this.isCasting) return;
-    this.isCasting=true; this.castType="smash"; this.castEndTick=this.fight.fightTick + 24; // 1.2s (shadow)
+    // Smash only if someone within 10 blocks, else skip to dash/iceball
+    const bossPos=this.getBossPos();
+    let hasClose=false;
+    try{ const ids=this.fight.getArenaPlayerIds(); for(const pid of ids){ const pp=this.api.getPosition(pid); if(!pp) continue; const dx=pp[0]-bossPos[0], dz=pp[2]-bossPos[2]; if(dx*dx+dz*dz <= 100) { hasClose=true; break; } } }catch(_){}
+    if(!hasClose && this.fight.fightTick < this.nextSmashTick+40) return;
+    this.isCasting=true; this.castType="smash"; this.castEndTick=this.fight.fightTick + 24; this._pulse=0;
+    this._smashPos=[...bossPos];
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-fire",CI.pale), seg(" ",CI.pale), b("ICE SMASH",CI.pale), seg(" !  Leave ",CI.white), b("WHITE",CI.white), seg(" ring",CI.white), seg(" ! ",CI.gold), ic("fa-solid fa-fire",CI.gold)], 1500);
     for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.pale), b(" ",CI.pale), b("SMASH",CI.pale), seg(": ",CI.gray), b("White ring",CI.white), seg(" closing — ",CI.white), b("run out",CI.ice2), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.anvil.land",0.8,1.2);}catch(_){} try{ this.api.playSound(pid,"entity.iron_golem.attack",0.8,0.7);}catch(_){} }
     this._rootBoss();
+    try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
+    try{ const ids=spawnIceSmashTelegraph(this.api, bossPos); if(ids&&ids.length) this.activeMeshIds.push(...ids); }catch(_){}
+    try{ iceSmashTelegraphFX(this.api, bossPos); }catch(_){}
   }
 
   executeCast(){
-    // Base: pas de dégâts — V2 appliquera dégâts + FX
-    // On libère juste le boss et on joue un son d'impact
     const players=this.fight.getArenaPlayerIds();
-    for(const pid of players){ try{ this.api.playSound(pid,"block.glass.break",0.6,0.9);}catch(_){} }
+    try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
+    if(this.castType==="dash"){
+      const bossPos=this.getBossPos();
+      const dir=this._dashDir || [0,0,1];
+      const endPos=this._iceballPos || [bossPos[0]+dir[0]*18, bossPos[1], bossPos[2]+dir[2]*18];
+      // dash trail + impact
+      try{ iceDashImpactFX(this.api, endPos); }catch(_){}
+      // teleport boss forward for visual dash (or apply impulse)
+      try{ this.api.setPosition(this.mobId, [endPos[0], bossPos[1], endPos[2]]); }catch(_){ try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(this.mobId, dir[0]*2.0, 0.1, dir[2]*2.0); }catch(_){} }
+      // damage along corridor: 20 blocks, width 1.6
+      const dmg = this.phase===3?260 : this.phase===2?240 : 220;
+      for(const pid of players){
+        try{
+          const pp=this.api.getPosition(pid); if(!pp) continue;
+          const vx=pp[0]-bossPos[0], vz=pp[2]-bossPos[2];
+          const dot=vx*dir[0]+vz*dir[2];
+          if(dot < -1 || dot > 20) continue;
+          const perpX=-dir[2], perpZ=dir[0];
+          const lat=Math.abs(vx*perpX+vz*perpZ);
+          if(lat > 1.6) continue;
+          this.dealDamageTo(pid, dmg);
+          // slow 30% 2s via speedMultiplier client option
+          try{
+            if(typeof this.api.setClientOption==="function"){
+              this.api.setClientOption(pid, "speedMultiplier", 0.7);
+              scheduleTimeout(()=>{ try{ this.api.setClientOption(pid, "speedMultiplier", 1.0); }catch(_){} }, 40);
+            }
+          }catch(_){}
+          try{ this._flying(pid, `-${dmg} SLOW`, "#38BDF8", 700); }catch(_){}
+          try{ this.api.playSound(pid, "block.glass.break", 0.9, 0.9); }catch(_){}
+        }catch(_){}
+      }
+      // trail particles along path
+      for(let t=0; t<1; t+=0.25){
+        const x=bossPos[0]+dir[0]*6*t, z=bossPos[2]+dir[2]*6*t;
+        try{ iceDashTrailFX(this.api, [x, bossPos[1]+0.3, z]); }catch(_){}
+      }
+      this._dashDir=null; this._dashTargetId=null; this._iceballPos=null;
+    } else if(this.castType==="iceball"){
+      const impactPos=this._iceballPos || this.getBossPos();
+      try{ iceballImpactFX(this.api, impactPos); }catch(_){}
+      const dmg = this.phase===3?180 : this.phase===2?160 : 140;
+      for(const pid of players){
+        try{ this._flying(pid, `-${dmg} FREEZE`, "#7DD3FC", 700); }catch(_){}
+      }
+      for(const pid of players){
+        try{
+          const pp=this.api.getPosition(pid); if(!pp) continue;
+          const dx=pp[0]-impactPos[0], dz=pp[2]-impactPos[2];
+          if(dx*dx+dz*dz > 2.4*2.4) continue;
+          this.dealDamageTo(pid, dmg);
+          // freeze 5s: heavy slow + flying message
+          try{
+            if(typeof this.api.setClientOption==="function"){
+              this.api.setClientOption(pid, "speedMultiplier", 0.45);
+              this.api.setClientOption(pid, "middleTextLower", [{str:"FROZEN!", style:{color:"#7DD3FC", fontWeight:"bold"}}]);
+              scheduleTimeout(()=>{ try{ this.api.setClientOption(pid, "speedMultiplier", 1.0); this.api.setClientOption(pid, "middleTextLower", []);}catch(_){} }, 100);
+            }
+          }catch(_){}
+          try{ this.api.playSound(pid, "block.glass.break", 1, 0.7); }catch(_){}
+        }catch(_){}
+      }
+      // also freeze anyone still standing in circle gets extra frost particles
+      try{ iceSmashTelegraphFX(this.api, impactPos); }catch(_){}
+      this._iceballPos=null; this._iceballTargetId=null;
+    } else if(this.castType==="smash"){
+      const center=this._smashPos || this.getBossPos();
+      try{ iceSmashImpactFX(this.api, center); }catch(_){}
+      for(const pid of players) try{ this.api.playSound(pid, "block.glass.break", 0.8, 1.0);}catch(_){}
+      for(const pid of players){
+        try{
+          const pp=this.api.getPosition(pid); if(!pp) continue;
+          const dx=pp[0]-center[0], dz=pp[2]-center[2];
+          const dist=Math.hypot(dx,dz);
+          if(dist > 6) continue;
+          const dmg = dist <= 3 ? (this.phase===3?300 : this.phase===2?270 : 250) : (this.phase===3?150 : this.phase===2?135 : 120);
+          this.dealDamageTo(pid, dmg);
+          try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid, dx*0.08, 0.45, dz*0.08); }catch(_){}
+          try{ this._flying(pid, `-${dmg}`, "#E0F2FE", 700); }catch(_){}
+          // frozen ground visual lingering 4s via extra particles
+          if(dist <= 4){
+            try{ iceSmashTelegraphFX(this.api, [pp[0], this.getBossPos()[1]+0.1, pp[2]]); }catch(_){}
+          }
+        }catch(_){}
+      }
+      // lingering frozen ground pulse every 20 ticks for 4s
+      let ticksLeft=80;
+      const frozenPulse = () => {
+        if(ticksLeft<=0) return;
+        ticksLeft-=20;
+        try{ iceSmashTelegraphFX(this.api, center); }catch(_){}
+        try{ scheduleTimeout(frozenPulse, 20); }catch(_){}
+      };
+      try{ scheduleTimeout(frozenPulse, 20); }catch(_){}
+      this._smashPos=null;
+    } else {
+      for(const pid of players){ try{ this.api.playSound(pid,"block.glass.break",0.6,0.9);}catch(_){} }
+    }
   }
 
   getBossDirection(){
@@ -328,13 +502,14 @@ export class IceShard extends BossBase {
 
   onDeath(killerId){
     this._clearHealthBar();
+    try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
       try{ this._flying(pid,"Ice Shard shattered!", "#7DD3FC", 2000); }catch(_){}
       try{ this.api.playSound(pid,"block.glass.break",1,1.2);}catch(_){}
       try{ this.api.playSound(pid,"entity.wither.death",1,0.9);}catch(_){}
     }
+    try{ iceSmashImpactFX(this.api, this.getBossPos()); }catch(_){}
   }
-  onDespawn(){ this._clearHealthBar(); try{ this._safeSetAi("idle",null,{});}catch(_){} }
+  onDespawn(){ this._clearHealthBar(); try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){} try{ this._safeSetAi("idle",null,{});}catch(_){} }
 }
-// re-merge 2026-12-09T12:53:06Z
