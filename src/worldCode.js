@@ -1536,15 +1536,62 @@ try {
   };
 } catch(_){}
 
+const NUMERIC_CLIENT_OPTIONS = new Set([
+  "secsToRespawn",
+  "auraPerLevel",
+  "maxAuraLevel",
+  "maxHealth",
+  "receivingDamageMultiplier",
+  "dealingDamageMultiplier",
+  "speedMultiplier",
+  "healthRegenAmount",
+  "runningSpeed",
+  "walkingSpeed",
+  "gravityMultiplier",
+  "jumpAmount",
+  "bounciness",
+  "airAccScale",
+  "airFrictionScale",
+  "groundFrictionScale",
+  "blockReach",
+]);
+
 function stripInvalidClientOptions(opts) {
   if (!opts || typeof opts !== "object") return opts;
+  let out = opts;
   // `luck` is NOT a Bloxd client option (https://bloxd.io/docs/client-options) — sending it
   // makes the whole setClientOptions call fail with ApiError #2 (seen onPlayerJoin).
-  if ("luck" in opts) {
-    const { luck, ...rest } = opts;
-    return rest;
+  if ("luck" in out) {
+    const { luck, ...rest } = out;
+    out = rest;
   }
-  return opts;
+  // Bloxd validates every field's type strictly: a numeric option sent as a string
+  // (e.g. auraPerLevel:"50" from a stringified config or a stale DB) makes the
+  // *entire* setClientOptions call throw Invalid argument #2. Coerce numeric
+  // strings to numbers and drop values that would still fail validation.
+  for (const key of Object.keys(out)) {
+    const val = out[key];
+    if (typeof val === "string") {
+      // Only coerce if the option is known numeric or the string is numeric — a
+      // stray string for a boolean/string option would be wrong to coerce.
+      if (NUMERIC_CLIENT_OPTIONS.has(key)) {
+        const num = Number(val);
+        if (Number.isFinite(num)) out[key] = num;
+        else {
+          const { [key]: _drop, ...rest } = out;
+          out = rest;
+        }
+      }
+    }
+  }
+  // Ensure integer aura scale — Bloxd expects integers for these.
+  if ("auraPerLevel" in out && typeof out.auraPerLevel === "number") {
+    out = { ...out, auraPerLevel: Math.floor(out.auraPerLevel) };
+  }
+  if ("maxAuraLevel" in out && typeof out.maxAuraLevel === "number") {
+    out = { ...out, maxAuraLevel: Math.floor(out.maxAuraLevel) };
+  }
+  return out;
 }
 function applyBlessingOptions(playerId, base = {}) {
   const key = accountKeyOf(playerId);
@@ -1577,8 +1624,8 @@ function applyBlessingOptions(playerId, base = {}) {
 function baseClientOptions() {
   return {
     secsToRespawn: 0,
-    auraPerLevel: AURA_PER_LEVEL,
-    maxAuraLevel: MAX_AURA_LEVEL,
+    auraPerLevel: Number(AURA_PER_LEVEL),
+    maxAuraLevel: Number(MAX_AURA_LEVEL),
   };
 }
 
