@@ -115,6 +115,125 @@ export const RANKS = [
     sort: 60,
     unlock: { type: "timeHell", countTicks: 20 * 60 * 60 }, // 60 min in Hell
   },
+
+  // ── Boss — progression ────────────────────────────────────────────
+  // Battre des boss (total)
+  {
+    id: "boss_slayer",
+    label: "BOSS SLAYER",
+    prefix: "[BOSS SLAYER]",
+    color: "#FF6B00",
+    sort: 70,
+    unlock: { type: "bossKills", count: 1 },
+    description: "Vaincre 1 boss",
+  },
+  {
+    id: "boss_hunter",
+    label: "BOSS HUNTER",
+    prefix: "[BOSS HUNTER]",
+    color: "#E74C3C",
+    sort: 71,
+    unlock: { type: "bossKills", count: 5 },
+    description: "Vaincre 5 boss",
+  },
+  {
+    id: "titan_slayer",
+    label: "TITAN SLAYER",
+    prefix: "[TITAN SLAYER]",
+    color: "#9B59B6",
+    sort: 72,
+    unlock: { type: "bossKills", count: 10 },
+    description: "Vaincre 10 boss",
+  },
+  {
+    id: "god_slayer",
+    label: "GOD SLAYER",
+    prefix: "[GOD SLAYER]",
+    color: "#FFD700",
+    sort: 73,
+    unlock: { type: "bossKills", count: 25 },
+    description: "Vaincre 25 boss",
+  },
+
+  // Sans prendre de dégâts (flawless)
+  {
+    id: "flawless",
+    label: "FLAWLESS",
+    prefix: "[FLAWLESS]",
+    color: "#FFFFFF",
+    sort: 80,
+    unlock: { type: "bossFlawless", count: 1 },
+    description: "Vaincre un boss sans prendre de dégâts",
+  },
+  {
+    id: "untouchable",
+    label: "UNTOUCHABLE",
+    prefix: "[UNTOUCHABLE]",
+    color: "#00FFFF",
+    sort: 81,
+    unlock: { type: "bossFlawless", count: 5 },
+    description: "Vaincre 5 boss sans prendre de dégâts",
+  },
+  {
+    id: "perfect_dodger",
+    label: "PERFECT",
+    prefix: "[PERFECT]",
+    color: "#7DD3FC",
+    sort: 82,
+    unlock: { type: "bossFlawless", count: 10 },
+    description: "Vaincre 10 boss sans prendre de dégâts",
+  },
+
+  // Raid 5+ joueurs
+  {
+    id: "raid_leader",
+    label: "RAID LEADER",
+    prefix: "[RAID LEADER]",
+    color: "#2ECC71",
+    sort: 83,
+    unlock: { type: "bossMass", count: 1 },
+    description: "Vaincre un boss à 5+ joueurs en même temps",
+  },
+  {
+    id: "legion",
+    label: "LEGION",
+    prefix: "[LEGION]",
+    color: "#00FF88",
+    sort: 84,
+    unlock: { type: "bossMass", count: 5 },
+    description: "Vaincre 5 boss à 5+ joueurs",
+  },
+
+  // Par type de boss
+  {
+    id: "golem_bane",
+    label: "GOLEM BANE",
+    prefix: "[GOLEM BANE]",
+    color: "#8B7355",
+    sort: 85,
+    unlock: { type: "bossTypeKills", bossId: "golemGuardian", count: 5 },
+    description: "Vaincre le Gardien Golem 5 fois",
+  },
+  {
+    id: "frost_bane",
+    label: "FROST BANE",
+    prefix: "[FROST BANE]",
+    color: "#7DD3FC",
+    sort: 86,
+    unlock: { type: "bossTypeKills", bossId: "iceShard", count: 5 },
+    description: "Vaincre l'Éclat Glacial 5 fois",
+  },
+
+  // Collection — tous les types
+  {
+    id: "collector",
+    label: "COLLECTOR",
+    prefix: "[COLLECTOR]",
+    color: "#FF00FF",
+    sort: 87,
+    unlock: { type: "bossAllTypes", count: 2 },
+    description: "Vaincre tous les types de boss (2+)",
+  },
 ];
 
 export const NONE_RANK_ID = "NONE";

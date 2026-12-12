@@ -31,10 +31,9 @@ export const BOSS_CONFIG = {
     center: [67.25, 35.5, -172.75],
   },
 
-  // Timer aléatoire après le join du premier joueur dans un lobby non vide.
-  // 10–30 min = 12000–36000 ticks.
+  // Timer fixe 10 min exactement (demande 2026-12-11) — plus de 10–30 aléatoire
   spawnMinTicks: 10 * 60 * 20,
-  spawnMaxTicks: 30 * 60 * 20,
+  spawnMaxTicks: 10 * 60 * 20,
 
   // Combien de temps l'arène reste ouverte / annoncée avant de se refermer
   // (pour la base on laisse 10 min, après quoi on reschedule un nouveau boss).
@@ -42,6 +41,12 @@ export const BOSS_CONFIG = {
 
   // Cooldown après fermeture avant de re-tirer un boss — 10min fixe après mort (demande 2026-12-09)
   cooldownAfterCloseTicks: 10 * 60 * 20,
+
+  // Warnings avant spawn (ticks) — anti-quit
+  warnings: {
+    fiveMinTicks: 5 * 60 * 20, // 5 min = 6000 ticks
+    twoMinTicks: 2 * 60 * 20, // 2 min = 2400 ticks
+  },
 
   // Messages (anglais côté joueur)
   messages: {
@@ -54,7 +59,12 @@ export const BOSS_CONFIG = {
     needToBeAtSpawn: "Go to spawn first, then step on the boss platform.",
     enteringArena: "Entering boss arena...",
     noBossActive: "No boss is active right now.",
-    bossEnded: "The boss has left. Next one in 10-30 min.",
+    bossEnded: "The boss has left. Next one in 10 min.",
+    // Warnings — pour retenir les joueurs
+    bossWarning5Min: "⚠️ Boss incoming in 5 minutes! Stay — rewards await!",
+    bossWarning5MinSub: "BOSS IN 5 MIN — Get ready at spawn!",
+    bossWarning2Min: "🔥 Boss in 2 minutes! Head to spawn now — don't miss it!",
+    bossWarning2MinSub: "BOSS IN 2 MIN — Go to Boss Platform!",
     // Mort en arène — popup de retour + guidage
     deathPopup: "You died in the boss arena! Teleport to spawn and be guided to the boss platform?",
     deathAlreadyAtSpawn: "You died in the boss arena — follow the arrow to return to the boss!",
@@ -75,6 +85,14 @@ export const BOSS_CONFIG = {
     perPlayerHealth: 12000,
     baseDamage: 180,
     baseSpeed: 0.9,
+  },
+
+  // Scaling dynamique: 1/3 vie de base + buff par joueur selon puissance (health/damage)
+  // Aggressive: 1 joueur fort -> cap, 1 faible -> min
+  scaling: {
+    baseFraction: 1 / 3, // tous les bosses commencent à 1/3
+    health: { minMult: 2, maxMult: 14 }, // perPlayerHealth * mult (2x faible -> 14x très fort)
+    damage: { baseAdd: 0.015, powerAdd: 0.015 }, // par joueur: +1.5% + power*1.5% (faible 1.5%, fort 3%)
   },
 
   // Roulette — timings ticks (20/s)

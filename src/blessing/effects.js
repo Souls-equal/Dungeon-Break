@@ -73,26 +73,36 @@ export function createBonuses() {
  * optional `floor` (a soft cap) and an optional `set` for a switch such as wall climbing. A
  * `potion` effect touches no client option at all here — it is the engine's.
  */
+function multOf(blessing) {
+  const m = blessing && blessing.multiplier;
+  return Number.isFinite(m) && m > 0 ? m : 1;
+}
 export function addBonuses(bonuses, blessing) {
   const effect = effectOf(blessing);
   if (!effect) return bonuses;
+  const mult = multOf(blessing);
   if (effect.kind === "run") {
     // A run bonus names its channel (`damage`, `reduction`, `speed`, `maxHealth`), which are
     // client options under another name: the tile talks about damage, the API about a
     // multiplier, and this table is the one place the two are tied together.
     const option = RUN_BONUS_OPTIONS[effect.bonus];
     if (!option) return bonuses;
-    addOption(bonuses, option, effect.amount);
+    addOption(bonuses, option, effect.amount * mult);
     return bonuses;
   }
   if (effect.kind !== "client" || !effect.option) return bonuses;
   // A `client` effect. The two speed values are derived from `speedMultiplier` in
   // `optionsFor`: an effect naming one of them directly is ignored rather than added twice,
   // so there is one number that decides how fast a player moves.
-  applyClientEffect(bonuses, effect);
+  const scaled = mult !== 1 && Number.isFinite(effect.amount) ? { ...effect, amount: effect.amount * mult } : effect;
+  applyClientEffect(bonuses, scaled);
   // A blessing may carry a second client effect: the Mythic one does two things at once, and
   // splitting it into two catalogue entries would make it two rolls instead of one.
-  if (effect.second) applyClientEffect(bonuses, { ...effect.second, mode: effect.second.mode || "add" });
+  if (effect.second) {
+    const sec = effect.second;
+    const scaledSec = mult !== 1 && Number.isFinite(sec.amount) ? { ...sec, amount: sec.amount * mult } : sec;
+    applyClientEffect(bonuses, { ...scaledSec, mode: scaledSec.mode || "add" });
+  }
   return bonuses;
 }
 
@@ -199,8 +209,8 @@ export function readPermanentSave(value) {
   for (const [id, count] of Object.entries(parsed)) {
     const blessing = blessingOf(id);
     if (!blessing || scopeKeyOf(blessing) !== "permanent") continue;
-    const amount = Number.isFinite(count) ? Math.floor(count) : 0;
-    if (amount > 0) counts[id] = amount;
+    const amount = Number(count);
+    if (Number.isFinite(amount) && amount > 0) counts[id] = Math.round(amount * 100) / 100;
   }
   return counts;
 }
@@ -210,8 +220,8 @@ export function saveOf(counts) {
   const sorted = Object.keys(counts || {}).sort();
   const clean = {};
   for (const id of sorted) {
-    const amount = Math.floor(Number(counts[id]));
-    if (amount > 0) clean[id] = amount;
+    const amount = Number(counts[id]);
+    if (Number.isFinite(amount) && amount > 0) clean[id] = Math.round(amount * 100) / 100;
   }
   return JSON.stringify(clean);
 }
@@ -222,7 +232,9 @@ export function permanentList(counts) {
   for (const [id, amount] of Object.entries(counts || {})) {
     const blessing = blessingOf(id);
     if (!blessing || scopeKeyOf(blessing) !== "permanent") continue;
-    for (let copy = 0; copy < amount; copy += 1) list.push(blessing);
+    const mult = Number(amount);
+    if (!Number.isFinite(mult) || mult <= 0) continue;
+    list.push({ ...blessing, multiplier: mult });
   }
   return list;
 }
@@ -261,10 +273,13 @@ export function timedEffectOf(blessing) {
   const effect = effectOf(blessing);
   if (!effect || effect.kind !== "potion") return null;
   if (!Number.isFinite(effect.durationMs)) return null;
+  const mult = multOf(blessing);
+  const lvl = Number.isFinite(effect.level) ? Math.max(1, Math.floor(effect.level * mult)) : 1;
+  const dur = Number.isFinite(effect.durationMs) ? effect.durationMs * mult : effect.durationMs;
   return {
     effectName: String(effect.effectName),
-    level: Number.isFinite(effect.level) ? Math.max(1, Math.floor(effect.level)) : 1,
-    durationMs: Math.min(TIMED_MAX_MS, Math.max(TIMED_MIN_MS, effect.durationMs)),
+    level: lvl,
+    durationMs: Math.min(TIMED_MAX_MS, Math.max(TIMED_MIN_MS, dur)),
   };
 }
 
@@ -279,9 +294,11 @@ export function runEffects(runBlessings = []) {
   for (const blessing of runBlessings) {
     const effect = effectOf(blessing);
     if (!effect || effect.kind !== "potion" || Number.isFinite(effect.durationMs)) continue;
+    const mult = multOf(blessing);
+    const lvl = Number.isFinite(effect.level) ? Math.max(1, Math.floor(effect.level * mult)) : 1;
     effects.push({
       effectName: String(effect.effectName),
-      level: Number.isFinite(effect.level) ? Math.max(1, Math.floor(effect.level)) : 1,
+      level: lvl,
     });
   }
   return effects;

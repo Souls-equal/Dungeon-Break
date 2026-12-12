@@ -9,6 +9,7 @@
  */
 
 import { BOSS_CONFIG } from "./config.js";
+import { computeBossScaling, applyBossHealthUpdate, computePlayerPower } from "./scaling.js";
 function logFightToOwner(api, err, where) {
   const raw = err && err.stack ? err.stack : (err && err.message ? err.message : String(err ?? "unknown"));
   const line = `[BossFight][${where}] ${raw}`;
@@ -52,6 +53,126 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   // suivi HP pour stats (plus de punition — l'arène est déjà murée)
   let bossConfiguredMaxHp = null;
 
+  // ── Scaling dynamique (1/3 + buff par joueur selon puissance) ────────
+  let scalingBossEntry = null;
+  let scalingCounted = new Set(); // playerId string -> counted
+  let scalingContribs = new Map(); // playerId -> { power, hpAdd, dmgAdd }
+  let scalingCurrentHp = null;
+  let scalingCurrentDmgMult = 1;
+
+  function computeHealth() {
+    // Legacy fallback — now scaling handles it, but keep for tests
+    const n = Math.max(1, countPlayersInArena() || 1);
+    const raw = FIGHT_CONFIG.baseMaxHealth + (n - 1) * FIGHT_CONFIG.perPlayerHealth;
+    return Math.max(FIGHT_CONFIG.minHealth, Math.min(FIGHT_CONFIG.maxHealth, raw));
+  }
+
+  function getDamageMultiplier() { return scalingCurrentDmgMult || 1; }
+
+  function recomputeScaling() {
+    if (!scalingBossEntry) return null;
+    const ids = [...scalingCounted];
+    const res = computeBossScaling(scalingBossEntry, ids, api);
+    return res;
+  }
+
+  function ensureScalingForArenaPlayers() {
+    if (!bossMobId || !scalingBossEntry) return;
+    const currentArena = getArenaPlayerIds();
+    let hasNew = false;
+    for (const pid of currentArena) {
+      const key = String(pid);
+      if (!scalingCounted.has(key)) {
+        hasNew = true;
+        scalingCounted.add(key);
+      }
+    }
+    if (!hasNew && scalingCounted.size > 0) return;
+    if (scalingCounted.size === 0 && currentArena.length === 0) return;
+    const oldHp = scalingCurrentHp;
+    const oldDmg = scalingCurrentDmgMult;
+    const res = recomputeScaling();
+    if (!res) return;
+    const newHp = res.hp;
+    const newDmg = res.damageMult;
+    scalingCurrentHp = newHp;
+    scalingCurrentDmgMult = newDmg;
+    for (const pp of res.perPlayer) { try { scalingContribs.set(String(pp.playerId), { power: pp.power, hpAdd: pp.hpAdd, dmgAdd: pp.dmgAdd }); } catch(_){} }
+    if (oldHp !== null && newHp > oldHp) {
+      const diff = newHp - oldHp;
+      try {
+        const bossName = scalingBossEntry.name || bossMobType || "Boss";
+        const ids = getArenaPlayerIds();
+        for (const pid of ids) {
+          try { api.sendMessage(pid, [{ str: `⚡ ${bossName} scales! `, style:{color:"#FFAA00",fontWeight:"bold"}}, { str: `+${Math.round(diff).toLocaleString()} HP (power buff) → ${Math.round(newHp).toLocaleString()} HP`, style:{color:"#FFFFFF"}}]); } catch(_){}
+          try { api.playSound(pid, "entity.ender_dragon.growl", 0.6, 0.9); } catch(_){}
+        }
+      } catch(_){}
+      try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
+      try { bossConfiguredMaxHp = newHp; } catch(_){}
+    } else if (oldHp !== null && newDmg > oldDmg) {
+      try {
+        const bossName = scalingBossEntry.name || bossMobType || "Boss";
+        const ids = getArenaPlayerIds();
+        for (const pid of ids) {
+          try { api.sendMessage(pid, [{ str: `⚡ ${bossName} damage scales! `, style:{color:"#FF5555",fontWeight:"bold"}}, { str: `x${newDmg.toFixed(2)} (power buff)`, style:{color:"#FFFFFF"}}]); } catch(_){}
+        }
+      } catch(_){}
+    } else if (oldHp === null) {
+      try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
+      try { bossConfiguredMaxHp = newHp; } catch(_){}
+    }
+  }
+
+  function registerPlayerForScaling(playerId) {
+    const key = String(playerId);
+    if (scalingCounted.has(key)) return;
+    scalingCounted.add(key);
+    const res = recomputeScaling();
+    if (!res) return;
+    const oldHp = scalingCurrentHp;
+    const newHp = res.hp;
+    const newDmg = res.damageMult;
+    const oldDmg = scalingCurrentDmgMult;
+    scalingCurrentHp = newHp;
+    scalingCurrentDmgMult = newDmg;
+    if (oldHp !== null && newHp > oldHp) {
+      try {
+        const bossName = scalingBossEntry?.name || bossMobType || "Boss";
+        const diff = newHp - oldHp;
+        const { power } = computePlayerPower(api, playerId);
+        const powerPct = Math.round(power * 100);
+        const ids = getArenaPlayerIds();
+        for (const pid of ids) {
+          try {
+            api.sendMessage(pid, [
+              { str: `➕ Player entered: `, style:{color:"#55FF55"}},
+              { str: bossName, style:{color:"#FF3B30",fontWeight:"bold"}},
+              { str: ` +${Math.round(diff).toLocaleString()} HP (power ${powerPct}%) → ${Math.round(newHp).toLocaleString()} HP`, style:{color:"#FFFFFF"}},
+            ]);
+          } catch(_){}
+          if (newDmg > oldDmg) {
+            try { api.sendMessage(pid, [{ str: `  Damage x${newDmg.toFixed(2)}`, style:{color:"#FF5555"}}]); } catch(_){}
+          }
+        }
+      } catch(_){}
+      try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
+      try { bossConfiguredMaxHp = newHp; } catch(_){}
+    } else if (oldHp !== null && newDmg > oldDmg) {
+      try {
+        const bossName = scalingBossEntry?.name || bossMobType || "Boss";
+        const ids = getArenaPlayerIds();
+        for (const pid of ids) {
+          try { api.sendMessage(pid, [{ str: `⚡ ${bossName} damage scales! `, style:{color:"#FF5555",fontWeight:"bold"}}, { str: `x${newDmg.toFixed(2)} (power buff)`, style:{color:"#FFFFFF"}}]); } catch(_){}
+        }
+      } catch(_){}
+    } else if (oldHp === null) {
+      try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
+      try { bossConfiguredMaxHp = newHp; } catch(_){}
+    }
+    for (const pp of res.perPlayer) { try { scalingContribs.set(String(pp.playerId), { power: pp.power, hpAdd: pp.hpAdd, dmgAdd: pp.dmgAdd }); } catch(_){} }
+  }
+
   function isInArena(api, playerId) {
     try {
       const p = api.getPosition(playerId);
@@ -77,13 +198,6 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       const ids = api.getPlayerIds ? api.getPlayerIds() : [];
       return ids.filter((pid) => isInArena(api, pid));
     } catch (_) { return []; }
-  }
-
-  function computeHealth() {
-    const n = Math.max(1, countPlayersInArena() || 1);
-    // Si joueurs rejoignent après, on prend au moins 1; scaling max
-    const raw = FIGHT_CONFIG.baseMaxHealth + (n - 1) * FIGHT_CONFIG.perPlayerHealth;
-    return Math.max(FIGHT_CONFIG.minHealth, Math.min(FIGHT_CONFIG.maxHealth, raw));
   }
 
   // ── Boss instance (premier boss: Golem Gardien)
@@ -142,23 +256,29 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     emptyTicks = 0;
     activeBossId = bossEntry ? bossEntry.id : "golemGuardian";
 
-    // Health depuis config boss
+    // Health depuis config boss — SCALING 1/3 + buff par joueur selon puissance
     const cfg = bossEntry ? bossEntry.config : FIGHT_CONFIG;
-    const baseHp = cfg.baseMaxHealth ?? FIGHT_CONFIG.baseMaxHealth;
-    const perPlayer = cfg.perPlayerHealth ?? FIGHT_CONFIG.perPlayerHealth;
-    const minH = cfg.minHealth ?? FIGHT_CONFIG.minHealth;
-    const maxH = cfg.maxHealth ?? FIGHT_CONFIG.maxHealth;
-    const n = Math.max(1, countPlayersInArena() || 1);
-    const raw = baseHp + (n - 1) * perPlayer;
-    const health = Math.max(minH, Math.min(maxH, raw));
+    scalingBossEntry = bossEntry || scalingBossEntry;
+    scalingCounted = new Set();
+    scalingContribs = new Map();
+    scalingCurrentDmgMult = 1;
+    const initialPlayers = getArenaPlayerIds();
+    const resScaled = computeBossScaling(scalingBossEntry, initialPlayers, api);
+    let health = resScaled.hp;
     pendingTuning = { mobId: bossMobId, health };
     bossConfiguredMaxHp = health;
+    scalingCurrentHp = health;
+    scalingCurrentDmgMult = resScaled.damageMult;
+    scalingCounted = new Set(initialPlayers.map(String));
+    for (const pp of resScaled.perPlayer) {
+      try { scalingContribs.set(String(pp.playerId), { power: pp.power, hpAdd: pp.hpAdd, dmgAdd: pp.dmgAdd }); } catch(_){}
+    }
 
     // Crée instance boss pour ticks abilities
     try {
-      activeBoss = createBossInstance(activeBossId, { api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => 1 }, config: cfg });
+      activeBoss = createBossInstance(activeBossId, { api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => 1, getDamageMultiplier, countPlayersInArena }, config: cfg });
       if (activeBoss) {
-        activeBoss.fight = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p || pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), fightTick, getArenaPlayerIds, countPlayersInArena };
+        activeBoss.fight = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p || pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier, fightTick, countPlayersInArena };
       }
     } catch(_) { activeBoss = null; }
 
@@ -166,9 +286,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       try {
         const entry2 = getFirstBoss();
         if (entry2 && entry2.BossClass) {
-          activeBoss = new entry2.BossClass({ api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => getBossHpPct(), getArenaPlayerIds, countPlayersInArena }, config: cfg });
-          activeBoss.fight = { fightTick, getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), countPlayersInArena, getArenaPlayerIds };
-          activeBoss._fightObj = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct() };
+          activeBoss = new entry2.BossClass({ api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => getBossHpPct(), countPlayersInArena, getDamageMultiplier }, config: cfg });
+          activeBoss.fight = { fightTick, getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier, countPlayersInArena };
+          activeBoss._fightObj = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier };
         }
       } catch(_) {}
     }
@@ -343,6 +463,11 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     activeBoss = null;
     pendingTuning = null;
     bossConfiguredMaxHp = null;
+    scalingBossEntry = null;
+    scalingCounted = new Set();
+    scalingContribs = new Map();
+    scalingCurrentHp = null;
+    scalingCurrentDmgMult = 1;
     try { if (typeof api.despawnMob === "function") api.despawnMob(id); } catch (_) {}
     
   }
@@ -358,6 +483,11 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     bossSpawnTick = null;
     pendingTuning = null;
     bossConfiguredMaxHp = null;
+    scalingBossEntry = null;
+    scalingCounted = new Set();
+    scalingContribs = new Map();
+    scalingCurrentHp = null;
+    scalingCurrentDmgMult = 1;
     
     try { if (deadBoss && typeof deadBoss.onDeath === "function") deadBoss.onDeath(playerId); } catch(_) {}
     activeBoss = null;
@@ -387,10 +517,22 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     return true;
   }
 
+  function handlePlayerEnterArena(playerId) {
+    if (!bossMobId || !scalingBossEntry) return;
+    const key = String(playerId);
+    if (scalingCounted.has(key)) return;
+    try { registerPlayerForScaling(playerId); } catch(e){ logFightToOwner(api, e, "handlePlayerEnterArena"); }
+  }
+
   function tick() {
     fightTick++;
     // flush pending if needed (rare double)
     if (pendingTuning && fightTick % 5 === 0) applyTuning();
+
+    // Live scaling check every 20 ticks (1s) — buff live si nouveau joueur en arène
+    if (bossMobId && scalingBossEntry && fightTick % 20 === 0) {
+      try { ensureScalingForArenaPlayers(); } catch(_){}
+    }
 
     // tick boss abilities même si mobId null? non
     if (activeBoss) {
@@ -438,13 +580,22 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   }
 
   function getStateFight() {
-    return { bossMobId, bossMobType, bossSpawnTick, fightTick, emptyTicks, pendingTuning: !!pendingTuning, activeBossId, activeBossName: activeBoss ? activeBoss.name : null };
+    return { bossMobId, bossMobType, bossSpawnTick, fightTick, emptyTicks, pendingTuning: !!pendingTuning, activeBossId, activeBossName: activeBoss ? activeBoss.name : null, scaling: { counted: [...scalingCounted], hp: scalingCurrentHp, dmgMult: scalingCurrentDmgMult, contribs: Object.fromEntries(scalingContribs) } };
   }
 
   function resetForTest() {
     if (bossMobId) try { if (typeof api.despawnMob === "function") api.despawnMob(bossMobId); } catch (_) {}
     bossMobId = null; bossMobType = null; bossSpawnTick = null; pendingTuning = null; emptyTicks = 0; fightTick = 0;
     bossConfiguredMaxHp = null;
+    scalingBossEntry = null;
+    scalingCounted = new Set();
+    scalingContribs = new Map();
+    scalingCurrentHp = null;
+    scalingCurrentDmgMult = 1;
+  }
+
+  function getScalingInfo() {
+    return { counted: [...scalingCounted], hp: scalingCurrentHp, dmgMult: scalingCurrentDmgMult, contribs: new Map(scalingContribs) };
   }
 
   function forceBossMobIdForTest(id) { bossMobId = String(id); bossMobType = FIGHT_CONFIG.mobType; }
@@ -471,5 +622,10 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     resetForTest,
     forceBossMobIdForTest,
     clearTopFor,
+    handlePlayerEnterArena,
+    getDamageMultiplier,
+    getScalingInfo,
+    ensureScalingForArenaPlayers,
+    registerPlayerForScaling,
   };
 }

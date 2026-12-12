@@ -183,11 +183,14 @@ export function createBlessingService(options = {}) {
     return { ...holdingOf(playerKey).permanent };
   }
 
-  /** Records a permanent blessing: one more copy, and the new counts. */
+  /** Records a permanent blessing: one more copy, and the new counts (multiplied float). */
   function addPermanent(playerKey, blessing) {
     const holding = holdingOf(playerKey);
+    const raw = blessing && blessing.multiplier;
+    const mult = Number.isFinite(raw) && raw > 0 ? Math.round(Number(raw) * 100) / 100 : 1;
     holding.permanent = { ...holding.permanent };
-    holding.permanent[blessing.id] = (holding.permanent[blessing.id] || 0) + 1;
+    const cur = Number(holding.permanent[blessing.id] || 0);
+    holding.permanent[blessing.id] = Math.round((cur + mult) * 100) / 100;
     return { ...holding.permanent };
   }
 
