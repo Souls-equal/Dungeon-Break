@@ -231,6 +231,8 @@ export class GolemGuardian extends BossBase {
         }
       }
     } catch(_){}
+    // Fix 220k/160k: prefer scaled max if mob max stale
+    try{ if(this.fight && typeof this.fight.getScaledMax==="function"){ const s=this.fight.getScaledMax(); if(Number.isFinite(s) && s>0){ if(!Number.isFinite(hpMax) || hpMax < s*0.9) hpMax=s; if(Number.isFinite(hpCur) && Number.isFinite(hpMax) && hpCur>hpMax) hpMax=s; } } }catch(_){}
     // fallback via api.getHealth si getMobSetting échoue
     if (hpPct === null && Number.isFinite(hpCur) && Number.isFinite(hpMax) && hpMax > 0) {
       hpPct = hpCur / hpMax;
@@ -239,7 +241,7 @@ export class GolemGuardian extends BossBase {
       try {
         const h = typeof this.api.getHealth === "function" ? this.api.getHealth(this.mobId) : null;
         if (Number.isFinite(h) && Number.isFinite(hpMax) && hpMax > 0) { hpPct = h / hpMax; hpCur = h; }
-        else if (Number.isFinite(h)) { hpPct = h / this.maxHealth; hpCur = h; hpMax = this.maxHealth; }
+        else if (Number.isFinite(h)) { const fm=(()=>{ try{ if(this.fight && typeof this.fight.getScaledMax==="function"){ const v=this.fight.getScaledMax(); if(Number.isFinite(v)) return v; } }catch(_){} return this.maxHealth; })(); hpPct = h / fm; hpCur = h; hpMax = fm; }
       } catch(_){}
     }
     if (hpPct === null || !Number.isFinite(hpPct)) {
@@ -295,6 +297,8 @@ export class GolemGuardian extends BossBase {
       if (hpPct === null) return;
       let hpCur=null,hpMax=null;
       try { hpCur=this.api.getMobSetting(this.mobId,"health",false); hpMax=this.api.getMobSetting(this.mobId,"maxHealth",true);}catch(_){}
+    // Fix 220k/160k: prefer scaled max if mob max stale
+    try{ if(this.fight && typeof this.fight.getScaledMax==="function"){ const s=this.fight.getScaledMax(); if(Number.isFinite(s) && s>0){ if(!Number.isFinite(hpMax) || hpMax < s*0.9) hpMax=s; if(Number.isFinite(hpCur) && Number.isFinite(hpMax) && hpCur>hpMax) hpMax=s; } } }catch(_){}
       const { bar,pctStr,barColor,nameColor,hpStr } = this._buildBar(hpPct,hpCur,hpMax);
       const phaseLabel = this.phase===1?"":this.phase===2?" — Phase 2":" — FINAL";
       for(const pid of this.fight.getArenaPlayerIds()){
@@ -491,7 +495,7 @@ export class GolemGuardian extends BossBase {
       if (Number.isFinite(cur) && Number.isFinite(max) && max > 0) return cur / max;
       if (typeof this.api.getHealth === "function") {
         const h = this.api.getHealth(this.mobId);
-        if (Number.isFinite(h)) return h / this.maxHealth;
+        if (Number.isFinite(h)) { const fm=(()=>{ try{ if(this.fight && typeof this.fight.getScaledMax==="function"){ const v=this.fight.getScaledMax(); if(Number.isFinite(v)) return v; } }catch(_){} return this.maxHealth; })(); return h / fm; }
       }
     } catch(_) {}
     return null;
