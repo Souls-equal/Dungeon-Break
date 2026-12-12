@@ -1,5 +1,5 @@
 /**
- * Boss FX particles — wrappers around MCP-generated presets
+ * Boss FX particles - wrappers around MCP-generated presets
  * Uses src/particles/config.js PRESETS + service.spawn()
  */
 import { spawn } from "../particles/service.js";
@@ -96,7 +96,7 @@ export function slamImpactFX(api, bossPos, dir){
   p(api, [front[0], front[1], front[2]], ps=>ps.golemSlamDust, { radius:2.0, height:1.0, dir1:[-2,0,-2], dir2:[2,1.4,2] });
 }
 
-// ── Ice — Eclat Glacial — MCP ice palette ──
+// ── Ice - Eclat Glacial - MCP ice palette ──
 function iceFallback(api, pos, colorRgb, opts={}){
   try{
     const [x,y,z]=pos; const r=opts.radius??1, h=opts.height??0.6;
@@ -146,7 +146,7 @@ export function iceSmashImpactFX(api, bossPos){
   p(api, [bossPos[0],bossPos[1]+0.6,bossPos[2]], ps=>ps.golemStompShockwave, { radius:3.8,height:0.5, dir1:[-3.8,0,-3.8], dir2:[3.8,1.0,3.8] });
 }
 
-// ── Void Titan — palette #7C3AED / #A78BFA / #4C1D95 ──
+// ── Void Titan - palette #7C3AED / #A78BFA / #4C1D95 ──
 function voidFallback(api, pos, colorRgb, opts={}){
   try{
     const [x,y,z]=pos; const r=opts.radius??1, h=opts.height??0.6;

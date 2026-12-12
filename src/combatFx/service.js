@@ -1,5 +1,5 @@
 /**
- * combatFx/service.js — visual hooks for weapons/armor
+ * combatFx/service.js - visual hooks for weapons/armor
  * - parse heldItem / armor slots → type/set
  * - hit counters → proc every X (visual)
  * - spawn particles + flying message (no middleText)
@@ -158,7 +158,7 @@ function posOf(api, playerId, fallback) {
   return fallback || [0,0,0];
 }
 
-// ── weapon hit — called from onPlayerDamagingMob ─────────────────
+// ── weapon hit - called from onPlayerDamagingMob ─────────────────
 export function onWeaponHit(api, playerId, opts = {}) {
   if (!api || !playerId) return null;
   const info = getHeldWeaponInfo(api, playerId);
@@ -176,7 +176,7 @@ export function onWeaponHit(api, playerId, opts = {}) {
   const playerPos = opts.pos || posOf(api, playerId);
   try { weaponFx(api, playerPos, type, color, tierScale); } catch (_) {}
 
-  // real elemental ability (PvE) — every hit, not only visual proc
+  // real elemental ability (PvE) - every hit, not only visual proc
   let abilityResult = null;
   try {
     const base = weaponBaseDamage(info.full) ?? opts.baseDamage ?? 0;
@@ -213,7 +213,7 @@ export function onWeaponHit(api, playerId, opts = {}) {
   return { type, setName, count, proc: true, color, tierScale, label: fxCfg.label, ability: abilityResult };
 }
 
-// ── armor hit — called from onMobDamagingPlayer ───────────────────
+// ── armor hit - called from onMobDamagingPlayer ───────────────────
 export function onArmorHit(api, playerId, opts = {}) {
   if (!api || !playerId) return null;
   const armor = getEquippedArmorSet(api, playerId);

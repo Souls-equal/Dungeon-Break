@@ -31,7 +31,7 @@ export const DUNGEON_CONFIG = {
   // for every chunk, and it is counted from the read the probe itself performs.
   chunkLoadTicks: 2,
 
-  // One chunk copied per tick, per level — a copy is one API call but writes
+  // One chunk copied per tick, per level - a copy is one API call but writes
   // 32 768 blocks server-side, so it is never doubled. At 20 ticks per second, that
   // settles 20 rooms a second, far more than a player can outwalk.
   //
@@ -64,7 +64,7 @@ export const DUNGEON_CONFIG = {
   // This does not blind the engine, because a room carries its own record in its
   // **Bedrock**: the block every room has on its first and its last layer, floor
   // and ceiling, like the Nether. A chunk that reads `null` there is not sent yet,
-  // and a chunk that reads Bedrock already holds a room — which is how the engine
+  // and a chunk that reads Bedrock already holds a room - which is how the engine
   // recognises a room it copied in a previous session.
   solidBlock: "Bedrock",
 
@@ -87,8 +87,8 @@ export const DUNGEON_CONFIG = {
   // comes back does not find the ruins of their previous run.
   //
   // In chunks: -3125..3124 is blocks -100 000..99 999 horizontally. Vertically the
-  // draw runs from block 1 000 to block 100 000 — the range the owner of the project
-  // gave — which is chunks 32..3124: a level is never built at y = 0, where the
+  // draw runs from block 1 000 to block 100 000 - the range the owner of the project
+  // gave - which is chunks 32..3124: a level is never built at y = 0, where the
   // world of a game normally lives.
   spawnChunkMin: -3125,
   spawnChunkMax: 3124,
@@ -97,7 +97,7 @@ export const DUNGEON_CONFIG = {
 
   // How far two entries are kept apart, in blocks, in all three directions. Each
   // entry costs one line in a map while its player is in the dungeon, so this is a
-  // floor and not a guarantee for thousands of players — but it is what makes "they
+  // floor and not a guarantee for thousands of players - but it is what makes "they
   // will not meet" true in practice, and it is checked before anything is copied.
   spawnSeparation: 20_000,
 
@@ -108,7 +108,7 @@ export const DUNGEON_CONFIG = {
   // How many ticks the entrance may wait for its floor before the player is sent
   // back to the lobby with a message.
   //
-  // One is normally enough — the copy lands within the tick it is made — but the
+  // One is normally enough - the copy lands within the tick it is made - but the
   // destination has to have been sent first, and a player teleported into a chunk
   // that the server is still creating is a real case. Waiting is bounded and said
   // out loud, rather than retried for ever.
@@ -136,7 +136,7 @@ export const DUNGEON_CONFIG = {
   // The engine first used 2, which was measured for the previous engine and is 5 cells
   // short in this world: the player came out inside the floor every time. 7 is the
   // measured value plus the correction the owner reported, and the search below
-  // (`landingSearchTries` / `landingSearchLift`) finishes the job from there — the
+  // (`landingSearchTries` / `landingSearchLift`) finishes the job from there - the
   // number is where the search starts, not where it stops.
   spawnAboveFloor: 7,
 
@@ -150,7 +150,7 @@ export const DUNGEON_CONFIG = {
   //
   // If no cell of the +0 level works, the search lifts the whole landing by one block
   // and tries again, `landingSearchLift` times. If every level is blocked, the landing
-  // is drawn again — same chunk, another column — `landingSearchTries` times.
+  // is drawn again - same chunk, another column - `landingSearchTries` times.
   landingSearchLift: 2,
   landingSearchTries: 3,
 
@@ -158,13 +158,13 @@ export const DUNGEON_CONFIG = {
   // How many `getBlock` reads the floor probe is allowed when a level starts.
   // It walks one column upward from the bottom of the chunk to find the first
   // solid block, which is the floor the template was built with. 32 reads, once
-  // per level, is the whole cost — and it removes a hand-written "floor height"
+  // per level, is the whole cost - and it removes a hand-written "floor height"
   // setting that would silently be wrong for one template out of ten.
   floorProbeMaxCells: 32,
 
   // ------------------------------------------------------------------- mobs ---
   // A level is a **series of rooms to clear**. The player lands in one, the four
-  // rooms around it hold mobs, and a room with no mob left is *clear* — a fact
+  // rooms around it hold mobs, and a room with no mob left is *clear* - a fact
   // written into the room's own corner block with `setBlockData`, so a cleared room
   // stays cleared after a restart and is never spawned twice.
   //
@@ -176,7 +176,7 @@ export const DUNGEON_CONFIG = {
 
   // The corner of the chunk that holds the record, in chunk-local coordinates, on the
   // room's own floor layer: `[0, 0, 0]` is the block just **above** the corner floor cell
-  // — a cell of the room's air, which exists the moment the room does. Data is cleared
+  // - a cell of the room's air, which exists the moment the room does. Data is cleared
   // when the block changes, so a room copied over starts un-cleared; a room written for
   // the first time reads nothing at all.
   //
@@ -186,7 +186,7 @@ export const DUNGEON_CONFIG = {
   mobClearCell: [0, 0, 0],
 
   // The bestiary is `MOB_ROSTER` below: a level draws among every type unlocked at or
-  // before it. A type the game refuses — an unknown name, or a name it will not place —
+  // before it. A type the game refuses - an unknown name, or a name it will not place -
   // is dropped for the session (see `refusedMobs` in the loader) rather than retried in
   // every room of every dungeon.
 
@@ -205,7 +205,7 @@ export const DUNGEON_CONFIG = {
   //
   // **Nothing is searched and nothing is predicted**: a room's chests are in its build, and
   // `onPlayerClick` names the block that was clicked. The only test is `block.includes("Chest")`.
-  // Opening a chest replaces it with `Air` and drops the key at the middle of the block —
+  // Opening a chest replaces it with `Air` and drops the key at the middle of the block -
   // the emptied block is the whole memory of "already opened", and a room copied again
   // (a new entry, a new place) gets its chest back.
   //
@@ -216,12 +216,12 @@ export const DUNGEON_CONFIG = {
   // (`applyAuraChange`), and a dungeon rewards exploring it, not just surviving it.
   //
   // Paid once per room **per run**, and the memory is the dungeon's, not the world's: a
-  // room is discovered in the run that discovered it, and the next entry — a new place, a
-  // new run — is a dungeon nobody has seen yet. That is a `Set` per level, dropped with
+  // room is discovered in the run that discovered it, and the next entry - a new place, a
+  // new run - is a dungeon nobody has seen yet. That is a `Set` per level, dropped with
   // `release`, so nothing can grow past one dungeon.
   //
   // The aura is multiplied by the level's position in the ladder, so the same room is
-  // worth more in Hell than in Very Easy — the same idea as the mobs.
+  // worth more in Hell than in Very Easy - the same idea as the mobs.
   roomAura: 10,
   // A room whose chunk is not readable yet is not discovered: the player is standing in a
   // room the world has not sent, and paying for it would pay for a teleport.
@@ -259,7 +259,7 @@ export const DIFFICULTIES = [
  * `from` is the level that **adds** the type: a level holds every type whose `from` is at
  * or below it, which is what makes Hell a mix of nine mobs and Very Easy a room of
  * ordinary zombies. `health`, `damage` and `speed` are the mob's **own** multipliers,
- * applied before the level's — the owner's table, where a Cave Golem is tougher than a
+ * applied before the level's - the owner's table, where a Cave Golem is tougher than a
  * Zombie at the same difficulty, and a Skeleton is frailer than both.
  *
  * The names are the game's own type names, in the game's spelling. `Zombie` and `Skeleton`
@@ -284,7 +284,7 @@ export const MOB_ROSTER = [
  * The mob types a level can draw, each with its own multipliers.
  *
  * A level gets every type whose `from` is at or below it in the ladder, so adding a breed
- * to the roster is the whole change — no table to keep in sync with the difficulty list.
+ * to the roster is the whole change - no table to keep in sync with the difficulty list.
  */
 export function mobRosterFor(difficulty) {
   const rank = DIFFICULTIES.findIndex((entry) => entry.id === difficulty.id);
@@ -309,7 +309,7 @@ export function mobRosterFor(difficulty) {
  * weight[level] × (1 - rarity) + weight[0] × rarity
  *
  * i.e. a blend of the Very Easy row and the Hell row. That keeps every key possible
- * everywhere — a Wooden Key at the bottom of Hell is a bad roll, not an impossibility —
+ * everywhere - a Wooden Key at the bottom of Hell is a bad roll, not an impossibility -
  * while making the rare end commoner the deeper the level.
  */
 export const CHEST_KEYS = [
@@ -362,7 +362,7 @@ export function chestKeysFor(difficulty) {
  * How hard the mobs of each level are.
  *
  * One row per difficulty, applied to the **base** stats the game reports for the mob
- * type — never to a number written here, so a mob stays a mob: the multiplier is what
+ * type - never to a number written here, so a mob stays a mob: the multiplier is what
  * makes Hell's Draugr a different problem from Very Easy's. `count` is the number of
  * mobs a room holds.
  */

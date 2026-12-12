@@ -42,7 +42,7 @@ function craft(result, station, requires) {
   return { result, produces: 1, station, isStarterRecipe: true, requires };
 }
 
-// Wood/Stone are blocks, not listed items — we use Stick/Coal as valid proxies
+// Wood/Stone are blocks, not listed items - we use Stick/Coal as valid proxies
 // (player gets them by breaking wood/stone, understandable)
 const WOOD_ING = ["Stick"];
 const STONE_ING = ["Coal"];
@@ -51,7 +51,7 @@ export const VANILLA_CRAFTS = [
   // ────────────────────────── VANILLA UTILITIES ──────────────────────────
   // Hide-all puis re-add sélectif: on garde fonctionnelles mais NON craftables
   // - Tables d'enchant (Wood/Stone/Iron/Gold/Diamond): fonctionnelles in-game, pas craftables
-  // - Protectors: idem — fonctionnels mais pas craftables (pas de re-add)
+  // - Protectors: idem - fonctionnels mais pas craftables (pas de re-add)
   // Seules stations de base restent craftables
   craft("Workbench", undefined, [{ items: ["Maple Wood Planks"], amt: 4 }]),
   craft("Artisan Bench", "Workbench", [{ items: ["Maple Wood Planks"], amt: 2 }, { items: ["Coal"], amt: 2 }]),

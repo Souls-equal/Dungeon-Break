@@ -1,5 +1,5 @@
 /**
- * combatFx/config.js — visual effects for weapons/armors
+ * combatFx/config.js - visual effects for weapons/armors
  * Each weapon type has identifiable feedback + color per set + rhythm (every X hits).
  * Each armor has shield + shimmer.
  */

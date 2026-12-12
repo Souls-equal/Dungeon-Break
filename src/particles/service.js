@@ -1,5 +1,5 @@
 /**
- * Particles service — safe wrapper around api.playParticleEffect
+ * Particles service - safe wrapper around api.playParticleEffect
  * Never crashes if API missing (tests).
  */
 
@@ -32,7 +32,7 @@ export function spawn(api, pos, preset, extra = {}) {
   }
 }
 
-// Specific helpers — one line per location
+// Specific helpers - one line per location
 export function padRing(api, padPos, colorHex) {
   const { PRESETS } = globalThis.__PARTICLE_PRESETS || {};
   if (!PRESETS) return null;

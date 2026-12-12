@@ -1,5 +1,5 @@
 /**
- * Boss scaling — 1/3 vie de base + buff par joueur selon puissance (health/damage)
+ * Boss scaling - 1/3 vie de base + buff par joueur selon puissance (health/damage)
  * Aggressive: 1 joueur fort -> cap, 1 joueur faible -> min
  * Power = weighted health(0.35) + damage(0.35) + aura(0.2) + equip(0.1)
  */
@@ -228,10 +228,10 @@ export function applyBossHealthUpdate(api, mobId, newMaxHealth) {
       return null;
     })();
     if (Number.isFinite(curMax) && curMax === target) return false;
-    // Only buff — never nerf live boss (aggressive scaling). But if we have no curMax, we must set it.
+    // Only buff - never nerf live boss (aggressive scaling). But if we have no curMax, we must set it.
     if (Number.isFinite(curMax) && target <= curMax) return false;
 
-    // ── 1) Max must adapt equally — try every known key ──
+    // ── 1) Max must adapt equally - try every known key ──
     let maxSetOk = false;
     const trySetMax = (k, v) => { try { if (typeof api.setMobSetting === "function") { api.setMobSetting(mobId, k, v); maxSetOk = true; } } catch(_){} };
     trySetMax("maxHealth", target);
@@ -245,7 +245,7 @@ export function applyBossHealthUpdate(api, mobId, newMaxHealth) {
     // Also try generic entity setting
     try { if (typeof api.setEntitySetting === "function") { api.setEntitySetting(mobId, "maxHealth", target); maxSetOk = true; } } catch(_){}
 
-    // ── 2) Health to new max (heal) — must happen together with max ──
+    // ── 2) Health to new max (heal) - must happen together with max ──
     const needHeal = Number.isFinite(curHp) ? target - curHp : target;
     // Direct set health to target (most reliable after max)
     try { api.setMobSetting(mobId, "health", target); } catch(_){}
@@ -268,7 +268,7 @@ export function applyBossHealthUpdate(api, mobId, newMaxHealth) {
         }
       } catch(_){}
     } else if (!Number.isFinite(curHp)) {
-      // No cur reading — force heal anyway
+      // No cur reading - force heal anyway
       try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, target, undefined, false); } catch(_){}
     }
     // Verify: ensure health not still capped at old max (engine may clamp health to old max before maxSet propagates)

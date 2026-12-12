@@ -1,12 +1,12 @@
 /**
- * Mob loot — léger, max 2 items différents par mob.
+ * Mob loot - léger, max 2 items différents par mob.
  * Inspiré des crates mais allégé, 1-2 drops max, quantités faibles.
  * Utilisé dans worldCode.onPlayerKilledMob.
  */
 
 import { DIFFICULTIES } from "./config.js";
 
-// Chance de drop (0-1) par difficulté — augmente avec la difficulté
+// Chance de drop (0-1) par difficulté - augmente avec la difficulté
 export const MOB_DROP_CHANCE = {
   veryEasy: 0.35,
   easy: 0.40,
@@ -18,7 +18,7 @@ export const MOB_DROP_CHANCE = {
   hell: 0.70,
 };
 
-// Table allégée par palier — max 2 items différents, quantités 1-3
+// Table allégée par palier - max 2 items différents, quantités 1-3
 // Noms validés contre src/data/item-names.txt (build vérifie crates, même source)
 export const MOB_LOOT_TABLE = {
   veryEasy: [
@@ -99,7 +99,7 @@ export const MOB_LOOT_TABLE = {
     { name: "Voltite Dust", min: 1, max: 2, weight: 10 },
     { name: "Moonstone Dust", min: 1, max: 2, weight: 8 },
     { name: "Copper Wire", min: 1, max: 1, weight: 5 },
-    // Très rare — endgame
+    // Très rare - endgame
     { name: "Star Alloy", min: 1, max: 1, weight: 2 },
   ],
 };

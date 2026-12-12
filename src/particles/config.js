@@ -1,5 +1,5 @@
 /**
- * Particle presets — centralized, minimal
+ * Particle presets - centralized, minimal
  * Colors as hex for Bloxd gradients (via RGB 0-255)
  * Shapes: ring, vortex, burst, fountain
  */
@@ -37,7 +37,7 @@ export const CRATE_COLOR = {
   Legendary: "#F1C40F",
 };
 
-// Weapon colors — one per set (visible on slash)
+// Weapon colors - one per set (visible on slash)
 export const WEAPON_SET_COLOR = {
   Amethite: "#9B59B6",   // crystal violet
   Magmasteel: "#E74C3C", // fire red
@@ -136,7 +136,7 @@ export const PRESETS = {
       ],
     };
   },
-  // ── Combat FX — weapons ──────────────────────────────────────────────
+  // ── Combat FX - weapons ──────────────────────────────────────────────
   // Sword slash: flat horizontal arc, trailing stars
   weaponSlash: (colorHex, tierScale = 1) => ({
     texture: PARTICLE_TEXTURES.star,
@@ -162,7 +162,7 @@ export const PRESETS = {
     manualEmitCount: Math.round(12 * tierScale),
     colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb(colorHex), 1], maxColor: [...hexToRgb("#FFFFFF"), 0.8] }],
   }),
-  // Spear: thrust trail — long and thin
+  // Spear: thrust trail - long and thin
   weaponSpear: (colorHex, tierScale = 1) => ({
     texture: PARTICLE_TEXTURES.spark,
     minLifeTime: 0.3, maxLifeTime: 0.5,
@@ -300,7 +300,7 @@ export const PRESETS = {
     colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb(colorHex), 0.7], maxColor: [...hexToRgb(colorHex), 0] }],
   }),
 
-  // ── Special sets — new effects ──────────────────────────────────
+  // ── Special sets - new effects ──────────────────────────────────
   // Amethite: large violet ring on ground
   amethystZone: (tierScale = 1) => ({
     texture: PARTICLE_TEXTURES.magic,
@@ -315,7 +315,7 @@ export const PRESETS = {
       { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"), 0.7], maxColor: [...hexToRgb("#FFFFFF"), 0] },
     ],
   }),
-  // Magmasteel: burn — rising flames orange to red
+  // Magmasteel: burn - rising flames orange to red
   magmaBurn: () => ({
     texture: PARTICLE_TEXTURES.flame,
     minLifeTime: 0.45, maxLifeTime: 0.8,
@@ -358,7 +358,7 @@ export const PRESETS = {
       { timeFraction: 1, minColor: [...hexToRgb("#2ECC71"), 0], maxColor: [...hexToRgb("#FFFFFF"), 0] },
     ],
   }),
-  // Sanguine: heal — falling on mob (dark red) + rising on player (pink)
+  // Sanguine: heal - falling on mob (dark red) + rising on player (pink)
   sanguineDrainMob: () => ({
     texture: PARTICLE_TEXTURES.spark,
     minLifeTime: 0.4, maxLifeTime: 0.7,
@@ -413,7 +413,7 @@ export const PRESETS = {
       { timeFraction: 1, minColor: [...hexToRgb("#00D4C8"), 0.2], maxColor: [...hexToRgb("#FFFFFF"), 0] },
     ],
   }),
-  // Geo: mine — pulsing ochre blink
+  // Geo: mine - pulsing ochre blink
   geoMineTick: () => ({
     texture: PARTICLE_TEXTURES.spark,
     minLifeTime: 0.35, maxLifeTime: 0.6,
@@ -482,7 +482,7 @@ export const PRESETS = {
       { timeFraction: 1, minColor: [...hexToRgb("#8A2BE2"), 0], maxColor: [...hexToRgb("#000000"), 0] },
     ],
   }),
-  // Nova: slash each hit (cyan) — reduced from 20 to 6 after feedback "trop de particules"
+  // Nova: slash each hit (cyan) - reduced from 20 to 6 after feedback "trop de particules"
   novaSlash: () => ({
     texture: PARTICLE_TEXTURES.star,
     minLifeTime: 0.35, maxLifeTime: 0.6,
@@ -496,7 +496,7 @@ export const PRESETS = {
       { timeFraction: 1, minColor: [...hexToRgb("#00FFFF"), 0.2], maxColor: [...hexToRgb("#FFFFFF"), 0] },
     ],
   }),
-  // Nova: green crescent (from Block Pirate Spring/Eagle windBlade) — Lime Quick — reduced 14->4
+  // Nova: green crescent (from Block Pirate Spring/Eagle windBlade) - Lime Quick - reduced 14->4
   novaCrescent: () => ({
     texture: PARTICLE_TEXTURES.star,
     minLifeTime: 0.32, maxLifeTime: 0.58,
@@ -510,7 +510,7 @@ export const PRESETS = {
       { timeFraction: 1, minColor: [...hexToRgb("#32CD32"), 0.6], maxColor: [...hexToRgb("#FFFFFF"), 0] },
     ],
   }),
-  // Nova: laser beam (long line) — reduced 30->8
+  // Nova: laser beam (long line) - reduced 30->8
   novaLaser: () => ({
     texture: PARTICLE_TEXTURES.star,
     minLifeTime: 0.4, maxLifeTime: 0.7,
@@ -524,7 +524,7 @@ export const PRESETS = {
       { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"), 0.8], maxColor: [...hexToRgb("#00FFFF"), 0] },
     ],
   }),
-  // ── Armor sets — Amethite
+  // ── Armor sets - Amethite
   amethiteWave: () => ({
     texture: PARTICLE_TEXTURES.magic, minLifeTime: 0.5, maxLifeTime: 0.9, minEmitPower: 0.6, maxEmitPower: 1.6, minSize: 0.30, maxSize: 0.55, gravity: [0,0.3,0], blendMode: 1, manualEmitCount: 22,
     colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#9B59B6"),1], maxColor: [...hexToRgb("#D8B4FE"),1] }, { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"),0.6], maxColor: [...hexToRgb("#9B59B6"),0] }],
@@ -700,7 +700,7 @@ export const PRESETS = {
     texture: PARTICLE_TEXTURES.star, minLifeTime: 0.4, maxLifeTime: 0.7, minEmitPower: 2.2, maxEmitPower: 3.8, minSize: 0.30, maxSize: 0.55, gravity: [0, 0.2, 0], blendMode: 1, manualEmitCount: 32,
     colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#FF1A1A"),1], maxColor: [...hexToRgb("#FF0000"),1] }, { timeFraction: 1, minColor: [...hexToRgb("#FF4444"),0.6], maxColor: [...hexToRgb("#FFFFFF"),0] }],
   }),
-  // Slam corridor: directional streaks + impact — ORANGE
+  // Slam corridor: directional streaks + impact - ORANGE
   golemSlamTelegraph: () => ({
     texture: PARTICLE_TEXTURES.star, minLifeTime: 0.8, maxLifeTime: 1.2, minEmitPower: 1.0, maxEmitPower: 2.2, minSize: 0.28, maxSize: 0.42, gravity: [0, 0.6, 0], blendMode: 1, manualEmitCount: 28,
     colorGradients: [{ timeFraction: 0, minColor: [...hexToRgb("#FF6600"),1], maxColor: [...hexToRgb("#FF8800"),1] }, { timeFraction: 1, minColor: [...hexToRgb("#FFAA00"),0.9], maxColor: [...hexToRgb("#FFE0B0"),0.5] }],

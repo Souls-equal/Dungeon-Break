@@ -2,7 +2,7 @@
  * The dungeon service: everything the world code is allowed to call.
  *
  * One loader, one entry per level, and the spawn sequence the project has always
- * imposed — read, teleport, wait, then build. The sequence is not a formality: a
+ * imposed - read, teleport, wait, then build. The sequence is not a formality: a
  * chunk that a player has not loaded cannot be read, a copy into it is dropped
  * without an error, and the room is simply missing.
  *
@@ -63,8 +63,8 @@ export function createDungeonService(options) {
    *
    * A level's rooms carry the Concrete of the level they lead to, and a player
    * walks on it: `onBlockStandStart` reports the block, the block names the
-   * difficulty, and `usePad` teleports. Nothing is ever written into a chunk — not
-   * a pad, not a marker, not a repair — because a room is hand-built and the code
+   * difficulty, and `usePad` teleports. Nothing is ever written into a chunk - not
+   * a pad, not a marker, not a repair - because a room is hand-built and the code
    * only ever copies it.
    *
    * What this removes, and what it costs: the engine can no longer *guarantee*
@@ -81,10 +81,10 @@ export function createDungeonService(options) {
    * 2. the template chunks are requested, gravity is switched off, and the player
    * is dropped into the chunk the entrance room will occupy;
    * 3. `chunkLoadTicks` later, the entrance room is copied if it is not already
-   * there — the room's own Bedrock says which;
+   * there - the room's own Bedrock says which;
    * 4. a tick later, the floor under the landing cell is read back, and the player
    * is placed on it. A floor that is not there is retried for
-   * `entryMaxTicks`, then it is a message — never a player falling through the
+   * `entryMaxTicks`, then it is a message - never a player falling through the
    * world.
    *
    * None of these waits is a guess: a chunk answers `chunkLoadTicks` after the read
@@ -160,12 +160,12 @@ export function createDungeonService(options) {
 
     // **A new place for every entry.** A player's dungeon belongs to their entry: the
     // pad to the next difficulty releases the old one and draws a new place, so no
-    // two players ever start in the same rooms — and a player who comes back does not
+    // two players ever start in the same rooms - and a player who comes back does not
     // find the ruins of their previous run.
     const previous = dungeonOf(playerId);
     if (previous) {
-      // A dungeon's mobs belong to it. Re-entering — a death, a pad to the same level, a
-      // new run — kills the previous dungeon's mobs, or the player meets them again in a
+      // A dungeon's mobs belong to it. Re-entering - a death, a pad to the same level, a
+      // new run - kills the previous dungeon's mobs, or the player meets them again in a
       // place they no longer own. `release` only drops the record, it does not touch the
       // world, so this is the one place that has to.
       forgetMobsOf(previous.difficulty, playerId);
@@ -181,8 +181,8 @@ export function createDungeonService(options) {
 
     // The player is put **in** the entrance chunk immediately, and that is deliberate:
     // a chunk is only sent when someone is near it, so this teleport is what makes the
-    // entrance room visible to the world. It is not where they will land — the landing
-    // is drawn a couple of ticks later — and gravity is off until then.
+    // entrance room visible to the world. It is not where they will land - the landing
+    // is drawn a couple of ticks later - and gravity is off until then.
     //
     // The provisional spot is therefore the room's own centre, two cells above the
     // bottom of **this entry's** chunk layer: the one column a room is built around,
@@ -205,7 +205,7 @@ export function createDungeonService(options) {
     usedLevels.add(difficulty);
 
     scheduleTimeout(() => {
-      // A player who left the game — or was sent to spawn — during the wait has no
+      // A player who left the game - or was sent to spawn - during the wait has no
       // business being placed. Their dungeon is gone, so the whole entrance is
       // abandoned here rather than in each step below.
       if (!playerDungeons.has(playerId)) return;
@@ -213,7 +213,7 @@ export function createDungeonService(options) {
       // **The room first, the landing after.** This order is the whole fix: the
       // landing is read in the room that has been copied, so it cannot describe a room
       // the player is not in. The old order drew the landing from the template and
-      // then checked the destination through that same drawing — a wrong answer was
+      // then checked the destination through that same drawing - a wrong answer was
       // checked against itself, and the player ended up inside the floor with no
       // message.
       //
@@ -237,7 +237,7 @@ export function createDungeonService(options) {
               return;
             }
             api.setClientOptions(playerId, { gravityMultiplier: 1 });
-            try { api.sendMessage(playerId, [cStr("Build failed — not loaded", MSG_COLORS.red)]); } catch(_){}
+            try { api.sendMessage(playerId, [cStr("Build failed - not loaded", MSG_COLORS.red)]); } catch(_){}
             leave(playerId);
             log(`entrance copy failed for ${playerId} on ${difficulty.label}`);
             return;
@@ -257,7 +257,7 @@ export function createDungeonService(options) {
               return;
             }
             api.setClientOptions(playerId, { gravityMultiplier: 1 });
-            try { api.sendMessage(playerId, [cStr("Build failed — not loaded", MSG_COLORS.red)]); } catch(_){}
+            try { api.sendMessage(playerId, [cStr("Build failed - not loaded", MSG_COLORS.red)]); } catch(_){}
             leave(playerId);
             log(`entrance copy failed for ${playerId} on ${difficulty.label}`);
             return;
@@ -274,8 +274,8 @@ export function createDungeonService(options) {
             // the landing has nothing left to be remembered for.
             // **No second `justPlaced` here.** The one set on entry already stopped the tick
             // from reading the teleport to the entrance as a walk; setting it again left a
-            // flag that the next tick could not consume — `state.room` was already the
-            // entrance — so it was the player's *first real step* that got swallowed, and
+            // flag that the next tick could not consume - `state.room` was already the
+            // entrance - so it was the player's *first real step* that got swallowed, and
             // the first room of the run that went unpaid.
           }
           // Minimal: level + landing (keep substrings for tests, but colored)
@@ -290,7 +290,7 @@ export function createDungeonService(options) {
           const entrance = chunkOfWorld(landing[0], landing[2]);
           loader.markRoomClear(level, entrance.x, entrance.z);
           // Its neighbours are where the first mobs are. Asking here, and not on the next
-          // tick, is what keeps the entrance clear from the first frame — the tick would
+          // tick, is what keeps the entrance clear from the first frame - the tick would
           // otherwise see the player in a room it has never read.
           if (state) state.room = `${entrance.x}|${entrance.z}`;
           loader.enterRoom(level, entrance.x, entrance.z, landing[1]);
@@ -312,7 +312,7 @@ export function createDungeonService(options) {
    * Every way out of a dungeon goes through here: leaving the game, or the shop's
    * "Teleport to spawn" button, which is the only way back now that the game's own
    * spawn is off. `playerDungeons` is what the tick reads, and what it holds is the
-   * whole of "this player has a dungeon" — dropping the record stops the scan, the
+   * whole of "this player has a dungeon" - dropping the record stops the scan, the
    * queue and the copies for that player, and `release` frees the place.
    *
    * Nothing is destroyed in the world: the rooms stay where they are, and the game
@@ -339,8 +339,8 @@ export function createDungeonService(options) {
    * A player asking to go back to spawn.
    *
    * Two things in one, in the order that matters: **teleport, then forget**. The
-   * forgetting is what makes the generator stop — the tick reads `playerDungeons`, so
-   * dropping the record ends the scan, the queue and the copies for that player — and
+   * forgetting is what makes the generator stop - the tick reads `playerDungeons`, so
+   * dropping the record ends the scan, the queue and the copies for that player - and
    * doing it after the teleport means the last record still holds the dungeon's place
    * rather than the lobby's. A record that held the lobby would be one tick of the
    * scan pointed at spawn, which is exactly the leak this button closes.
@@ -374,8 +374,8 @@ export function createDungeonService(options) {
   /**
    * Rescues a player who fell out of their level.
    *
-   * It happens for one reason only — a chunk written before the player's client
-   * had it — and the honest fix is to put them back on a floor that is now
+   * It happens for one reason only - a chunk written before the player's client
+   * had it - and the honest fix is to put them back on a floor that is now
    * verified, not to pretend it cannot happen.
    */
   function rescueIfFallen(playerId, dungeon, position) {
@@ -402,12 +402,12 @@ export function createDungeonService(options) {
   /**
    * The player is in a room: the rooms around it are filled, the others emptied.
    *
-   * Called on every room change and, now and then, while the player stays in one — a
+   * Called on every room change and, now and then, while the player stays in one - a
    * neighbouring room is often copied a few ticks after the entrance, and a player who
    * stands still never "enters" another room.
    *
    * The height is the one the player **was spawned at**, kept for the whole run: not a
-   * floor search, and not their live Y either — a jumping player must not move the mobs'
+   * floor search, and not their live Y either - a jumping player must not move the mobs'
    * floor. That landing was verified, so it is a height a mob can stand at; the owner's
    * rule, and the reason no floor is searched a second time.
    */
@@ -423,7 +423,7 @@ export function createDungeonService(options) {
    * Is this room a room **this run** has copied? Two reads, and both cheap.
    *
    * `placed` is the loader's own probe: the destination chunk answered Bedrock, so the room
-   * is there and not merely loaded. And the cell at the player's own height must answer — a
+   * is there and not merely loaded. And the cell at the player's own height must answer - a
    * chunk that is still being sent reads `null`, and paying for it would pay for a teleport
    * through a room that does not exist yet.
    */
@@ -440,7 +440,7 @@ export function createDungeonService(options) {
   /**
    * A player stood in a room for the first time this run: pay for it.
    *
-   * `applyAuraChange` is the game's XP — aura is what levels a player up — and a dungeon pays
+   * `applyAuraChange` is the game's XP - aura is what levels a player up - and a dungeon pays
    * for **exploring** it, not only for surviving it. The amount comes from the level, so the
    * same room is worth twice as much in Hell as in Very Easy.
    *
@@ -468,7 +468,7 @@ export function createDungeonService(options) {
    * Three steps, in this order, and the order is the safety:
    *
    * 1. **is it a chest?** the game named the block, so this is one read and no search;
-   * 2. **draw the key** for the level the player is in — that is what makes a deep
+   * 2. **draw the key** for the level the player is in - that is what makes a deep
    * dungeon worth its mobs;
    * 3. **open it**: the block becomes `Air` and the key drops at the middle of it.
    *
@@ -497,7 +497,7 @@ export function createDungeonService(options) {
    * A player killed a mob. The last one of a room clears it, for good.
    *
    * The record lives in the room, not in this process: `markRoomClear` writes the corner
-   * block of the room, so the next visit — this run or the next one — reads "clear" from
+   * block of the room, so the next visit - this run or the next one - reads "clear" from
    * the world and never spawns there again.
    */
   function mobKilled(playerId, mobId) {
@@ -543,14 +543,14 @@ export function createDungeonService(options) {
         dungeon.room = roomKey;
         // A new room is entered. **Except after a placement**: `setPosition` happens at the
         // entrance (a respawn, a new entry) and the tick that follows would otherwise read
-        // it as "walked into a room", which it is not — the entrance is already written
+        // it as "walked into a room", which it is not - the entrance is already written
         // clear, and the rooms around it already have their mobs.
         if (dungeon.justPlaced) {
           dungeon.justPlaced = false;
         } else {
           // **A discovery is a walk, and only a walk.** The entrance was paid for when the
           // player landed (see `discoverRoom` at the end of an entry), and a chunk the world
-          // has not sent is not a room they are standing in — paying for it would pay for a
+          // has not sent is not a room they are standing in - paying for it would pay for a
           // teleport through a chunk that does not exist yet.
           // `enterRoom` already asks the world whether the room is there (it fills the rooms
           // it finds), so the level it returns is the one to ask about a discovery: a room
@@ -580,7 +580,7 @@ export function createDungeonService(options) {
   //
   // What a bug report needs: where the player is, which chunk should hold which
   // room, and whether the template behind it can be read at all. Read-only, and
-  // only built when a player asks — never on the tick path.
+  // only built when a player asks - never on the tick path.
 
   function reportOf(playerId) {
     const dungeon = dungeonOf(playerId);

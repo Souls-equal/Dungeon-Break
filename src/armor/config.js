@@ -1,5 +1,5 @@
 /**
- * Armor catalog — 13 sets × 5 levels, centralized.
+ * Armor catalog - 13 sets × 5 levels, centralized.
  * Each set defines color, tier, particles and per-level params.
  * Numbers are balanced for PvE dungeon (not overpowered).
  */

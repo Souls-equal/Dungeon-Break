@@ -1,5 +1,5 @@
 /*
- * Dungeon Break — lobby, pads and dungeon entry.
+ * Dungeon Break - lobby, pads and dungeon entry.
  *
  * The world code is deliberately thin. It owns three things and nothing else:
  *
@@ -82,7 +82,7 @@ function getOwnerId() {
         const id = api.getPlayerId(OWNER_NAME);
         if (id) { _cachedOwnerId = id; _ownerIdCacheTick = now; return id; }
       } catch (err) {
-        // "too many chunks are loaded" is transient — don't spam, don't throw
+        // "too many chunks are loaded" is transient - don't spam, don't throw
         const m = err && err.message ? err.message : String(err);
         if (m && m.toLowerCase().includes("too many chunks")) return _cachedOwnerId || null;
         // rethrow for other cases? just ignore and try fallback
@@ -108,7 +108,7 @@ function getOwnerId() {
 function reportErrorToOwner(e) {
   try {
     const msgRaw = e && e.message ? e.message : String(e);
-    // Never spam global log — owner only. Throttle identical messages 10s and suppress chunk-overload spam
+    // Never spam global log - owner only. Throttle identical messages 10s and suppress chunk-overload spam
     const lower = String(msgRaw).toLowerCase();
     if (lower.includes("too many chunks are loaded")) return;
     const now = typeof api.now === "function" ? api.now() : Date.now();
@@ -124,7 +124,7 @@ function reportErrorToOwner(e) {
 globalThis.__PARTICLE_PRESETS = { PRESETS };
 
 function safeSendMessage(playerId, message) {
-  // Central helper so silent try/catch can be removed — errors surface via throw
+  // Central helper so silent try/catch can be removed - errors surface via throw
   return api.sendMessage(playerId, message);
 }
 
@@ -210,7 +210,7 @@ function ensureUnlockedOrPay(playerId, difficulty) {
   return false;
 }
 
-// Spawn handling: always survivalAdventure — no mobs/PvP at spawn, gamemode only when needed
+// Spawn handling: always survivalAdventure - no mobs/PvP at spawn, gamemode only when needed
 const SPAWN_GAMEMODE = "survivaladventure";
 const DUNGEON_GAMEMODE = "survivaladventure";
 function ensureSurvivalGamemode(playerId){
@@ -258,7 +258,7 @@ function syncPlayerSpawnState(playerId) {
       if (ef) api.removeEffect(playerId, ef.effectName);
     }
   } else {
-    // gamemode stays survivalAdventure — dungeon re-enables run blessings
+    // gamemode stays survivalAdventure - dungeon re-enables run blessings
     applyBlessingOptions(playerId, baseClientOptions());
     const k = accountKeyOf(playerId);
     for (const ef of effects.runEffects(blessings().runOf(k))) applyRunEffect(playerId, ef);
@@ -338,7 +338,7 @@ function tickMusic() {
 }
 
 // -------------------------------------------------------------- the lobby --
-// Multi-joueurs : groupe par difficulté — tous ceux sur la même plaque partent ensemble
+// Multi-joueurs : groupe par difficulté - tous ceux sur la même plaque partent ensemble
 
 const lobbyCountdowns = {}; // kept for backwards compat: playerId -> group countdown ref (tests read clientOptions, not this)
 const lobbyGroups = {}; // difficultyId -> Set(playerId string)
@@ -517,7 +517,7 @@ function deferLobbyCountdownCancellation(playerId, countdown) {
     try { countdown.timer.stop(); } catch(_){}
     delete lobbyGroupTimers[diffId];
     clearLobbyPartyGroup(countdown.difficulty);
-    // send cancelled to last leavers — we already sent in leave handler, avoid double
+    // send cancelled to last leavers - we already sent in leave handler, avoid double
   }, LOBBY_CONFIG.padSwitchGraceTicks);
 }
 
@@ -618,7 +618,7 @@ function startLobbyCountdown(playerId, x, y, z, difficulty) {
       }
     }, LOBBY_CONFIG.ticksPerSecond);
   } else {
-    // existing group — new joiner syncs to current time
+    // existing group - new joiner syncs to current time
     if (group.cancelTimer) {
       try { group.cancelTimer.stop(); } catch(_){}
       group.cancelTimer = null;
@@ -653,7 +653,7 @@ function handlePadLeave(playerId, difficulty, padKeyStr) {
   const groupPre = lobbyGroupTimers[difficulty.id];
   const isLastAndFinal = members.size === 1 && members.has(pidStr) && groupPre && groupPre.secondsLeft <= 1;
   if (isLastAndFinal) {
-    // do not remove — complete with this member included
+    // do not remove - complete with this member included
     // keep party display, will be cleared on complete
     completeLobbyCountdown(groupPre);
     return;
@@ -769,7 +769,7 @@ function runDebugCommand(playerId, verb) {
   if (verb === "templates") {
     const rows = service().templatesReport();
     if (rows.length === 0) {
-      debugSay(playerId, "[dbg] no level has been loaded yet — step on a pad first");
+      debugSay(playerId, "[dbg] no level has been loaded yet - step on a pad first");
       return;
     }
     for (const row of rows) {
@@ -785,7 +785,7 @@ function runDebugCommand(playerId, verb) {
   if (verb === "mem") {
     const rows = service().memoryReport();
     if (rows.length === 0) {
-      debugSay(playerId, "[dbg] no level has been loaded yet — step on a pad first");
+      debugSay(playerId, "[dbg] no level has been loaded yet - step on a pad first");
       return;
     }
     for (const row of rows) {
@@ -806,7 +806,7 @@ function runDebugCommand(playerId, verb) {
   }
   if (verb === "blessings") {
     // The whole mechanic, in the order a player lives it: the level, the points, then the
-    // three lifetimes — what is permanent (and saved), what this run holds, what is still
+    // three lifetimes - what is permanent (and saved), what this run holds, what is still
     // counting down. It works outside a dungeon on purpose: a level is gained anywhere.
     const level = auraLevelOf(playerId);
     const key = accountKeyOf(playerId);
@@ -829,10 +829,10 @@ function runDebugCommand(playerId, verb) {
   if (verb === "crafts") {
     debugSay(playerId, `[dbg] crafts: ${CRAFTS.length} recipes registered (shards -> materials -> armors + 72 weapons)`);
     for (const set of ARMOR_SETS) {
-      debugSay(playerId, `[dbg] ${set.label} — mat: ${set.material} from ${set.shard} (tier ${set.tier})`);
+      debugSay(playerId, `[dbg] ${set.label} - mat: ${set.material} from ${set.shard} (tier ${set.tier})`);
     }
     for (const set of WEAPON_SETS) {
-      debugSay(playerId, `[dbg] ${set.label} weapons (${set.weapons} types): Sword/Dagger/Spear/Club/Mace/Whip/Bow/Crossbow/${set.label === "Sanguine" || set.label === "Spectral" || set.label === "Geo" || set.label === "Astral" ? "Staff" : "Boomerang"} — mat ${set.material} (tier ${set.tier})`);
+      debugSay(playerId, `[dbg] ${set.label} weapons (${set.weapons} types): Sword/Dagger/Spear/Club/Mace/Whip/Bow/Crossbow/${set.label === "Sanguine" || set.label === "Spectral" || set.label === "Geo" || set.label === "Astral" ? "Staff" : "Boomerang"} - mat ${set.material} (tier ${set.tier})`);
     }
     debugSay(playerId, `[dbg] Workbench: Amethite/Magmasteel/Rubellite/Serpentite (4 frag -> 1 ingot) + armor + weapons`);
     debugSay(playerId, `[dbg] Artisan Bench: Cursemetal/Kingly/Sanguine/Spectral/Geo/Astral/Voltplate + weapons`);
@@ -852,7 +852,7 @@ function runDebugCommand(playerId, verb) {
   }
   const report = service().reportOf(playerId);
   if (!report) {
-    debugSay(playerId, "[dbg] you are not in a dungeon — step on a pad first");
+    debugSay(playerId, "[dbg] you are not in a dungeon - step on a pad first");
     return;
   }
   if (verb === "chests") {
@@ -873,7 +873,7 @@ function runDebugCommand(playerId, verb) {
       + ` · origin ${report.origin ? report.origin.x + "," + report.origin.y + "," + report.origin.z : "none"}`,
     `[dbg] rooms planned ${report.planned} · queued ${report.queued} · placed ${report.placed}`
       + ` · templates ${report.templates} (off ${report.disabled})`,
-    `[dbg] room example chunk ${report.exampleChunk ? report.exampleChunk.join(",") : "none"} — /dbg templates`,
+    `[dbg] room example chunk ${report.exampleChunk ? report.exampleChunk.join(",") : "none"} - /dbg templates`,
     `[dbg] entrance chunk ${report.entrance.chunkX},${report.entrance.chunkY},${report.entrance.chunkZ}`
       + ` · ${report.entrance.loaded ? "loaded" : "NOT loaded"}`
       + ` · ${report.entrance.occupied ? "a room is there" : "empty"}`
@@ -962,11 +962,11 @@ playerCommand = (playerId, command) => {
       }
       if (!chestPos) chestPos = findNearbyChestForVider(api, playerId, 6);
       if (!chestPos) {
-        debugSay(playerId, "[vider] no chest nearby — stand next to it or use: /vider x y z");
+        debugSay(playerId, "[vider] no chest nearby - stand next to it or use: /vider x y z");
         return true;
       }
       try { crateClearChunked(api, chestPos, () => {}); } catch(_) { try { crateClearChest(api, chestPos); } catch(e) { reportErrorToOwner(e); } }
-      debugSay(playerId, `[vider] emptying chest ${chestPos[0]},${chestPos[1]},${chestPos[2]} — 36 slots chunked (6/tick) to avoid Argument too large`);
+      debugSay(playerId, `[vider] emptying chest ${chestPos[0]},${chestPos[1]},${chestPos[2]} - 36 slots chunked (6/tick) to avoid Argument too large`);
       return true;
     } catch (e) {
       debugSay(playerId, `[vider] failed: ${e && e.message ? e.message : e}`);
@@ -978,9 +978,9 @@ playerCommand = (playerId, command) => {
   try {
     if (verb === "vider") {
       const chestPos = findNearbyChestForVider(api, playerId, 6);
-      if (!chestPos) { debugSay(playerId, "[vider] no chest nearby — stand next to it"); return true; }
+      if (!chestPos) { debugSay(playerId, "[vider] no chest nearby - stand next to it"); return true; }
       try { crateClearChunked(api, chestPos, () => {}); } catch(_) { try { crateClearChest(api, chestPos); } catch(e) { reportErrorToOwner(e); } }
-      debugSay(playerId, `[vider] emptying chest ${chestPos[0]},${chestPos[1]},${chestPos[2]} — chunked clear started`);
+      debugSay(playerId, `[vider] emptying chest ${chestPos[0]},${chestPos[1]},${chestPos[2]} - chunked clear started`);
       return true;
     }
     runDebugCommand(playerId, verb);
@@ -1009,17 +1009,17 @@ const SPAWN_ITEM = "Teleport to spawn";
 //
 // A blessing is bought with a **point**, and a point is what an aura level gives. The shop is
 // the whole interface: one tile to roll, and up to three tiles to choose from. Nothing is
-// drawn in the world and nothing is written into a chunk — a blessing is a record on a
+// drawn in the world and nothing is written into a chunk - a blessing is a record on a
 // player, not a block.
 //
 // Three lifetimes, and the owner's words for them:
 //
-//   - **permanent** — saved in a player database value (`BLESSING_DB_KEY`), read back and
+//   - **permanent** - saved in a player database value (`BLESSING_DB_KEY`), read back and
 //     applied on every reconnection. The stack is a map of counts, so ten copies really are
 //     ten copies; the client options it produces are absolute, computed from the counts.
-//   - **run** — lasts until the run ends: **death, leave, or teleport to spawn**. The world
+//   - **run** - lasts until the run ends: **death, leave, or teleport to spawn**. The world
 //     keeps the list, and `endRun` is the only thing that drops it.
-//   - **timed** — a potion effect, 30 s to 2 min, and nothing else. The engine ends it on
+//   - **timed** - a potion effect, 30 s to 2 min, and nothing else. The engine ends it on
 //     time; the world only reads its own clock to say what is still running.
 //
 // The tile is **per player** (`createShopItemForPlayer`): a tile that says "you have 3
@@ -1034,7 +1034,7 @@ const STATS_ITEM = "Stats";
  *
  * A shop category shows every tile it has: there is no known way to hide one from the list,
  * and the engine has no `deleteShopItemForPlayer` at all. What it does have is
- * `resetShopItemForPlayer`, which **deletes this player's override** for a key — the tile
+ * `resetShopItemForPlayer`, which **deletes this player's override** for a key - the tile
  * then falls back to whatever the category itself holds, and disappears when nothing does.
  * That is the documented way to take a tile away, so the choice tiles are created for the
  * offer and reset once the offer is over. The roll tile never moves, which is why the
@@ -1043,12 +1043,12 @@ const STATS_ITEM = "Stats";
 const CHOICE_KEYS = ["Choice 1", "Choice 2", "Choice 3"];
 const REROLL_ITEM = "Reroll";
 
-// ── Boss arena shop hiding — Blessings + Pass deleted during boss fight ─────
+// ── Boss arena shop hiding - Blessings + Pass deleted during boss fight ─────
 function isInBossFight(playerId) {
   try {
     if (bossService && typeof bossService.isPlayerInBossArena === "function" && bossService.isPlayerInBossArena(playerId)) return true;
   } catch (_) {}
-  // Fallback distance check — works even when boss() not yet created
+  // Fallback distance check - works even when boss() not yet created
   try {
     const p = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
     if (p && p.length >= 3) {
@@ -1087,7 +1087,7 @@ try { globalThis.__hideBossShopsForPlayer = hideBossShopsForPlayer; globalThis._
  * The **custom currency** the points are shown in.
  *
  * `setCurrency` defines it for a player and puts it on the HUD, so a point is visible
- * without opening the shop. It is explicitly **not persistent** — the points are a session
+ * without opening the shop. It is explicitly **not persistent** - the points are a session
  * thing, while the blessings themselves are what is saved.
  */
 const POINTS_CURRENCY = "Blessing Point";
@@ -1099,7 +1099,7 @@ const POINTS_CURRENCY = "Blessing Point";
  * not a world variable, because a world variable is shared by everybody and would hand one
  * player's stack to the next one who joined.
  *
- * The value is written **only when it changes** — a choice of a permanent blessing, or a
+ * The value is written **only when it changes** - a choice of a permanent blessing, or a
  * choice that spends a point. Reading it happens once, on a join.
  */
 const BLESSING_DB_KEY = "dungeonBreak.blessings.v1";
@@ -1145,7 +1145,7 @@ function applyRankVisuals(playerId) {
     if (typeof api.setTargetedPlayerSettingForEveryone === "function") {
       try { api.setTargetedPlayerSettingForEveryone(playerId, "colorInLobbyLeaderboard", color || "", true); } catch(e) { reportErrorToOwner(e); }
       try { api.setTargetedPlayerSettingForEveryone(playerId, "nameColour", nameColour, true); } catch(e) { reportErrorToOwner(e); }
-      // nametag (optional) — show prefix as subtitle? minimal
+      // nametag (optional) - show prefix as subtitle? minimal
       if (rank) {
         try { api.setTargetedPlayerSettingForEveryone(playerId, "nameTagInfo", { content: [{str: api.getEntityName(playerId) || String(playerId), style:{color:"white"}}], subtitle: [{str: rank.prefix, style:{color: rank.color}}], backgroundColor: "#00000088" }, true); } catch(e) { reportErrorToOwner(e); }
       } else {
@@ -1230,7 +1230,7 @@ function permanentKeyOf(playerId) {
   return `session:${playerId}`;
 }
 
-/** Tracks potion effects given *during this run* — so we only clear what **we** gave, not what was already there. */
+/** Tracks potion effects given *during this run* - so we only clear what **we** gave, not what was already there. */
 const sessionPotionEffects = new Map(); // playerId -> Set<effectName>
 function getSessionEffects(playerId) {
   let set = sessionPotionEffects.get(String(playerId));
@@ -1249,7 +1249,7 @@ function hadEffectBefore(playerId, effectName) {
 }
 function rememberSessionEffect(playerId, effectName) {
   if (!effectName) return;
-  if (hadEffectBefore(playerId, effectName)) return; // was already there — not ours to clear
+  if (hadEffectBefore(playerId, effectName)) return; // was already there - not ours to clear
   getSessionEffects(playerId).add(effectName);
 }
 
@@ -1288,7 +1288,7 @@ function blessingSummary(playerId, level) {
 /**
  * Shows the points on the HUD as the custom currency they are.
  *
- * `setCurrency` defines it — one call — and `setCurrencyAmount` moves it. Both are wrapped:
+ * `setCurrency` defines it - one call - and `setCurrencyAmount` moves it. Both are wrapped:
  * a currency the game refuses is a missing HUD line, while an exception on a join is not.
  * `persistent: false` is the owner's rule written where it is enforced.
  */
@@ -1349,7 +1349,7 @@ function showPoints(playerId, points) {
  * Removes this player's override of a tile, which is how a tile is taken away.
  *
  * `resetShopItemForPlayer` deletes the per-player item and does **nothing** if this player
- * has none — the documented behaviour, and the reason it can be called blind on every
+ * has none - the documented behaviour, and the reason it can be called blind on every
  * refresh.
  */
 function removePlayerTile(playerId, itemKey) {
@@ -1360,7 +1360,7 @@ function removePlayerTile(playerId, itemKey) {
 /**
  * Draws this player's blessing tiles: the roll, and the offer when there is one.
  *
- * **The roll is the one tile that always exists**, so the category is never empty — the
+ * **The roll is the one tile that always exists**, so the category is never empty - the
  * shop bug the owner reported was a category being emptied. While an offer is live, three
  * `Choose` tiles join it; when the offer ends they are **deleted** with
  * `resetShopItemForPlayer`, not hidden.
@@ -1420,7 +1420,7 @@ function refreshBlessingTiles(playerId) {
   // **The choices second**, after the roll tile above: `createShopItemForPlayer` is what
   // creates the category, so resetting a key in a category that does not exist yet is an
   // avoidable edge. The screen order is `sortPriority`, not creation order.
-  // At spawn, blessings cannot be chosen — hide stale choice tiles.
+  // At spawn, blessings cannot be chosen - hide stale choice tiles.
   if (atSpawn) {
     CHOICE_KEYS.forEach((itemKey) => removePlayerTile(playerId, itemKey));
   } else {
@@ -1437,7 +1437,7 @@ function refreshBlessingTiles(playerId) {
     }
   });
   }
-  // Stats — simple bonus/malus display, always visible
+  // Stats - simple bonus/malus display, always visible
   try {
     api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, STATS_ITEM, {
       image: "Book",
@@ -1451,7 +1451,7 @@ function refreshBlessingTiles(playerId) {
     logShopFailure(STATS_ITEM, error);
   }
 
-  // Reroll tile — gold reroll, price scales with blessings already taken
+  // Reroll tile - gold reroll, price scales with blessings already taken
   try {
     const spent = account.spent | 0;
     const cost = rerollGoldCost(spent);
@@ -1463,12 +1463,12 @@ function refreshBlessingTiles(playerId) {
       customTitle: "Reroll Blessings",
       description: offer.length > 0
         ? [
-            { str: `Reroll the 3 choices — ${cost} gold\n`, style: { color: hasGold ? "#FFD700" : "#FF5555", fontWeight: "bold" } },
+            { str: `Reroll the 3 choices - ${cost} gold\n`, style: { color: hasGold ? "#FFD700" : "#FF5555", fontWeight: "bold" } },
             { str: `Price ↑ with blessings taken (${spent} taken)\n`, style: { color: "#AAAAAA" } },
             { str: hasGold ? "Click to reroll" : `Need ${cost} gold (have ${gold|0})`, style: { color: hasGold ? "#55FF55" : "#FF5555" } },
           ]
         : [
-            { str: `Reroll — ${cost} gold\n`, style: { color: "#AAAAAA" } },
+            { str: `Reroll - ${cost} gold\n`, style: { color: "#AAAAAA" } },
             { str: "Roll first, then reroll for new choices\n", style: { color: "#777777" } },
             { str: `Price ↑ with blessings taken (${spent} taken)`, style: { color: "#555555" } },
           ],
@@ -1584,7 +1584,7 @@ const NUMERIC_CLIENT_OPTIONS = new Set([
 function stripInvalidClientOptions(opts) {
   if (!opts || typeof opts !== "object") return opts;
   let out = opts;
-  // `luck` is NOT a Bloxd client option (https://bloxd.io/docs/client-options) — sending it
+  // `luck` is NOT a Bloxd client option (https://bloxd.io/docs/client-options) - sending it
   // makes the whole setClientOptions call fail with ApiError #2 (seen onPlayerJoin).
   if ("luck" in out) {
     const { luck, ...rest } = out;
@@ -1601,7 +1601,7 @@ function stripInvalidClientOptions(opts) {
       const trimmed = val.trim();
       const num = Number(trimmed);
       if (Number.isFinite(num)) {
-        // Mutate in place but ensure we don't keep string ref — create new object if needed
+        // Mutate in place but ensure we don't keep string ref - create new object if needed
         if (out === opts) out = { ...out };
         out[key] = num;
       } else {
@@ -1610,7 +1610,7 @@ function stripInvalidClientOptions(opts) {
         out = rest;
       }
     } else if (NUMERIC_CLIENT_OPTIONS.has(key) && typeof val !== "number" && typeof val !== "boolean") {
-      // Non-number where number expected (e.g. null) — drop to avoid ApiError
+      // Non-number where number expected (e.g. null) - drop to avoid ApiError
       if (val !== undefined && val !== null) {
         // Try to coerce if it's a numeric-like value
         const num = Number(val);
@@ -1625,7 +1625,7 @@ function stripInvalidClientOptions(opts) {
       }
     }
   }
-  // Ensure integer aura scale — Bloxd expects integers for these.
+  // Ensure integer aura scale - Bloxd expects integers for these.
   if ("auraPerLevel" in out) {
     const v = out.auraPerLevel;
     const n = typeof v === "string" ? Number(v.trim()) : Number(v);
@@ -1659,7 +1659,7 @@ function safeSetClientOptions(playerId, opts) {
     return cleaned;
   } catch (e) {
     const msg = e && e.message ? e.message : String(e);
-    // If it's the known Invalid argument #2, try minimal fallback — aura values are often the culprit
+    // If it's the known Invalid argument #2, try minimal fallback - aura values are often the culprit
     if (msg.includes("Invalid argument") && msg.includes("setClientOptions")) {
       try {
         // Fallback: keep only known-good fields, force aura to numbers
@@ -1714,7 +1714,7 @@ function applyBlessingOptions(playerId, base = {}) {
  * The world's own client options, the ones a join always sends.
  *
  * `autoRespawn` is deliberately absent: the owner removed it because of a game bug, and only
- * the delay is set now. The aura scale is here for the same reason as the respawn delay —
+ * the delay is set now. The aura scale is here for the same reason as the respawn delay -
  * both are per player and neither survives a reconnection.
  */
 function baseClientOptions() {
@@ -1725,14 +1725,14 @@ function baseClientOptions() {
   };
 }
 
-/** Puts a timed blessing on the player, through the engine's own effect timer. Uses api.applyEffect — visible icon + timer, as requested. */
+/** Puts a timed blessing on the player, through the engine's own effect timer. Uses api.applyEffect - visible icon + timer, as requested. */
 function applyTimedEffect(playerId, blessing) {
   // Allow in spawn except Speed (would re-introduce slowdown navigation issue)
   const effectProbe = effects.timedEffectOf(blessing);
   if (effectProbe && effectProbe.effectName === "Speed" && spawnMode.get(String(playerId)) === true) return false;
   const effect = effects.timedEffectOf(blessing);
   if (!effect) return false;
-  // Remember only if it wasn't already there — we must not clear a pre-existing effect later
+  // Remember only if it wasn't already there - we must not clear a pre-existing effect later
   const shouldTrack = !hadEffectBefore(playerId, effect.effectName);
   api.applyEffect(playerId, effect.effectName, effect.durationMs, { inbuiltLevel: effect.level });
   if (shouldTrack) rememberSessionEffect(playerId, effect.effectName);
@@ -1804,7 +1804,7 @@ function savePermanent(playerId, counts) {
  */
 /**
  * Takes off every potion effect the session was holding, without touching the permanent stack.
- * ONLY clears effects *we* gave via api.applyEffect during this game — never what was already there.
+ * ONLY clears effects *we* gave via api.applyEffect during this game - never what was already there.
  * Uses the sessionPotionEffects set populated at apply time (checked via api.getEffects/hasEffect).
  */
 function dropSessionEffects(playerId) {
@@ -1813,7 +1813,7 @@ function dropSessionEffects(playerId) {
     for (const effectName of [...tracked]) {
       try { api.removeEffect(playerId, effectName); } catch(e) { reportErrorToOwner(e); }
     }
-    // keep set until forget/clearRun fully drops it — endRun will delete below
+    // keep set until forget/clearRun fully drops it - endRun will delete below
     return;
   }
   // Fallback for old saves / no tracking yet: remove what the blessing service says we hold
@@ -1853,7 +1853,7 @@ function endRun(playerId, reason) {
  * Applies one blessing to a player, once, when it is chosen.
  *
  * The three scopes are three different things to do, and this is the only place that decides
- * which — the catalogue says what the blessing is, `effects.js` says what it adds up to, and
+ * which - the catalogue says what the blessing is, `effects.js` says what it adds up to, and
  * the world does the calls.
  */
 function applyBlessing(playerId, blessing, rarity) {
@@ -1907,7 +1907,7 @@ function announceBlessing(playerId, blessing, rarity, pointsLeft) {
  * Rolls: lays three blessings out and **reserves** the point that will pay for the pick.
  *
  * A roll with no point is refused with a message, and a roll while an offer is open re-shows
- * that offer instead of redrawing it — otherwise a player could roll, look, and roll again
+ * that offer instead of redrawing it - otherwise a player could roll, look, and roll again
  * until the three were good.
  */
 function rollBlessing(playerId) {
@@ -1917,7 +1917,7 @@ function rollBlessing(playerId) {
     return false;
   }
   if (isAtSpawn(playerId)) {
-    try { api.sendMessage(playerId, [cStr("Cannot roll Blessings at spawn — enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
+    try { api.sendMessage(playerId, [cStr("Cannot roll Blessings at spawn - enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
     try { refreshBlessingTiles(playerId); } catch(_){}
     return false;
   }
@@ -1932,7 +1932,7 @@ function rollBlessing(playerId) {
 }
 
 /**
- * Rerolls the current offer with gold — price scales with blessings already taken.
+ * Rerolls the current offer with gold - price scales with blessings already taken.
  * Does not spend a point, only gold. Replaces the 3 choices.
  */
 function rerollBlessing(playerId) {
@@ -1942,14 +1942,14 @@ function rerollBlessing(playerId) {
     return false;
   }
   if (isAtSpawn(playerId)) {
-    try { api.sendMessage(playerId, [cStr("Cannot reroll Blessings at spawn — enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
+    try { api.sendMessage(playerId, [cStr("Cannot reroll Blessings at spawn - enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
     try { refreshBlessingTiles(playerId); } catch(_){}
     return false;
   }
   const key = accountKeyOf(playerId);
   const account = blessings().accountOf(key);
   if (account.offer.length === 0) {
-    try { api.sendMessage(playerId, [cStr("No Blessing offer to reroll — roll first", MSG_COLORS.gray)]); } catch(_){}
+    try { api.sendMessage(playerId, [cStr("No Blessing offer to reroll - roll first", MSG_COLORS.gray)]); } catch(_){}
     refreshBlessingTiles(playerId);
     return false;
   }
@@ -1981,8 +1981,8 @@ function rerollBlessing(playerId) {
 /**
  * Chooses one of the three: **this is the point being spent**, and the blessing is applied.
  *
- * The service refuses anything that is not one of the offered blessings — a stale tile, a
- * card clicked after the offer was consumed — so the shop can never be charged for a choice
+ * The service refuses anything that is not one of the offered blessings - a stale tile, a
+ * card clicked after the offer was consumed - so the shop can never be charged for a choice
  * that was not on screen. Then the tiles go **back to their normal state**, the point on the
  * HUD moves, and the shop is **closed**: the pick is final.
  */
@@ -1993,7 +1993,7 @@ function chooseBlessing(playerId, position) {
     return false;
   }
   if (isAtSpawn(playerId)) {
-    try { api.sendMessage(playerId, [cStr("Cannot select Blessings at spawn — enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
+    try { api.sendMessage(playerId, [cStr("Cannot select Blessings at spawn - enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
     try { refreshBlessingTiles(playerId); } catch(_){}
     return false;
   }
@@ -2005,7 +2005,7 @@ function chooseBlessing(playerId, position) {
     return false;
   }
   applyBlessing(playerId, result.blessing, result.rarity);
-  // Shop closes first — chat is invisible while it is open, so the announcement must come
+  // Shop closes first - chat is invisible while it is open, so the announcement must come
   // after the close to be seen.
   refreshBlessingTiles(playerId);
   closeShop(playerId);
@@ -2014,7 +2014,7 @@ function chooseBlessing(playerId, position) {
 }
 
 /**
- * Tracks shop open state — `openShop(playerId, true)` is a toggle, so closing
+ * Tracks shop open state - `openShop(playerId, true)` is a toggle, so closing
  * when closed would open it. This is the bug that made death open the shop.
  */
 const shopOpen = new Set();
@@ -2046,14 +2046,14 @@ function closeShop(playerId) {
  * Three things that must not survive a reconnection and all happen here: the game's aura is
  * set back to nothing, the in-memory account is dropped, the points currency is shown at 0,
  * and any run the player had is over. Then the **permanent** stack is read back from the
- * database value and applied — the one thing that *does* survive, because the owner asked for
+ * database value and applied - the one thing that *does* survive, because the owner asked for
  * it to.
  */
 function resetPlayerProgress(playerId) {
-  // On garde l'XP (aura) meme en quittant/mourrant — plus de reset à 0
+  // On garde l'XP (aura) meme en quittant/mourrant - plus de reset à 0
   // A session that is forgotten must not leave an effect behind: the run's lasting potions
   // (Thorns) and any timer belong to the session that is being dropped.
-  // Only effects *we* gave — never what was already there before the game.
+  // Only effects *we* gave - never what was already there before the game.
   dropSessionEffects(playerId);
   clearSessionEffectsTracking(playerId);
   blessings().forget(accountKeyOf(playerId));
@@ -2078,7 +2078,7 @@ const SHOP_ITEMS = [
       image: "spawnicon.png",
       customTitle: [{ translationKey: "classicGame:teleportToLobbySpawn" }],
       description: [],
-      // pas de cost: sinon le shop affiche le placeholder "free" — ce n'est pas un achat
+      // pas de cost: sinon le shop affiche le placeholder "free" - ce n'est pas un achat
       canBuy: true,
       sortPriority: 0,
     },
@@ -2090,7 +2090,7 @@ const SHOP_ITEMS = [
  *
  * Called again by `onPlayerJoin` as a safety net: an item registered while no player
  * was online is not always shown to the first player who joins, and re-creating an
- * existing item simply replaces it — the documented behaviour of `createShopItem`.
+ * existing item simply replaces it - the documented behaviour of `createShopItem`.
  */
 function registerShopItems() {
   for (const entry of SHOP_ITEMS) {
@@ -2105,16 +2105,16 @@ function registerShopItems() {
 }
 
 onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInputMaybe) => {
-  // Ranks — now in Utilities (legacy Ranks still handled)
+  // Ranks - now in Utilities (legacy Ranks still handled)
   if (itemKey === "Rank" && (categoryKey === SHOP_CATEGORY || categoryKey === "Ranks")) {
     try {
-      // api may pass (playerId, cat, key, item, userInput) or (playerId, cat, key, userInput) — handle both
+      // api may pass (playerId, cat, key, item, userInput) or (playerId, cat, key, userInput) - handle both
       let chosen = null;
       if (typeof userInputMaybe === "string") chosen = userInputMaybe;
       else if (typeof itemOrInput === "string") chosen = itemOrInput;
       else if (itemOrInput && typeof itemOrInput === "object" && typeof itemOrInput.userInput === "string") chosen = itemOrInput.userInput;
       if (!chosen) {
-        // fallback: try reading item customTitle? no — just return
+        // fallback: try reading item customTitle? no - just return
         return;
       }
       const label = String(chosen).trim();
@@ -2181,13 +2181,13 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
     }
   } catch(_){}
   service().teleportToSpawn(playerId);
-  endRun(playerId, [cStr("Run over — permanent stay", MSG_COLORS.gray)]);
+  endRun(playerId, [cStr("Run over - permanent stay", MSG_COLORS.gray)]);
   stopLobbyCountdown(playerId);
   try { spawnMode.set(String(playerId), true); } catch(e) { reportErrorToOwner(e); }
   try { ensureSurvivalGamemode(playerId); } catch(e) { reportErrorToOwner(e); }
   try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e) { reportErrorToOwner(e); }
   try { applyMusic(playerId); } catch(e) { reportErrorToOwner(e); }
-  // Clear all middle texts (both "" and [] forms) — boss bar lives in middleTextTop
+  // Clear all middle texts (both "" and [] forms) - boss bar lives in middleTextTop
   try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
   try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
   try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
@@ -2234,7 +2234,7 @@ tick = () => {
         const d = service().dungeonOf ? service().dungeonOf(pid) : null;
         if (!d || !d.difficulty) continue;
         ranks().recordTime(pid, d.difficulty.id, 1);
-        // also track rooms? rooms via discoverRoom hook below — but time already
+        // also track rooms? rooms via discoverRoom hook below - but time already
       } catch(e) { reportErrorToOwner(e); }
     }
     if (rankTickCounter % 20 === 0) {
@@ -2278,7 +2278,7 @@ onPlayerJoin = (playerId) => {
   // Tutoriel: premier join → clé + flèche rouge crate, remplace welcome
   try {
     if (shouldRunTutorial(api, playerId) && onTutorialJoin(api, playerId)) {
-      // tuto a pris le relais — pas de welcome normal
+      // tuto a pris le relais - pas de welcome normal
     } else {
       api.sendMessage(playerId, [cStr("Welcome to Dungeon Break!", MSG_COLORS.gold)]);
     }
@@ -2310,7 +2310,7 @@ onPlayerJoin = (playerId) => {
  * A player opened the shop: the tiles are redrawn, because the count on them is theirs.
  *
  * A point is derived from the aura level, and a level can be gained while the shop is
- * closed — even outside a dungeon. Redrawing on open is what makes the tile true without a
+ * closed - even outside a dungeon. Redrawing on open is what makes the tile true without a
  * tick spent watching every player's XP.
  *
  * Only the opening matters; a close has nothing to redraw.
@@ -2361,7 +2361,7 @@ onPlayerLeave = (playerId) => {
     closeShop(playerId);
   } catch(e) { reportErrorToOwner(e); }
   service().leave(playerId);
-  // **Leaving ends the run** — the owner's third end — and the session's account goes with
+  // **Leaving ends the run** - the owner's third end - and the session's account goes with
   // it. The permanent stack was already saved when it changed, so nothing is lost that was
   // meant to be kept.
   endRun(playerId, "");
@@ -2382,7 +2382,7 @@ onPlayerLeave = (playerId) => {
       removePlayerTile(playerId, key);
     } catch(e) { reportErrorToOwner(e); }
   }
-  // HUD: back to 0 even while offline — next join starts from a clean slate.
+  // HUD: back to 0 even while offline - next join starts from a clean slate.
   try {
     showPoints(playerId, 0);
   } catch(e) { reportErrorToOwner(e); }
@@ -2410,7 +2410,7 @@ onPlayerChat = (playerId, chatMessage, channelName) => {
  * A player clicked a block. In a dungeon, a click on a chest pays a key out once.
  *
  * The documented signature is `(playerId, wasAltClick, x, y, z, block, targetEId)`, and the
- * coordinates are the block that was clicked — the only position used here. Asking
+ * coordinates are the block that was clicked - the only position used here. Asking
  * `getPosition` would answer where the player stands *now*, a different block and sometimes
  * a different room.
  *
@@ -2419,7 +2419,7 @@ onPlayerChat = (playerId, chatMessage, channelName) => {
  * be in front of one must not pay twice.
  */
 onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
-  // Quest NPC interaction — double-click (block-pirate style), crouch+double reroll
+  // Quest NPC interaction - double-click (block-pirate style), crouch+double reroll
   try { if (targetEId && onQuestInteract(api, playerId, targetEId)) return; } catch(_) {}
   // Mobile fallback: tap near NPC without entity aim (block-pirate npcNearPoint, radius 3)
   try { if (!targetEId && onQuestClickNear(api, playerId, x, y, z)) return; } catch(_) {}
@@ -2443,7 +2443,7 @@ onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
       }
     }
   } catch(_) {}
-  // Only a `Chest` — that is the block the builds hold, and the caller does not have to
+  // Only a `Chest` - that is the block the builds hold, and the caller does not have to
   // know what a chest gives to know what a chest is.
   if (targetEId) return;
   if (!isChestBlock(block)) return;
@@ -2464,7 +2464,7 @@ onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
  *
  * The count is the dungeon's, not the room's: `mobKilled` knows which room the mob was
  * tracked in, and clears it only when it was the last one. A mob killed outside a
- * dungeon — there are none, but a stale id could drift in — is ignored.
+ * dungeon - there are none, but a stale id could drift in - is ignored.
  */
 onPlayerKilledMob = (playerId, mobId) => {
   try { track(playerId, "combat", "kill"); } catch(_){}
@@ -2483,10 +2483,10 @@ onPlayerKilledMob = (playerId, mobId) => {
       try { api.sendFlyingMiddleMessage(playerId, [{ str: `+${mobAura} XP` }, { icon: "Aura XP Orb" }], 50, 500); } catch(_) {}
     }
   } catch(e) { reportErrorToOwner(e); }
-  // Weapon abilities on kill (PvE) — Rubellite stack, Spectral vacuum, Geo mines, Astral glowing
+  // Weapon abilities on kill (PvE) - Rubellite stack, Spectral vacuum, Geo mines, Astral glowing
   try { onMobKilled(api, playerId, mobId); } catch(e) { reportErrorToOwner(e); }
   try { onArmorMobKilled(api, playerId, mobId); } catch(e) { reportErrorToOwner(e); }
-  // Loot léger des mobs — max 2 items différents (comme crates mais léger)
+  // Loot léger des mobs - max 2 items différents (comme crates mais léger)
   try {
     const d = service().dungeonOf(playerId);
     if (d && d.difficulty) {
@@ -2517,7 +2517,7 @@ onPlayerKilledMob = (playerId, mobId) => {
 };
 
 /**
- * A mob the game removed by itself — too far from any player, or too many for the lobby.
+ * A mob the game removed by itself - too far from any player, or too many for the lobby.
  *
  * Forgotten, and **not** counted as a kill: a room is only clear when the player cleared
  * it, otherwise a mob wandering off would hand out the reward for free.
@@ -2531,7 +2531,7 @@ onMobDespawned = (mobId) => {
     // Nothing to report and nothing to fix.
   }
 };
-// Ne plus utiliser isAlive (pas fiable) — on track les deletes avec onEntityDeleted (ajout 28 Aug 2026)
+// Ne plus utiliser isAlive (pas fiable) - on track les deletes avec onEntityDeleted (ajout 28 Aug 2026)
 onPlayerCrafted = (playerId, recipeName, amount) => {
   try { track(playerId, "craft", "success", { gameCategoryId: String(recipeName||"unknown"), numericValue: Number(amount)||1 }); } catch(_){}
 };
@@ -2559,7 +2559,7 @@ onPlayerCrouch = (playerId, isCrouching) => {
   try { onNovaCrouchChange(api, playerId, isCrouching); } catch(e) { reportErrorToOwner(e); }
 };
 
-// Prevent all PvP in the game — explicitly requested
+// Prevent all PvP in the game - explicitly requested
 onPlayerDamagingOtherPlayer = (attackingPlayer, damagedPlayer, damageDealt, withItem, bodyPartHit, damagerDbId, damageInfo) => {
   return "preventDamage";
 };
@@ -2614,7 +2614,7 @@ onPlayerDamagingMob = (playerId, mobId, damageDealt, ...rest) => {
     }
   } catch(e) { reportErrorToOwner(e); }
 
-  // Visual effect + elemental ability (PVE only) — returns proc extraDamage
+  // Visual effect + elemental ability (PVE only) - returns proc extraDamage
   let extra = 0;
   let visualResult = null;
   try {
@@ -2684,7 +2684,7 @@ onMobDamagingPlayer = (mobId, playerId, damageDealt, ...rest) => {
   if (Number.isFinite(armorModified) && Number.isFinite(Number(dmg))) return armorModified;
   if (scaled !== undefined) return scaled;
 };
-// Environmental damage (lava, fall) — lava always hurts, even at spawn
+// Environmental damage (lava, fall) - lava always hurts, even at spawn
 // Fallback tick-based lava damage is also enforced (see tickLavaDamage) because
 // Bloxd's onPlayerTookDamage is not reliably fired for lava on this host.
 onPlayerTookDamage = (playerId, damage, cause) => {
@@ -2771,19 +2771,19 @@ function tickLavaDamage() {
  * A player died. **Dying is a way out now**, and it is the same way as the shop button.
  *
  * `teleportToSpawn` is that way: it moves the player to the lobby and forgets the dungeon
- * in the same call, which is what stops the generator — the tick reads `playerDungeons`, so
+ * in the same call, which is what stops the generator - the tick reads `playerDungeons`, so
  * dropping the record ends the scan, the queue and the copies for that player, and the mobs
  * of the dungeon are killed on the way out. Dying and buying "Teleport to spawn" lead to the
  * same place, through the same function, so they cannot drift apart.
  *
  * What comes back is **the position**, never `true`: `true` means "I handle the teleport
- * myself", and nothing here would move the player — they would respawn where they died.
+ * myself", and nothing here would move the player - they would respawn where they died.
  *
  * A player who is not in a dungeon is left to the game.
  */
 onRespawnRequest = (playerId) => {
   const inDungeon = service().inDungeon(playerId);
-  // Boss arena check — also needs handling, otherwise default game respawn would leave player in arena
+  // Boss arena check - also needs handling, otherwise default game respawn would leave player in arena
   const inBossArena = (() => {
     try {
       if (boss() && typeof boss().isPlayerInBossArena === "function" && boss().isPlayerInBossArena(playerId)) return true;
@@ -2801,7 +2801,7 @@ onRespawnRequest = (playerId) => {
   if (!inDungeon && !inBossArena) return;
 
   if (inBossArena && !inDungeon) {
-    // Death caused by boss — same fix as dungeon but with boss cleanup; must return valid pos not false
+    // Death caused by boss - same fix as dungeon but with boss cleanup; must return valid pos not false
     stopLobbyCountdown(playerId);
     try { boss().handleBossDeath(playerId); } catch(_){}
     try { service().teleportToSpawn(playerId); } catch(_){ try{ api.setPosition(playerId, LOBBY_POSITION); }catch(__){} }
@@ -2828,7 +2828,7 @@ onRespawnRequest = (playerId) => {
   try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e) { reportErrorToOwner(e); }
   try { applyMusic(playerId); } catch(e) { reportErrorToOwner(e); }
   api.setClientOption(playerId, "middleTextUpper", "");
-  endRun(playerId, [cStr("You died — run lost, permanent stay", MSG_COLORS.gray)]);
+  endRun(playerId, [cStr("You died - run lost, permanent stay", MSG_COLORS.gray)]);
   // XP gardé en mourrant: on ne reset plus l'aura, on garde le niveau
   blessings().forget(accountKeyOf(playerId));
   blessings().setPermanent(accountKeyOf(playerId), loadPermanent(playerId));
@@ -2844,16 +2844,16 @@ onRespawnRequest = (playerId) => {
   } catch(_) { showPoints(playerId, 0); }
   refreshBlessingTiles(playerId);
   closeShop(playerId);
-  api.sendMessage(playerId, [cStr("You died — but XP kept", MSG_COLORS.green)])
+  api.sendMessage(playerId, [cStr("You died - but XP kept", MSG_COLORS.green)])
   return LOBBY_POSITION;
 };
 
-// ----------------------------------------------------------- prevent breaking — aucun bloc cassable par un joueur --
+// ----------------------------------------------------------- prevent breaking - aucun bloc cassable par un joueur --
 onPlayerAttemptChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
   try {
     if (toBlock === "Air") return "preventChange";
-    // Prevent placing chests at spawn (spawn spam / storage bypass)
-    if (typeof toBlock === "string" && toBlock.includes("Chest")) {
+    // Prevent placing chests at spawn (spawn spam / storage bypass) - moonstone chest is exempt (player must be able to place it)
+    if (typeof toBlock === "string" && toBlock.includes("Chest") && !toBlock.includes("Moonstone")) {
       let inSpawn = false;
       try { inSpawn = isAtSpawn(playerId) || isInSpawnPosition(playerId); } catch(_){}
       if (!inSpawn) {
@@ -2875,8 +2875,27 @@ onPlayerChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
   } catch(_) {}
 };
 
-// ----------------------------------------------------------- crate lock — prevent stealing (only roller can open, no exceptions) --
+// ----------------------------------------------------------- crate lock - prevent stealing (only roller can open, no exceptions) --
+// Moonstone tracking: if player has a moonstone chest open, chest protection is disabled for them (they may put/take freely in moonstone)
+const _moonstoneOpen = new Map(); // playerId -> timestamp ms
+function _setMoonstoneOpen(playerId, isMoonstone){
+  try {
+    const k = String(playerId);
+    if (isMoonstone) _moonstoneOpen.set(k, Date.now());
+    else _moonstoneOpen.delete(k);
+  } catch(_){}
+}
+function _isMoonstoneOpen(playerId){
+  try {
+    const k = String(playerId);
+    const ts = _moonstoneOpen.get(k);
+    if (!ts) return false;
+    if (Date.now() - ts > 30000) { _moonstoneOpen.delete(k); return false; }
+    return true;
+  } catch(_){ return false; }
+}
 onPlayerAttemptOpenChest = (playerId, x, y, z, isMoonstoneChest, isIronChest) => {
+  try { _setMoonstoneOpen(playerId, !!isMoonstoneChest); } catch(_){}
   if (isMoonstoneChest) return;
   try {
     if (crateIsOwnedByOther(api, [x, y, z], playerId)) {
@@ -2889,8 +2908,11 @@ onPlayerAttemptOpenChest = (playerId, x, y, z, isMoonstoneChest, isIronChest) =>
     }
   } catch(e) { reportErrorToOwner(e); }
 };
+onPlayerOpenedChest = (playerId, x, y, z, isMoonstoneChest, isIronChest) => {
+  try { _setMoonstoneOpen(playerId, !!isMoonstoneChest); } catch(_){}
+};
 
-// ----------------------------------------------------------- chest protection — allow take, never put (all chests, especially spawn) --
+// ----------------------------------------------------------- chest protection - allow take, never put (all chests except moonstone, especially spawn) --
 const CHEST_PROTECT_ENABLED = true;
 // Bloxd inventory: 0-46 = player (36 inv +5 armor + crafting/hand), 47+ = chest (36 slots). Source: r/bloxd moonstone 46 threshold + wiki 36 chest slots.
 const CHEST_INV_LAST = 46;
@@ -2898,11 +2920,13 @@ function _isChestIdx(idx){ return Number.isFinite(idx) && idx > CHEST_INV_LAST; 
 function _isPlayerIdx(idx){ return Number.isFinite(idx) && idx >= 0 && idx <= CHEST_INV_LAST; }
 function _chestPutShouldBlock(playerId){
   if (!CHEST_PROTECT_ENABLED) return false;
-  // Global per user request: never allow put into any chest, only take
+  // Moonstone chest is fully allowed: place and everything (per user request)
+  if (_isMoonstoneOpen(playerId)) return false;
+  // Global per user request: never allow put into any standard chest, only take
   return true;
 }
 function _notifyChestPutBlocked(playerId){
-  try { api.sendMessage(playerId, [cStr("You cannot put items into chests — you can only take.", MSG_COLORS.red)]); } catch(_){}
+  try { api.sendMessage(playerId, [cStr("You cannot put items into chests - you can only take.", MSG_COLORS.red)]); } catch(_){}
 }
 // General move: inventory -> chest = put (blocked)
 onPlayerMoveInvenItem = (playerId, fromIdx, toStartIdx, toEndIdx, amt) => {
@@ -2946,7 +2970,10 @@ onPlayerSwapInvenSlots = (playerId, i, j) => {
 onChestUpdated = (initiatorEId, isMoonstoneChest, x, y, z) => {
   try {
     if (!CHEST_PROTECT_ENABLED) return;
-    // Only care about standard chests at spawn — moonstone at spawn also blocked
+    // Moonstone chest is exempt (fully allowed)
+    if (isMoonstoneChest) { try { _setMoonstoneOpen(initiatorEId, true); } catch(_){} return; }
+    // keep moonstone flag in sync when standard chest updated
+    try { _setMoonstoneOpen(initiatorEId, false); } catch(_){}
     if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
       let inSpawn = false;
       try { const dx=x-SPAWN_CENTER[0], dy=y-SPAWN_CENTER[1], dz=z-SPAWN_CENTER[2]; if (Math.sqrt(dx*dx+dy*dy+dz*dz) <= SPAWN_RADIUS) inSpawn = true; } catch(_){}
@@ -2962,7 +2989,7 @@ onChestUpdated = (initiatorEId, isMoonstoneChest, x, y, z) => {
   } catch(e){ reportErrorToOwner(e); }
 };
 
-// ----------------------------------------------------------- crate — global arrow API for code blocks --
+// ----------------------------------------------------------- crate - global arrow API for code blocks --
 // Exposed as arrow functions so a Bloxd code block can call them: `a=()=>{}` pattern required.
 // `generateChest` is the entry point a code block calls: `generateChest(playerId, chestPos, rarity)`
 //
@@ -2978,7 +3005,7 @@ globalThis.LOOT_TABLE = LOOT_TABLE;
 getWeightedRandomItem = (rarity) => crateGetWeightedRandomItem(rarity);
 hasKey = (playerId, rarity) => crateHasKey(api, playerId, rarity);
 consumeKey = (playerId, rarity) => crateConsumeKey(api, playerId, rarity);
-// Safe chest empty — works even on overfilled chest (36 slots, chunked 6/tick avoids Argument too large)
+// Safe chest empty - works even on overfilled chest (36 slots, chunked 6/tick avoids Argument too large)
 emptyChest = (...args) => {
   try {
     let chestPos = null;
@@ -2993,7 +3020,7 @@ emptyChest = (...args) => {
 };
 clearChest = emptyChest;
 viderCoffre = emptyChest;
-// main entry: must be arrow for code-block reachability — lowers chest by 1 on open (more space, no misclick roll vs reopen)
+// main entry: must be arrow for code-block reachability - lowers chest by 1 on open (more space, no misclick roll vs reopen)
 generateChest = (playerId, chestPos, rarity) => {
   const result = crateGenerateChest(api, playerId, chestPos, rarity);
   if (result) {
@@ -3026,7 +3053,7 @@ scheduleInterval(() => {
   try { crateTick(api); } catch(e) { reportErrorToOwner(e); }
 }, 20);
 
-// Spawn state check (blessings) — gamemode stays survivalAdventure, only on transition
+// Spawn state check (blessings) - gamemode stays survivalAdventure, only on transition
 scheduleInterval(() => {
   try { tickSpawnCheck(); } catch(e) { reportErrorToOwner(e); }
 }, 20);
@@ -3036,7 +3063,7 @@ scheduleInterval(() => {
   try { crateTickClear(api); } catch(e) { reportErrorToOwner(e); }
 }, 1);
 
-// Music loop — enforce correct track in dungeon vs lobby (loop)
+// Music loop - enforce correct track in dungeon vs lobby (loop)
 scheduleInterval(() => {
   try { tickMusic(); } catch(e) { reportErrorToOwner(e); }
 }, 100);
@@ -3044,5 +3071,5 @@ scheduleInterval(() => {
 // The shop is registered once at load; `onPlayerJoin` repeats it for the first player.
 registerShopItems();
 
-// Daily Quests — NPC [5.5,21,4.5] direct spawn, never despawn, look 5s, sidebar
+// Daily Quests - NPC [5.5,21,4.5] direct spawn, never despawn, look 5s, sidebar
 try { initQuestSystem(api); } catch(e) { reportErrorToOwner(e); }

@@ -1,5 +1,5 @@
 /**
- * Tutorial ~90s — 3 steps, native groundArrowPath.
+ * Tutorial ~90s - 3 steps, native groundArrowPath.
  * 1) Join → Wooden Key + red arrow to crate [31.5,20,-0.5] + highlight hotbar slot
  * 2) generateChest() → "collect the loot" + remove highlight
  * 3) Green arrow to dungeon [2.5,20,-7.5]

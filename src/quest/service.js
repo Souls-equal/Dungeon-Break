@@ -1,5 +1,5 @@
 /**
- * Daily Quests — service
+ * Daily Quests - service
  *
  * - NPC spawns directly at [5.5,21,4.5], never despawns, looks at nearest player every 5s
  * - No default quest: player gets one with a single click on NPC
@@ -170,7 +170,7 @@ function createNewQuest(api, playerId, excludeId) {
   return fresh;
 }
 
-/** Sidebar — empty when no quest or finished */
+/** Sidebar - empty when no quest or finished */
 function buildSidebarLines(api, playerId, state) {
   if (!state || state.completed) {
     return [];
@@ -234,7 +234,7 @@ function clearSidebar(api, playerId) {
   } catch (_) {}
 }
 
-/** Reward — minimal chat (1 line) */
+/** Reward - minimal chat (1 line) */
 function giveReward(api, playerId, state) {
   const tpl = templateForState(state);
   if (!tpl) return;
@@ -252,7 +252,7 @@ function giveReward(api, playerId, state) {
       api.applyAuraChange(playerId, reward.aura);
     }
   } catch (_) {}
-  // Pass XP — random in [x-100, x+100] where x depends on quest difficulty (template + power scaling)
+  // Pass XP - random in [x-100, x+100] where x depends on quest difficulty (template + power scaling)
   try {
     const passXp = rollQuestPassXp(tpl, state.power);
     addPassXp(api, playerId, passXp);
@@ -287,7 +287,7 @@ function giveReward(api, playerId, state) {
   } catch (_) {}
 }
 
-/** Progression — only if player has a quest */
+/** Progression - only if player has a quest */
 function addProgress(api, playerId, type, amount = 1, meta) {
   try {
     const state = loadQuestState(api, playerId);
@@ -442,7 +442,7 @@ function updateNpcLook(api) {
   } catch (_) {}
 }
 
-/** Walk tracking — called each tick for each player */
+/** Walk tracking - called each tick for each player */
 function tickWalkAndTime(api) {
   try {
     const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
@@ -473,7 +473,7 @@ function tickWalkAndTime(api) {
         if (state && !state.completed) {
           const tpl = templateForState(state);
           if (tpl && tpl.type === "time_played") {
-            // Only count if in dungeon — check via spawn distance or service if available
+            // Only count if in dungeon - check via spawn distance or service if available
             // For now count always but throttle: 1 per tick = 20 per second
             addProgress(api, pid, "time_played", 1);
           }
@@ -629,7 +629,7 @@ export function onQuestInteract(api, playerId, targetId) {
     return true;
   }
 
-  // Has quest — crouch+click to reroll (even if completed, reroll takes priority) — keep ↻ emoji
+  // Has quest - crouch+click to reroll (even if completed, reroll takes priority) - keep ↻ emoji
   if (crouching) {
     const fresh = createNewQuest(api, playerId, state.questId);
     try { track(playerId, "quest", "reroll", { gameCategoryId: fresh.questId }); } catch(_){}
@@ -668,7 +668,7 @@ export function onQuestInteract(api, playerId, targetId) {
     return true;
   }
 
-  // Has quest already — simple feedback (multi-color, not single-color)
+  // Has quest already - simple feedback (multi-color, not single-color)
   try {
     api.sendMessage(playerId, [
       { str: "⌬ A ", style: { color: "#CCCCCC" } },

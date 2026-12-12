@@ -159,7 +159,7 @@ test("chest block names: any block containing Chest", () => {
   // Rotations and trapped variants all contain "Chest"
   assert.equal(isChestBlock("Chest North"), true);
   assert.equal(isChestBlock("Trapped Chest"), true);
-  assert.equal(isChestBlock("Iron Chest"), true, "every chest variant is accepted — none except plain chests are on the map");
+  assert.equal(isChestBlock("Iron Chest"), true, "every chest variant is accepted - none except plain chests are on the map");
   assert.equal(isChestBlock("Air"), false);
   assert.equal(isChestBlock(null), false);
   assert.equal(isChestBlock(undefined), false);

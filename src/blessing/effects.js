@@ -6,7 +6,7 @@
  *
  * - a **permanent** blessing is saved (a player database value) and comes back on every
  * reconnection; its effects **stack**;
- * - a **run** blessing lasts until the run ends — death, leave, or teleport to spawn;
+ * - a **run** blessing lasts until the run ends - death, leave, or teleport to spawn;
  * - a **timed** blessing is a potion effect of 30 s to 2 min, and nothing else, because the
  * engine already ends those on time.
  *
@@ -72,7 +72,7 @@ export function createBonuses() {
  *
  * `run` bonuses are client-option adds by definition; a `client` effect is one too, with an
  * optional `floor` (a soft cap) and an optional `set` for a switch such as wall climbing. A
- * `potion` effect touches no client option at all here — it is the engine's.
+ * `potion` effect touches no client option at all here - it is the engine's.
  */
 function multOf(blessing) {
   const m = blessing && blessing.multiplier;
@@ -189,7 +189,7 @@ const SWITCH_OPTIONS = ["canClimbWalls"];
 /** Every **numeric** client option this module owns, and therefore always sends. */
 const MANAGED_OPTIONS = Object.keys(BASE_CLIENT_OPTIONS);
 
-/** Luck is not a client option — compute it separately for loot. */
+/** Luck is not a client option - compute it separately for loot. */
 export function luckOf(bonuses) {
   const add = bonuses && bonuses.add ? bonuses.add.luck : undefined;
   return roundOption(BASE_LUCK + (Number.isFinite(add) ? add : 0));
@@ -226,7 +226,7 @@ export function readPermanentSave(value) {
   return counts;
 }
 
-/** The save value for a map of counts: `{"toughened_hide":3}` — stable order, no spaces. */
+/** The save value for a map of counts: `{"toughened_hide":3}` - stable order, no spaces. */
 export function saveOf(counts) {
   const sorted = Object.keys(counts || {}).sort();
   const clean = {};
@@ -275,7 +275,7 @@ export function optionsFrom(permanentCounts, runBlessings = [], base = {}) {
  * The **timed** effect of a blessing, or `null`.
  *
  * The owner's window: 30 s at the shortest, 2 min at the longest, and a value outside it is
- * clamped rather than refused — a catalogue typo must still give a blessing that works.
+ * clamped rather than refused - a catalogue typo must still give a blessing that works.
  */
 export const TIMED_MIN_MS = 30000;
 export const TIMED_MAX_MS = 120000;

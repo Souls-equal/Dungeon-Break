@@ -1,5 +1,5 @@
 /**
- * Ranks — config
+ * Ranks - config
  * Each rank has a unique color (chat prefix + leaderboard).
  * Restricted ones (OWNER/TESTER) are only available to named players.
  * Others are unlocked via achievements: crates, kills, rooms/time.
@@ -39,7 +39,7 @@ export const RANKS = [
     sort: 10,
     unlock: null, // free for all
   },
-  // Crates — palier 1,2 + rarity
+  // Crates - palier 1,2 + rarity
   {
     id: "hunter",
     label: "HUNTER",
@@ -64,7 +64,7 @@ export const RANKS = [
     sort: 22,
     unlock: { type: "cratesRare", count: 10 }, // Rare+ (Rare/Epic/Legendary)
   },
-  // Kills — paliers
+  // Kills - paliers
   {
     id: "slayer",
     label: "SLAYER",
@@ -90,7 +90,7 @@ export const RANKS = [
     sort: 40,
     unlock: { type: "rooms", count: 25 },
   },
-  // Time in dungeon — paliers
+  // Time in dungeon - paliers
   {
     id: "veteran",
     label: "VETERAN",
@@ -116,7 +116,7 @@ export const RANKS = [
     unlock: { type: "timeHell", countTicks: 20 * 60 * 60 }, // 60 min in Hell
   },
 
-  // ── Boss — progression ────────────────────────────────────────────
+  // ── Boss - progression ────────────────────────────────────────────
   // Battre des boss (total)
   {
     id: "boss_slayer",
@@ -224,7 +224,7 @@ export const RANKS = [
     description: "Defeat the Ice Shard 5 times",
   },
 
-  // Collection — tous les types
+  // Collection - tous les types
   {
     id: "collector",
     label: "COLLECTOR",
@@ -253,7 +253,7 @@ export function isAvailableForPlayer(rank, playerName) {
   if (!isRestricted(rank)) return true;
   return rank.restrictedTo.includes(playerName);
 }
-// unlock helpers — rarity groups
+// unlock helpers - rarity groups
 export const RARE_RARITIES = ["Rare", "Epic", "Legendary"];
 export function isRareRarity(rarity) {
   return RARE_RARITIES.includes(rarity);

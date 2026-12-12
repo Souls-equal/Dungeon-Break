@@ -1,5 +1,5 @@
 /**
- * Pass — service
+ * Pass - service
  * - DB persistence via PlayerDbValue
  * - 500 XP per tier, 20 tiers
  * - Each tier has 2 shop tiles: [Reward clickable] [Description textStyling, no icon if possible]
@@ -246,7 +246,7 @@ export function refreshPassShop(api, playerId) {
       const barFilled = Math.round(pct/10);
       const bar = "█".repeat(barFilled) + "░".repeat(10-barFilled);
       const descLines = [];
-      descLines.push({ str: `Tier ${t} — ${tierDef.title}\n`, style: { color: "#FFD700", fontWeight: "bold" } });
+      descLines.push({ str: `Tier ${t} - ${tierDef.title}\n`, style: { color: "#FFD700", fontWeight: "bold" } });
       descLines.push({ str: `Requires ${req} XP`, style: { color: unlocked ? "#55FF55" : "#AAAAAA" } });
       descLines.push({ str: ` · You: ${xp} XP (${pct}%)\n`, style: { color: "#FFFFFF" } });
       descLines.push({ str: `${bar}\n`, style: { color: pct>=100 ? "#55FF55" : "#555555" } });
@@ -262,7 +262,7 @@ export function refreshPassShop(api, playerId) {
       descLines.push({ str: rewardText + "\n", style: { color: "#FFFFFF" } });
       if (claimed) descLines.push({ str: "✓ Already claimed", style: { color: "#55FF55", fontWeight: "bold" } });
       else if (unlocked) descLines.push({ str: "→ Claim the reward tile!", style: { color: "#FFD700", fontWeight: "bold" } });
-      else descLines.push({ str: `Locked — need ${req - xp} more XP`, style: { color: "#FF5555" } });
+      else descLines.push({ str: `Locked - need ${req - xp} more XP`, style: { color: "#FF5555" } });
 
       const item = {
         image: "Book",
@@ -283,7 +283,7 @@ export function onPassBought(api, playerId, itemKey) {
     try { if (typeof api.sendMessage === "function") api.sendMessage(playerId, [{ str: "Pass disabled during boss fight", style: { color: "#FF5555" } }]); } catch(_){}
     return true;
   }
-  // itemKey like "Pass T3 Reward" — extract tier
+  // itemKey like "Pass T3 Reward" - extract tier
   const m = String(itemKey||"").match(/^Pass T(\d+) Reward$/);
   if (!m) return false; // not our reward tile (info tiles are not buyable)
   const tier = Number(m[1]);
@@ -294,7 +294,7 @@ export function onPassBought(api, playerId, itemKey) {
       if (typeof api.sendMessage === "function") {
         if (res.reason === "not enough xp") {
           api.sendMessage(playerId, [
-            { str: `Pass Tier ${tier} locked — `, style: { color: "#FF5555" } },
+            { str: `Pass Tier ${tier} locked - `, style: { color: "#FF5555" } },
             { str: `${res.have}/${res.need} XP`, style: { color: "#AAAAAA" } },
           ]);
         } else if (res.reason === "already claimed") {

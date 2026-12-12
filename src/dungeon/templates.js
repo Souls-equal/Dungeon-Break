@@ -1,7 +1,7 @@
 /*
  * Where the room templates are, and how a room is chosen.
  *
- * A template is a **whole Bloxd chunk** — 32x32x32 blocks — that you build in the
+ * A template is a **whole Bloxd chunk** - 32x32x32 blocks - that you build in the
  * world and reference **by chunk coordinate**. The generator never reads its
  * blocks: it copies the chunk with `api.copyChunk`, one call for 32 768 blocks.
  * That is the entire reason this engine exists, and it is why the templates must
@@ -15,7 +15,7 @@
  * The series the rooms were built on is `-2, -4, -6, …`: one step per **chunk**,
  * so two neighbouring rooms are 64 blocks apart. A chunk coordinate of `-2` is
  * the chunk that starts at world x `-64`. `chunkToBlock` below is the only place
- * that conversion happens, and it happens **once**, when the table is read — the
+ * that conversion happens, and it happens **once**, when the table is read - the
  * rest of the engine works in blocks, which is what `copyChunk` and `getBlock`
  * take.
  *
@@ -43,7 +43,7 @@
  * Only two things, and neither is written in this file:
  *
  * 1. The chunk must be **loaded** when it is copied. `copyChunk` does nothing if
- * the source chunk is unloaded — no error, no log, just an empty room. See
+ * the source chunk is unloaded - no error, no log, just an empty room. See
  * `loader.js`: a room is read before being copied, and one that stays
  * unreadable is disabled instead of retried for ever.
  * 2. The room's floor is **read** from the template, not configured: the loader
@@ -80,7 +80,7 @@ export function chunkToBlock(chunkX, chunkY, chunkZ) {
  *
  * `[x, y, z]` in **chunks**: `[0, 0, 0]` is the chunk covering blocks 0..31,
  * `[-2, 1, 0]` is the chunk at blocks −64..−33, y 32..63. One step on x is 32
- * blocks, two steps 64 — so the series below, two chunks at a time, leaves one
+ * blocks, two steps 64 - so the series below, two chunks at a time, leaves one
  * chunk of gap between two rooms.
  *
  * The fifteen rooms below are built. The sixty that follow are commented out, one
@@ -171,8 +171,8 @@ const PLANNED_ROOMS = [
 ];
 
 // Kept on `globalThis` on purpose, and with its name intact through the build:
-// this is the one table a player edits by hand, and `/dbg templates` — or a
-// console — has to be able to read the coordinates actually in use. A constant
+// this is the one table a player edits by hand, and `/dbg templates` - or a
+// console - has to be able to read the coordinates actually in use. A constant
 // that the bundler renames into `he` is a constant nobody can debug.
 //
 // Created only if a host has not already defined it: the tests inject their own
@@ -215,7 +215,7 @@ function roomFrom(entry, index, log) {
  */
 export function templatesFor(difficulty, log) {
   // Resolved at call time, not at load time: the table is a plain object on the
-  // global scope, and a host that replaces it — the tests do — must be obeyed.
+  // global scope, and a host that replaces it - the tests do - must be obeyed.
   const table = globalThis.ROOM_TEMPLATES;
   if (!table) return [];
   const own = Array.isArray(table[difficulty.id]) ? table[difficulty.id] : [];
@@ -232,8 +232,8 @@ export function templatesFor(difficulty, log) {
  * Which room a chunk of a level gets.
  *
  * A pure function of the chunk: nothing about the neighbours is consulted, because
- * the rooms declare nothing to connect. The draw is therefore stable — the same
- * chunk is rebuilt with the same room after a restart — and adding a room to the
+ * the rooms declare nothing to connect. The draw is therefore stable - the same
+ * chunk is rebuilt with the same room after a restart - and adding a room to the
  * table is the only way to change what a level looks like.
  */
 export function templateFor(list, difficulty, chunkX, chunkZ) {

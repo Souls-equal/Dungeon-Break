@@ -2,7 +2,7 @@
  * Blessings: what an aura level buys.
  *
  * A player gains **one point per aura level** (the game's own XP, `getAuraInfo`), and a point
- * buys one roll in the shop. A roll is a rarity first, then a blessing of that rarity — the
+ * buys one roll in the shop. A roll is a rarity first, then a blessing of that rarity - the
  * same two-step shape as a chest's key, and for the same reason: the odds belong to the
  * rarity table, and the catalogue is free to grow without touching them.
  *
@@ -14,7 +14,7 @@
  *
  * - `permanent`: saved in a player database value, restored on every reconnection, and
  * stacked forever. `damageResist` is capped so the stack cannot reach immunity.
- * - `run`:          lasts until the run ends — death, leaving, or teleporting to spawn.
+ * - `run`:          lasts until the run ends - death, leaving, or teleporting to spawn.
  * - `timed`:        a potion effect with a duration between 30 s and 2 min, nothing else:
  * the engine already limits those in time.
  */
@@ -24,12 +24,12 @@
  *
  * `weight` is relative, not a percentage: `rarityOdds()` normalises it, so the numbers
  * below can be read as "for every 1000 Common rolls, 420 Uncommon ones". That is roughly
- * 60 / 25 / 9.6 / 3.6 / 1.1 / 0.2 %, and it keeps every rarity reachable — a Mythic is a
+ * 60 / 25 / 9.6 / 3.6 / 1.1 / 0.2 %, and it keeps every rarity reachable - a Mythic is a
  * bad bet, not an impossibility.
  *
  * Two colours per rarity, and the difference is the API's. `colour` is the hex of the
- * family, used for the card's background — `sendTopRightHelper` wants `rgb()` and the docs
- * are explicit that hex does not work there — and `textColour` is a CSS colour name for
+ * family, used for the card's background - `sendTopRightHelper` wants `rgb()` and the docs
+ * are explicit that hex does not work there - and `textColour` is a CSS colour name for
  * styled text, which is the form the docs use (`{ color: "gold" }`). One table, two
  * renderers, no guessing about what a colour string means on the way in.
  */
@@ -72,10 +72,10 @@ export const SCOPES = [
  * `effect` is data, not code: `kind` says which channel it uses and the rest is its
  * magnitude. Every kind is applied by `src/blessing/effects.js`:
  *
- * - `potion`  — an in-engine effect (`api.applyEffect`), `effectName` + `level`, and a
+ * - `potion`  - an in-engine effect (`api.applyEffect`), `effectName` + `level`, and a
  * `durationMs` when the scope is `timed`;
- * - `run`     — a number the run's bonus object carries, summed with the others;
- * - `client`  — a **client option** (`option`), absolute (`mode: "set"`) or added to the
+ * - `run`     - a number the run's bonus object carries, summed with the others;
+ * - `client`  - a **client option** (`option`), absolute (`mode: "set"`) or added to the
  * world's baseline (`mode: "add"`).
  *
  * `damage` and `reduction` below are **fractions of the engine's own scale**: `+20 %` is
@@ -301,7 +301,7 @@ export const BLESSINGS = [
   },
 
   // ────────────── NEW: huge roguelike expansion (bonus/malus) ──────────────
-  // Common — run tradeoffs inspired by Hades/Dead Cells
+  // Common - run tradeoffs inspired by Hades/Dead Cells
   {
     id: "light_pack",
     name: "Light Pack",
@@ -592,7 +592,7 @@ export const BLESSINGS = [
     description: "+40 max health but -10% damage for this run.",
     effect: { kind: "client", option: "maxHealth", mode: "add", amount: 40, second: { option: "dealingDamageMultiplier", amount: -0.10 } },
   },
-  // Permanent tradeoffs (stacking forever — Isaac-like)
+  // Permanent tradeoffs (stacking forever - Isaac-like)
   {
     id: "resilient_core",
     name: "Resilient Core",
@@ -695,7 +695,7 @@ export const BLESSINGS = [
   },
 
   // ---------------------------------------------------------- Luck (rare, small, capped) --
-  // Luck stat — rare blessings, +2-4% each, cap 30%. Affects crate/chest loot slightly.
+  // Luck stat - rare blessings, +2-4% each, cap 30%. Affects crate/chest loot slightly.
   {
     id: "four_leaf_clover",
     name: "Four-Leaf Clover",
@@ -704,7 +704,7 @@ export const BLESSINGS = [
     scope: "permanent",
     icon: "Luck",
     cardIcon: "fa-solid fa-clover",
-    description: "+2% Luck permanently. Cap 30% — slightly better loot.",
+    description: "+2% Luck permanently. Cap 30% - slightly better loot.",
     effect: { kind: "client", option: "luck", mode: "add", amount: 0.02 },
   },
   {
@@ -774,11 +774,11 @@ export function scopeOf(id) {
  * The game charges `auraPerLevel` aura for each level and stops at `maxAuraLevel`; by
  * default that is 100 aura a level, and a cap the owner wants lower so a run's aura buys
  * something instead of dribbling into empty levels. Both numbers are set here and pushed by
- * `setClientOptions` — the game is told, rather than the code guessing what it charges.
+ * `setClientOptions` - the game is told, rather than the code guessing what it charges.
  *
  * `AURA_PER_LEVEL` also decides what a room's aura is worth in levels, so it is a balance
  * number as much as an API one: 10 aura a room at 50 a level is a point every five rooms,
- * and a Very Easy run — the entrance plus the ring of rooms around it — pays for roughly one
+ * and a Very Easy run - the entrance plus the ring of rooms around it - pays for roughly one
  * choice.
  */
 export const AURA_PER_LEVEL = 50;
@@ -789,7 +789,7 @@ export const AURA_PER_LEVEL = 50;
  */
 export const MAX_AURA_LEVEL = 999;
 
-/** Random blessing multiplier: float 0.8–1.8 uniform. */
+/** Random blessing multiplier: float 0.8-1.8 uniform. */
 export const BLESSING_MULTIPLIERS = null; // legacy kept for import compatibility
 export function rollMultiplier(random = Math.random) {
   // 0.8 .. 1.8 inclusive, 2 decimals
@@ -799,12 +799,12 @@ export function rollMultiplier(random = Math.random) {
 
 /**
  * The level a player starts at: a fresh player is level 1 with no aura, and therefore
- * **no points**. Points are `level - AURA_LEVEL_BASE`, which is what the owner asked for —
+ * **no points**. Points are `level - AURA_LEVEL_BASE`, which is what the owner asked for -
  * one point per level gained, not one per level reached.
  */
 export const AURA_LEVEL_BASE = 1;
 
-/** Reroll cost — paid in gold, scales with blessings already taken. Very affordable. */
+/** Reroll cost - paid in gold, scales with blessings already taken. Very affordable. */
 export const REROLL_BASE_GOLD = 50;
 export const REROLL_GOLD_PER_BLESSING = 15;
 export function rerollGoldCost(spent) {
@@ -812,7 +812,7 @@ export function rerollGoldCost(spent) {
   return REROLL_BASE_GOLD + n * REROLL_GOLD_PER_BLESSING;
 }
 
-/** Points earned per aura level — 1 blessing every 2 aura levels (owner request). */
+/** Points earned per aura level - 1 blessing every 2 aura levels (owner request). */
 export const POINTS_PER_LEVEL = 0.5;
 export const BLESSING_LEVEL_STEP = 2;
 
@@ -872,7 +872,7 @@ export function rarityOdds(catalogue = BLESSINGS) {
   }));
 }
 
-/** A percentage as short as it can be without lying: 60, 9.6, 0.2 — never 0. */
+/** A percentage as short as it can be without lying: 60, 9.6, 0.2 - never 0. */
 export function formatPercent(chance) {
   const percent = chance * 100;
   if (percent >= 10) return `${Math.round(percent)}%`;
@@ -903,7 +903,7 @@ export function drawBlessing(random = Math.random, catalogue = BLESSINGS) {
   // the last entry is the floor of the draw, never nothing.
   const r2 = random();
   const index = Math.min(picked.pool.length - 1, Math.floor(r2 * picked.pool.length));
-  // Multiplier 0.8–1.8 derived from same r2 to avoid extra random consumption (keeps test determinism)
+  // Multiplier 0.8-1.8 derived from same r2 to avoid extra random consumption (keeps test determinism)
   const multiplier = Math.round((0.8 + r2 * 1.0) * 100) / 100;
   const base = picked.pool[index];
   const blessing = { ...base, multiplier };
@@ -915,7 +915,7 @@ export function drawBlessing(random = Math.random, catalogue = BLESSINGS) {
  *
  * It is `CHOICE_COUNT` independent draws of `drawBlessing`, not one blessing per rarity:
  * the odds a player sees are the odds of every slot, so a Mythic has the same ~0.2 % chance
- * in all three — three shots at it, not one rarity dealt out by hand.
+ * in all three - three shots at it, not one rarity dealt out by hand.
  *
  * **All different**, because an offer of two `Bloodletting` is not a choice. A repeated draw
  * is thrown away and drawn again: the pool is far larger than three, so this settles in a
@@ -942,7 +942,7 @@ export function drawChoices(random = Math.random, catalogue = BLESSINGS) {
       if (picked.length >= wanted) break;
       if (taken.has(blessing.id)) continue;
       taken.add(blessing.id);
-      // fallback multiplier 0.8–1.8
+      // fallback multiplier 0.8-1.8
       const rF = random();
       const mult = Math.round((0.8 + rF * 1.0) * 100) / 100;
       const b = { ...blessing, multiplier: mult };
@@ -959,7 +959,7 @@ export function pointsEarned(level) {
 }
 
 /**
- * Points left: what the levels paid for, minus what has been **held** — the ones spent on a
+ * Points left: what the levels paid for, minus what has been **held** - the ones spent on a
  * choice and the ones waiting in the current offer. Never negative.
  *
  * The offer counts as spent on purpose: three cards on the table are three points promised,
@@ -974,8 +974,8 @@ export function pointsLeft(level, spent) {
 /**
  * A hex colour as `rgb(r, g, b)`.
  *
- * `sendTopRightHelper` is explicit about this in the docs — its `color` must be `rgb()`,
- * and hex is not supported — so the card's background is converted rather than guessed.
+ * `sendTopRightHelper` is explicit about this in the docs - its `color` must be `rgb()`,
+ * and hex is not supported - so the card's background is converted rather than guessed.
  * Anything that is not a six-digit hex comes back unchanged, which is the least
  * surprising thing a colour helper can do.
  */

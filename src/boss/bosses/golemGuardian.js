@@ -1,17 +1,17 @@
 /**
- * Golem Guardian — First Boss (End-Game tuned per proposition-boss-endgame.md)
+ * Golem Guardian - First Boss (End-Game tuned per proposition-boss-endgame.md)
  *
  * Stats per markdown:
- * - Solo: 80k HP (50k–200k range), 400k for Void final; +15% per player (markdown scalabilité)
- * - Dégâts 120–250 (4%–6% de 4500 HP) — télégraphiés, évitables
+ * - Solo: 80k HP (50k-200k range), 400k for Void final; +15% per player (markdown scalabilité)
+ * - Dégâts 120-250 (4%-6% de 4500 HP) - télégraphiés, évitables
  * - Récompense > Nova Blade via seuils damageDealt (à venir)
  *
  * Kit:
- * 1. Seismic Stomp — circulaire 8 blocs, 2s télégraph
- * 2. Frontal Slam — corridor 12x4, 1s télégraph
+ * 1. Seismic Stomp - circulaire 8 blocs, 2s télégraph
+ * 2. Frontal Slam - corridor 12x4, 1s télégraph
  * Phases:
- * P1 100–65% : rythme lisible (Stomp 10s, Slam 7s)
- * P2 65–30%  : accelerates (Stomp 7s, Slam 5s, +20% damage) + announcement
+ * P1 100-65% : rythme lisible (Stomp 10s, Slam 7s)
+ * P2 65-30%  : accelerates (Stomp 7s, Slam 5s, +20% damage) + announcement
  * P3 <30%    : frenzy (Stomp 5s, Slam 4s, +40% damage, max speed)
  */
 
@@ -83,7 +83,7 @@ export class GolemGuardian extends BossBase {
   }
   _ensureCombatSpeed(enraged = false) {
     if (!this.mobId) return;
-    // Phase speeds: P1 6.2/7.8, P2 7.2/9.2, P3 8/9.8 — player walk slowest 6
+    // Phase speeds: P1 6.2/7.8, P2 7.2/9.2, P3 8/9.8 - player walk slowest 6
     let walk = 6.2, run = 7.8;
     if (this.phase === 2) { walk = 7.2; run = 9.2; }
     else if (this.phase === 3) { walk = 8.0; run = 9.8; }
@@ -137,11 +137,11 @@ export class GolemGuardian extends BossBase {
     if (this.isCasting) return;
     const t = this.fight.fightTick;
     if (t < this._nextMoveTick) return;
-    this._nextMoveTick = t + 8; // plus réactif — n'oublie jamais de combattre
+    this._nextMoveTick = t + 8; // plus réactif - n'oublie jamais de combattre
     const target = this._pickClosestTarget();
     if (!target) {
       const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.bossSpawn;
-      // pas de joueur trouvé (rare) — revient au centre et réessaie vite
+      // pas de joueur trouvé (rare) - revient au centre et réessaie vite
       if (!this._safeSetAi("walkingToPosition", { pos: center }, {})) {
         this._safeSetAi("idle", null, {});
       }
@@ -245,7 +245,7 @@ export class GolemGuardian extends BossBase {
       } catch(_){}
     }
     if (hpPct === null || !Number.isFinite(hpPct)) {
-      // Always log for debug — if we reach here bar will never show
+      // Always log for debug - if we reach here bar will never show
 
       return;
     }
@@ -265,7 +265,7 @@ export class GolemGuardian extends BossBase {
     this._lastBarPlayers = playersKey;
     // nouvel entrant: reset throttle pour ré-affichage immédiat la prochaine fois
     this._nextBarTick = t + 10;
-    const phaseLabel = this.phase === 1 ? "" : this.phase === 2 ? " — Phase 2" : " — FINAL";
+    const phaseLabel = this.phase === 1 ? "" : this.phase === 2 ? " - Phase 2" : " - FINAL";
     // debug log 1 fois sur 20 ticks pour ne pas spam
     if (t % 20 === 0) {
 
@@ -278,8 +278,8 @@ export class GolemGuardian extends BossBase {
           { str: ` ${pctStr}${hpStr}`, style: { color: "#FFFFFF", fontWeight: "bold" } },
         ]);
       } catch(_){}
-      // Fallback Upper si Top non supporté par cette version du jeu — garantit visibilité
-      // On envoie aussi en Upper mais plus discret (sans spam) — si Top marche on aura double barre, sinon au moins Upper
+      // Fallback Upper si Top non supporté par cette version du jeu - garantit visibilité
+      // On envoie aussi en Upper mais plus discret (sans spam) - si Top marche on aura double barre, sinon au moins Upper
       // To avoid double display, only set Upper if player doesn't already have a critical message (roulette inactive)
       // Ici on envoie quand même Upper comme fallback silencieux la première seconde
       if (t < this._nextBarTick + 2) {
@@ -300,10 +300,10 @@ export class GolemGuardian extends BossBase {
     // Fix 220k/160k: prefer scaled max if mob max stale
     try{ if(this.fight && typeof this.fight.getScaledMax==="function"){ const s=this.fight.getScaledMax(); if(Number.isFinite(s) && s>0){ if(!Number.isFinite(hpMax) || hpMax < s*0.9) hpMax=s; if(Number.isFinite(hpCur) && Number.isFinite(hpMax) && hpCur>hpMax) hpMax=s; } } }catch(_){}
       const { bar,pctStr,barColor,nameColor,hpStr } = this._buildBar(hpPct,hpCur,hpMax);
-      const phaseLabel = this.phase===1?"":this.phase===2?" — Phase 2":" — FINAL";
+      const phaseLabel = this.phase===1?"":this.phase===2?" - Phase 2":" - FINAL";
       for(const pid of this.fight.getArenaPlayerIds()){
         try{
-          // On n'écrase pas si roulette active — simple heuristique: si le joueur a un Upper icon récent on skip
+          // On n'écrase pas si roulette active - simple heuristique: si le joueur a un Upper icon récent on skip
           this.api.setClientOption(pid,"middleTextUpper",[
             {str:`${this.name}${phaseLabel} `,style:{color:nameColor,fontWeight:"bold"}},
             {str:bar,style:{color:barColor,fontWeight:"bold"}},
@@ -346,12 +346,12 @@ export class GolemGuardian extends BossBase {
       this.stompCooldown = 140; // 7s
       this.slamCooldown = 100;   // 5s
       const players = this.fight.getArenaPlayerIds();
-      // PHASE 2 — ultra visible: flying + chat + middleText + screenshake + particles
-      this._flying(players, [ic("fa-solid fa-bolt",CG.yellow), seg(" ",CG.yellow), b("PHASE 2",CG.yellow), seg(" — ",CG.gray), b("Golem",CG.brown), seg(" ",CG.white), b("ENRAGES",CG.yellow), seg(" ! ",CG.gold), ic("fa-solid fa-bolt",CG.gold)], 2600);
+      // PHASE 2 - ultra visible: flying + chat + middleText + screenshake + particles
+      this._flying(players, [ic("fa-solid fa-bolt",CG.yellow), seg(" ",CG.yellow), b("PHASE 2",CG.yellow), seg(" - ",CG.gray), b("Golem",CG.brown), seg(" ",CG.white), b("ENRAGES",CG.yellow), seg(" ! ",CG.gold), ic("fa-solid fa-bolt",CG.gold)], 2600);
       for(const pid of players) {
         try{ this.api.sendMessage(pid, [ic("fa-solid fa-caret-right",CG.yellow), b(" ",CG.yellow), b("PHASE 2",CG.yellow), seg(": ",CG.gray), b("Golem",CG.brown), seg(" attacks ",CG.white), b("40% FASTER",CG.red), seg(" !",CG.gold), b("  Dodge ",CG.white), b("red circles",CG.red), seg(" & ",CG.white), b("orange lines",CG.orange), seg(" !",CG.gold)]); }catch(_){}
-        try{ this.api.setClientOption(pid, "middleTextUpper", [ic("fa-solid fa-bolt",CG.gold), b(" ",CG.gold), b("PHASE 2",CG.yellow), seg(" — ENRAGED",CG.white)]); }catch(_){}
-        try{ this.api.setClientOption(pid, "middleTextLower", [b("FASTER",CG.yellow), seg(" — keep ",CG.white), b("moving",CG.aqua), seg(" !",CG.gold)]); }catch(_){}
+        try{ this.api.setClientOption(pid, "middleTextUpper", [ic("fa-solid fa-bolt",CG.gold), b(" ",CG.gold), b("PHASE 2",CG.yellow), seg(" - ENRAGED",CG.white)]); }catch(_){}
+        try{ this.api.setClientOption(pid, "middleTextLower", [b("FASTER",CG.yellow), seg(" - keep ",CG.white), b("moving",CG.aqua), seg(" !",CG.gold)]); }catch(_){}
         try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid,0,0.35,0); }catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 52); }catch(_){}
       }
@@ -369,11 +369,11 @@ export class GolemGuardian extends BossBase {
       this.stompCooldown = 100; // 5s
       this.slamCooldown = 80;   // 4s
       const players = this.fight.getArenaPlayerIds();
-      this._flying(players, [ic("fa-solid fa-skull",CG.red), seg(" ",CG.red), b("FINAL",CG.red), seg(" — ",CG.gray), b("Golem",CG.brown), seg(" ",CG.white), b("BERSERK",CG.red), seg(" ! ",CG.gold), ic("fa-solid fa-skull",CG.gold)], 3000);
+      this._flying(players, [ic("fa-solid fa-skull",CG.red), seg(" ",CG.red), b("FINAL",CG.red), seg(" - ",CG.gray), b("Golem",CG.brown), seg(" ",CG.white), b("BERSERK",CG.red), seg(" ! ",CG.gold), ic("fa-solid fa-skull",CG.gold)], 3000);
       for(const pid of players) {
-        try{ this.api.sendMessage(pid, [ic("fa-solid fa-skull",CG.red), b(" ",CG.red), b("FINAL",CG.red), seg(" — ",CG.gray), b("Golem",CG.brown), seg(" at ",CG.white), b("MAX SPEED",CG.red), seg(" !",CG.gold), seg("  No pause — ",CG.white), b("dodge or die",CG.orange), seg(" — ",CG.gray), b("finish him",CG.gold), seg(" !",CG.gold)]); }catch(_){}
-        try{ this.api.setClientOption(pid, "middleTextUpper", [ic("fa-solid fa-skull",CG.red), b(" ",CG.red), b("FINAL PHASE",CG.red), seg(" — BERSERK",CG.white)]); }catch(_){}
-        try{ this.api.setClientOption(pid, "middleTextLower", [b("BERSERK",CG.red), seg(" — ",CG.gray), b("SURVIVE",CG.gold), seg(" !",CG.white)]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("fa-solid fa-skull",CG.red), b(" ",CG.red), b("FINAL",CG.red), seg(" - ",CG.gray), b("Golem",CG.brown), seg(" at ",CG.white), b("MAX SPEED",CG.red), seg(" !",CG.gold), seg("  No pause - ",CG.white), b("dodge or die",CG.orange), seg(" - ",CG.gray), b("finish him",CG.gold), seg(" !",CG.gold)]); }catch(_){}
+        try{ this.api.setClientOption(pid, "middleTextUpper", [ic("fa-solid fa-skull",CG.red), b(" ",CG.red), b("FINAL PHASE",CG.red), seg(" - BERSERK",CG.white)]); }catch(_){}
+        try{ this.api.setClientOption(pid, "middleTextLower", [b("BERSERK",CG.red), seg(" - ",CG.gray), b("SURVIVE",CG.gold), seg(" !",CG.white)]); }catch(_){}
         try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid,0,0.5,0); }catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 60); }catch(_){}
       }
@@ -403,7 +403,7 @@ export class GolemGuardian extends BossBase {
 
     const players = this.fight.getArenaPlayerIds();
     for (const pid of players) {
-      try { this._flying(pid, [ic("Fist",CG.gold), b(" ",CG.gold), b("Golem",CG.brown), seg(" awakens",CG.white), seg(" !  ",CG.gold), seg("HIT HIM",CG.white), seg(" — ",CG.gray), seg("DODGE ",CG.white), b("red",CG.red), seg(" & ",CG.white), b("orange",CG.orange), seg(" ! ",CG.gold), ic("Fist",CG.gold)], 3000); } catch(_){}
+      try { this._flying(pid, [ic("Fist",CG.gold), b(" ",CG.gold), b("Golem",CG.brown), seg(" awakens",CG.white), seg(" !  ",CG.gold), seg("HIT HIM",CG.white), seg(" - ",CG.gray), seg("DODGE ",CG.white), b("red",CG.red), seg(" & ",CG.white), b("orange",CG.orange), seg(" ! ",CG.gold), ic("Fist",CG.gold)], 3000); } catch(_){}
       // BOSS FIGHT message retiré
       try { this.api.setClientOption(pid, "middleTextUpper", [ic("Damage",CG.gold), b(" ",CG.gold), b("GOLEM",CG.brown), seg("  FIGHT",CG.white), seg(" !",CG.gold)]); } catch(_){}
       try { this.api.setClientOption(pid, "middleTextLower", [b("Attack",CG.gold), seg(" & ",CG.white), b("Dodge",CG.aqua), seg(" !",CG.gold)]); } catch(_){}
@@ -506,7 +506,7 @@ export class GolemGuardian extends BossBase {
     return BOSS_CONFIG.arena.bossSpawn;
   }
 
-  // ── STOMP ── 2s telegraph, radius 8 — damage by phase: P1 160 / P2 200 / P3 260
+  // ── STOMP ── 2s telegraph, radius 8 - damage by phase: P1 160 / P2 200 / P3 260
   startStomp() {
     if (this.isCasting) return;
     this.isCasting = true;
@@ -534,7 +534,7 @@ export class GolemGuardian extends BossBase {
   executeStomp() {
     const pos = this.getBossPos();
     const radius = 8;
-    // Phase-scaled damage per markdown 100–300 (4%–6% of 4500 HP)
+    // Phase-scaled damage per markdown 100-300 (4%-6% of 4500 HP)
     let damage = 160;
     if (this.phase === 2) damage = 200;
     if (this.phase === 3) damage = 260;
@@ -584,7 +584,7 @@ export class GolemGuardian extends BossBase {
     }
   }
 
-  // ── Tourne le boss face à une cible (yaw) — visuel + hitbox
+  // ── Tourne le boss face à une cible (yaw) - visuel + hitbox
   _faceTarget(targetPos) {
     if (!this.mobId || !targetPos) return null;
     try {
@@ -596,7 +596,7 @@ export class GolemGuardian extends BossBase {
       const nx = dx / len, nz = dz / len;
       let yaw = Math.atan2(dx, dz); // 0 = +Z
       if (yaw < 0) yaw += Math.PI * 2;
-      // API Bloxd: plusieurs noms possibles — on tente tout
+      // API Bloxd: plusieurs noms possibles - on tente tout
       try { if (typeof this.api.setEntityHeading === "function") this.api.setEntityHeading(this.mobId, yaw); } catch(_){}
       try { if (typeof this.api.setEntityRotation === "function") this.api.setEntityRotation(this.mobId, 0, yaw, 0); } catch(_){}
       try { if (typeof this.api.setMobSetting === "function") { this.api.setMobSetting(this.mobId, "yaw", yaw * 180 / Math.PI); this.api.setMobSetting(this.mobId, "heading", yaw); this.api.setMobSetting(this.mobId, "rotation", yaw); } } catch(_){}
@@ -604,7 +604,7 @@ export class GolemGuardian extends BossBase {
     } catch(_) { return null; }
   }
 
-  // ── SLAM ── 1s telegraph, corridor 12x4 — damage P1 140 / P2 175 / P3 220
+  // ── SLAM ── 1s telegraph, corridor 12x4 - damage P1 140 / P2 175 / P3 220
   startSlam() {
     if (this.isCasting) return;
     this.isCasting = true;

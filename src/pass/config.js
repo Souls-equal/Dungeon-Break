@@ -1,5 +1,5 @@
 /**
- * Pass — Battle Pass via Quests
+ * Pass - Battle Pass via Quests
  * 500 XP per tier, 20 tiers = 10 000 total
  * XP via quests (givePassXp), stored in PlayerDbValue, per-player shop category "Pass"
  */
@@ -8,10 +8,10 @@ export const PASS_CATEGORY = "Pass";
 export const PASS_XP_PER_TIER = 500;
 export const PASS_MAX_TIER = 20;
 export const PASS_DB_KEY = "dungeonBreak.pass.v1";
-export const PASS_XP_PER_QUEST = 100; // fallback for old code — now dynamic per quest difficulty
+export const PASS_XP_PER_QUEST = 100; // fallback for old code - now dynamic per quest difficulty
 
 /**
- * Pass XP for a quest — random in [x-100, x+100] where x is based on difficulty.
+ * Pass XP for a quest - random in [x-100, x+100] where x is based on difficulty.
  * - x = template.passXpBase (+ power scaling) → harder quests give more XP
  * - power 0..8 adds 20 XP per point (scaled difficulty for geared players)
  * - result clamped to [50, 2000] and random +/-100
@@ -54,7 +54,7 @@ export const PASS_TIERS = [
   { tier: 17, title: "Geo Shards x2", icon: "Geo Shard", rewards: [{ type: "item", name: "Geo Shard", amount: 2 }], extraDesc: "Earthbound power." },
   { tier: 18, title: "Astral Shards x2", icon: "Astral Shard", rewards: [{ type: "item", name: "Astral Shard", amount: 2 }], extraDesc: "Celestial material." },
   { tier: 19, title: "20,000 Gold + Key", icon: "Gold Coin", rewards: [{ type: "gold", amount: 20000 }, { type: "item", name: "Gold Key", amount: 1 }], extraDesc: "Penultimate haul." },
-  { tier: 20, title: "Nova Alloy", icon: "Nova Alloy", rewards: [{ type: "item", name: "Nova Alloy", amount: 1 }], extraDesc: "Ultimate reward — endgame material." },
+  { tier: 20, title: "Nova Alloy", icon: "Nova Alloy", rewards: [{ type: "item", name: "Nova Alloy", amount: 1 }], extraDesc: "Ultimate reward - endgame material." },
 ];
 
 export function tierRequirement(tier) {

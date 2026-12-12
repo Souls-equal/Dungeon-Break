@@ -1,5 +1,5 @@
 /**
- * Boss — service multi-joueur (timer + arène + fight + roulette)
+ * Boss - service multi-joueur (timer + arène + fight + roulette)
  *
  * Responsabilités :
  * - timer fixe 10 min après le premier join (demande 2026-12-11)
@@ -17,7 +17,7 @@ import { createBossFight } from "./fight.js";
 import { startRoulette, cancelAllRoulettes, cancelRouletteFor } from "./roulette.js";
 import { BOSS_REGISTRY, getBossEntry, getFirstBoss, getEnabledBosses } from "./bosses/registry.js";
 
-// Boss arena shop hiding helpers — use worldCode globals if available, else fallback direct reset
+// Boss arena shop hiding helpers - use worldCode globals if available, else fallback direct reset
 function bossHideShopsFor(api, playerId) {
   try { if (typeof globalThis !== "undefined" && typeof globalThis.__hideBossShopsForPlayer === "function") { globalThis.__hideBossShopsForPlayer(playerId); return; } } catch(_){}
   try {
@@ -28,7 +28,7 @@ function bossHideShopsFor(api, playerId) {
 }
 function bossRestoreShopsFor(api, playerId) {
   try { if (typeof globalThis !== "undefined" && typeof globalThis.__restoreBossShopsForPlayer === "function") { globalThis.__restoreBossShopsForPlayer(playerId); return; } } catch(_){}
-  // fallback: try refresh via globals — worldCode will handle
+  // fallback: try refresh via globals - worldCode will handle
   try { if (typeof globalThis !== "undefined" && typeof globalThis.__isInBossFight === "function" && globalThis.__isInBossFight(playerId)) return; } catch(_){}
 }
 
@@ -46,7 +46,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   const playerArrow = new Set();
   // arena participants actuels (pour debug)
   const arenaEntered = new Set(); // playerId strings qui sont entrés
-  // ── Style helpers — jamais monochrome ──
+  // ── Style helpers - jamais monochrome ──
   const C = { gold:"#FFD700", white:"#FFFFFF", gray:"#AAAAAA", dark:"#777777", green:"#55FF55", red:"#FF3B30", orange:"#FF8C00", yellow:"#F1C40F", aqua:"#55FFFF", pink:"#FF7EDB", lilac:"#A78BFA", void:"#7C3AED", voidDark:"#4C1D95", ice:"#7DD3FC", iceDeep:"#0EA5E9", golem:"#8B7355", sand:"#D4A574", lime:"#7CFC00", blood:"#8B0000" };
   const seg = (str,color,extra={})=>({str, style:{color, ...extra}});
   const b = (str,color)=>seg(str,color,{fontWeight:"bold"});
@@ -90,7 +90,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     const max = BOSS_CONFIG.spawnMaxTicks;
     return min + Math.floor(Math.random() * (max - min + 1));
   }
-  // Anti-quit warnings — 5 min et 2 min
+  // Anti-quit warnings - 5 min et 2 min
   let warned5Min = false;
   let warned2Min = false;
 
@@ -103,7 +103,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     arenaCloseTick = null;
     fightWon = false;
     arenaEntered.clear();
-    // Reset warnings — si délai court (<5 min) on considère le warning déjà passé
+    // Reset warnings - si délai court (<5 min) on considère le warning déjà passé
     warned5Min = delay < (BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000);
     warned2Min = delay < (BOSS_CONFIG.warnings?.twoMinTicks ?? 2400);
     log(`next boss in ${Math.round(delay / 20 / 60)} min (tick ${nextBossTick})`);
@@ -168,12 +168,12 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       for (const pid of ids) {
         if (!isEligibleForBossInfo(pid)) continue;
         if(is5Min){
-          try { api.sendMessage(pid, [ic("fa-solid fa-hourglass-half",C.gold), b(" ",C.gold), b("Boss",color), seg(" in ",C.white), b("5 min",accent), seg(" — ",C.gray), seg("Stay",C.white), seg(" at ",C.gray), b("spawn",C.aqua), seg(" • ",C.dark), i("rewards await",C.gray)]); } catch(e){ logToOwner(e, "broadcastWarning msg "+String(pid)); }
+          try { api.sendMessage(pid, [ic("fa-solid fa-hourglass-half",C.gold), b(" ",C.gold), b("Boss",color), seg(" in ",C.white), b("5 min",accent), seg(" - ",C.gray), seg("Stay",C.white), seg(" at ",C.gray), b("spawn",C.aqua), seg(" • ",C.dark), i("rewards await",C.gray)]); } catch(e){ logToOwner(e, "broadcastWarning msg "+String(pid)); }
         } else {
-          try { api.sendMessage(pid, [ic("fa-solid fa-fire",C.red), b(" ",C.red), b("Boss",color), seg(" in ",C.white), b("2 min",C.red), seg(" !",C.gold), seg("  Head to ",C.white), b("spawn",C.aqua), seg(" now",C.white), seg(" — ",C.gray), b("don't miss it",C.yellow)]); } catch(e){ logToOwner(e, "broadcastWarning msg "+String(pid)); }
+          try { api.sendMessage(pid, [ic("fa-solid fa-fire",C.red), b(" ",C.red), b("Boss",color), seg(" in ",C.white), b("2 min",C.red), seg(" !",C.gold), seg("  Head to ",C.white), b("spawn",C.aqua), seg(" now",C.white), seg(" - ",C.gray), b("don't miss it",C.yellow)]); } catch(e){ logToOwner(e, "broadcastWarning msg "+String(pid)); }
         }
         if(canShowMiddle(pid)){
-          const sub = is5Min ? "BOSS IN 5 MIN — Get ready!" : "BOSS IN 2 MIN — Go to Platform!";
+          const sub = is5Min ? "BOSS IN 5 MIN - Get ready!" : "BOSS IN 2 MIN - Go to Platform!";
           try { if (typeof api.queueMiddleTextUpper === "function") api.queueMiddleTextUpper(pid, [b(sub,color)], 4000); } catch(_){}
           try { setMid(pid, "middleTextTop", is5Min ? [ic("fa-solid fa-hourglass-half",C.gold), b(" ",C.gold), b("BOSS",color), seg(" in ",C.white), b("5 MIN",color)] : [ic("fa-solid fa-fire",C.red), b(" ",C.red), b("BOSS",color), seg(" in ",C.white), b("2 MIN",C.red)], 80); } catch(_){}
         }
@@ -224,7 +224,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     return null;
   }
 
-  // ── Helpers mort en arène — guidage plaque + nettoyage top bar ──
+  // ── Helpers mort en arène - guidage plaque + nettoyage top bar ──
   function isPlayerInBossArena(playerId) {
     const pidStr = String(playerId);
     if (arenaEntered.has(pidStr)) return true;
@@ -245,7 +245,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
 
   function handleBossDeath(playerId) {
     const pidStr = String(playerId);
-    // Nettoyage Top/Upper/Lower immédiat pour ce joueur (bar fantôme après mort) — both "" and [] forms
+    // Nettoyage Top/Upper/Lower immédiat pour ce joueur (bar fantôme après mort) - both "" and [] forms
     try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
     try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
     try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
@@ -263,7 +263,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     } catch(_){}
     // Retire de l'arène pour ne plus être re-considéré comme dedans après TP spawn
     try { arenaEntered.delete(pidStr); } catch(_){}
-    // Restore Blessing/Pass categories — player left boss fight (death)
+    // Restore Blessing/Pass categories - player left boss fight (death)
     try { bossRestoreShopsFor(api, playerId); } catch(_){}
   }
 
@@ -309,7 +309,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   }
 
   function handleGoToBossRequest(playerId) {
-    if (!bossActive) { try { api.sendMessage(playerId, [ic("fa-solid fa-xmark",C.gray), b(" ",C.gray), seg("No boss",C.white), seg(" active right now",C.gray), seg(" — wait ",C.dark), b("10 min",C.gold)]); } catch(_){} return false; }
+    if (!bossActive) { try { api.sendMessage(playerId, [ic("fa-solid fa-xmark",C.gray), b(" ",C.gray), seg("No boss",C.white), seg(" active right now",C.gray), seg(" - wait ",C.dark), b("10 min",C.gold)]); } catch(_){} return false; }
     // Si le joueur est en donjon, on le téléporte d'abord au spawn (comme accept popup)
     let wasInDungeon = false;
     try { wasInDungeon = !!isInDungeon(playerId); } catch(_){}
@@ -335,7 +335,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []);}catch(_){} try{ api.setClientOption(playerId, "middleTextTop", "");}catch(_){} },1); } catch(_){}
     } else {
       try { setBossArrow(playerId, { force: true }); } catch(_){}
-      try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.alreadyAtSpawn || "Boss platform is marked — follow the arrow!", style:{color:"#55ff55"}}]); } catch(_){}
+      try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.alreadyAtSpawn || "Boss platform is marked - follow the arrow!", style:{color:"#55ff55"}}]); } catch(_){}
     }
     return true;
   }
@@ -403,7 +403,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     try { if (fight) fight.despawnBoss(reason); } catch (_) {}
     try { cancelAllRoulettes(api); } catch (_) {}
     arenaEntered.clear();
-    // Nettoie la Top bar pour tous (évite fantôme si boss despawn sans mort) — both "" and [] forms + restore shops
+    // Nettoie la Top bar pour tous (évite fantôme si boss despawn sans mort) - both "" and [] forms + restore shops
     try {
       const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
       for (const pid of ids) {
@@ -419,13 +419,13 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     } catch(_){}
     try {
       const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
-      for (const pid of ids) try { api.sendMessage(pid, [ic("fa-solid fa-xmark",C.gray), b(" ",C.gray), b("Boss",C.red), seg(" has ",C.white), seg("left",C.gray), seg(" — ",C.dark), seg("next in ",C.white), b("10 min",C.gold), seg(" !",C.gray)]); } catch (_) {}
+      for (const pid of ids) try { api.sendMessage(pid, [ic("fa-solid fa-xmark",C.gray), b(" ",C.gray), b("Boss",C.red), seg(" has ",C.white), seg("left",C.gray), seg(" - ",C.dark), seg("next in ",C.white), b("10 min",C.gold), seg(" !",C.gray)]); } catch (_) {}
     } catch (_) {}
     nextBossTick = currentTick + BOSS_CONFIG.cooldownAfterCloseTicks;
     bossSpawnTick = null;
     bossType = null;
     arenaCloseTick = null;
-    // Reset warnings for next cycle — cooldown 10 min => both warnings will fire (5+2 min)
+    // Reset warnings for next cycle - cooldown 10 min => both warnings will fire (5+2 min)
     const cd = BOSS_CONFIG.cooldownAfterCloseTicks;
     warned5Min = cd < (BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000);
     warned2Min = cd < (BOSS_CONFIG.warnings?.twoMinTicks ?? 2400);
@@ -444,7 +444,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     log(`boss victory! winners=${winners.join(",")} killer=${killerId}`);
 
     if (!winners || winners.length === 0) {
-      log(`no winners — closing`);
+      log(`no winners - closing`);
       try { clearBossDamage(); } catch(_){}
       try { closeBossArena("no winners"); } catch (_) {}
       return;
@@ -530,7 +530,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         return gave;
       } catch (e) { lastErr = e; return false; }
     };
-    // Essaye d'abord signature Bloxd réelle: giveItem(playerId, itemName) — 2 args (demande utilisateur)
+    // Essaye d'abord signature Bloxd réelle: giveItem(playerId, itemName) - 2 args (demande utilisateur)
     if (!gave && typeof api.giveItem === "function") {
       // 2 args d'abord, puis 3 args legacy si besoin
       if (!tryGive("giveItem", () => api.giveItem(playerId, name))) {
@@ -552,7 +552,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         tryGive("addItemToInventory", () => api.addItemToInventory(playerId, name, 1));
       }
     }
-    // Fallback drop si inventaire plein ou API manquante — on drop au pied du joueur (ou spawn si pas de pos)
+    // Fallback drop si inventaire plein ou API manquante - on drop au pied du joueur (ou spawn si pas de pos)
     if (!gave && typeof api.createItemDrop === "function") {
       try {
         const pos = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
@@ -585,7 +585,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
           api.setItemStat(playerId, name, "damage", reward.effectiveDamage);
           const rarityLabel = reward.rarity ? reward.rarity.label : "";
           const tag = reward.isSpecial ? "Boss Special" : "Modded";
-          const desc = `Boss reward — ${tag} • ${rarityLabel} • ${reward.effectiveDamage} dmg • ${rewardLowerText(reward)}`;
+          const desc = `Boss reward - ${tag} • ${rarityLabel} • ${reward.effectiveDamage} dmg • ${rewardLowerText(reward)}`;
           try { api.setItemStat(playerId, name, "description", desc); } catch (_) {}
         }
       } catch (_) {}
@@ -615,7 +615,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   }
 
   function returnToSpawn(playerId) {
-    // clear roulette HUD + Top bar (fantôme après mort) — both "" and [] forms + fight clear
+    // clear roulette HUD + Top bar (fantôme après mort) - both "" and [] forms + fight clear
     try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
     try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
     try { cancelRouletteFor(api, playerId); } catch (_) {}
@@ -632,7 +632,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     // Restore Blessing/Pass after leaving boss arena (victory TP)
     try { bossRestoreShopsFor(api, playerId); } catch(_){}
     try { scheduleTimeout(()=>{ try{ bossRestoreShopsFor(api, playerId); }catch(_){} }, 2); }catch(_){}
-    // dernier filet: nettoie Top après TP (schedule 1 tick pour que le client ait bien changé de dimension) — both forms
+    // dernier filet: nettoie Top après TP (schedule 1 tick pour que le client ait bien changé de dimension) - both forms
     try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextTop", ""); }catch(_){} try{ api.setClientOption(playerId, "middleTextUpper", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextUpper", ""); }catch(_){} try{ api.setClientOption(playerId, "middleTextLower", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextLower", ""); }catch(_){} },1); } catch(_){}
     try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextTop", ""); }catch(_){} },2); } catch(_){}
   }
@@ -651,9 +651,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       if (remaining > 0 && remaining <= five) {
         const mins = Math.ceil(remaining / 1200);
         const col = mins <= 2 ? C.red : C.orange;
-        try { api.sendMessage(playerId, [ic("fa-solid fa-hourglass-half",C.gold), b(" ",C.gold), b("Boss",col), seg(" in ",C.white), b(`~${mins} min`,C.gold), seg(" !",C.gold), seg("  Stay at ",C.gray), b("spawn",C.aqua), seg(" — ",C.dark), i("rewards incoming",C.gray)]); } catch(_){}
+        try { api.sendMessage(playerId, [ic("fa-solid fa-hourglass-half",C.gold), b(" ",C.gold), b("Boss",col), seg(" in ",C.white), b(`~${mins} min`,C.gold), seg(" !",C.gold), seg("  Stay at ",C.gray), b("spawn",C.aqua), seg(" - ",C.dark), i("rewards incoming",C.gray)]); } catch(_){}
         if(canShowMiddle(playerId)){
-          try { const sub = mins <= 2 ? "BOSS IN 2 MIN — Go to Platform!" : "BOSS IN 5 MIN — Get ready!"; setMid(playerId, "middleTextTop", [ic("fa-solid fa-hourglass-half",C.gold), b(" ",C.gold), b(sub,col)], 80); } catch(_){}
+          try { const sub = mins <= 2 ? "BOSS IN 2 MIN - Go to Platform!" : "BOSS IN 5 MIN - Get ready!"; setMid(playerId, "middleTextTop", [ic("fa-solid fa-hourglass-half",C.gold), b(" ",C.gold), b(sub,col)], 80); } catch(_){}
         }
       }
     } catch(_){}
@@ -685,13 +685,13 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (String(expected) !== String(uiRequestId)) return false;
     pendingRequests.delete(pidStr);
     const accepted = !!response && response !== "declined" && response !== "no" && response !== false;
-    if (!accepted) { try { api.sendMessage(playerId, [ic("fa-solid fa-xmark",C.red), b(" ",C.red), seg("Staying",C.white), seg(" in ",C.gray), seg("dungeon",C.aqua), seg(" — ",C.dark), i("maybe next boss",C.gray)]); } catch (_) {} return true; }
+    if (!accepted) { try { api.sendMessage(playerId, [ic("fa-solid fa-xmark",C.red), b(" ",C.red), seg("Staying",C.white), seg(" in ",C.gray), seg("dungeon",C.aqua), seg(" - ",C.dark), i("maybe next boss",C.gray)]); } catch (_) {} return true; }
     try { api.sendMessage(playerId, [ic("fa-solid fa-check",C.green), b(" ",C.green), b("Teleporting",C.green), seg(" to ",C.white), b("spawn",C.aqua), seg(" …",C.gray)]); } catch (_) {}
     const wasInDungeon = (() => { try { return !!isInDungeon(playerId); } catch (_) { return false; } })();
     if (wasInDungeon) {
       try { if (typeof teleportToSpawn === "function") teleportToSpawn(playerId); else if (getSpawnPosition) { const pos = getSpawnPosition(); api.setPosition(playerId, pos); } } catch (_) {}
       try { scheduleTimeout(() => { try { setBossArrow(playerId); } catch (_) {} }, 2); } catch (_) { try { setBossArrow(playerId); } catch (_) {} }
-    } else { setBossArrow(playerId); try { api.sendMessage(playerId, [ic("fa-solid fa-arrow-right",C.gold), b(" ",C.gold), seg("Already at ",C.white), b("spawn",C.aqua), seg(" — follow ",C.white), b("red arrow",C.red), seg(" to ",C.white), b("Boss Platform",C.aqua), seg(" !",C.gold)]); } catch (_) {} }
+    } else { setBossArrow(playerId); try { api.sendMessage(playerId, [ic("fa-solid fa-arrow-right",C.gold), b(" ",C.gold), seg("Already at ",C.white), b("spawn",C.aqua), seg(" - follow ",C.white), b("red arrow",C.red), seg(" to ",C.white), b("Boss Platform",C.aqua), seg(" !",C.gold)]); } catch (_) {} }
     return true;
   }
   function handleBlockStand(playerId, x, y, z, blockName) {
@@ -701,7 +701,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
       try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { logToOwner(e, "arena teleport"); }
       return true;
     }
-    if (!bossActive) { try { api.sendMessage(playerId, [ic("fa-solid fa-xmark",C.gray), b(" ",C.gray), seg("No boss",C.white), seg(" active ",C.gray), seg("right now",C.dark), seg(" — ",C.gray), i("wait for next spawn",C.gray)]); } catch (_) {} return true; }
+    if (!bossActive) { try { api.sendMessage(playerId, [ic("fa-solid fa-xmark",C.gray), b(" ",C.gray), seg("No boss",C.white), seg(" active ",C.gray), seg("right now",C.dark), seg(" - ",C.gray), i("wait for next spawn",C.gray)]); } catch (_) {} return true; }
     try { api.sendMessage(playerId, [ic("fa-solid fa-arrow-right",C.gold), b(" ",C.gold), seg("Entering",C.white), seg(" ",C.white), b("boss arena",C.red), seg(" …",C.gold), seg("  Good luck",C.gray), seg(" !",C.gold)]); } catch (_) {}
     try { clearBossArrow(playerId); } catch (_) {}
     try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { logToOwner(e, "arena teleport");  }
@@ -743,7 +743,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   function tick() {
     currentTick += 1;
     ensureScheduled();
-    // Warnings anti-quit — 5 min puis 2 min avant spawn
+    // Warnings anti-quit - 5 min puis 2 min avant spawn
     if (!bossActive && nextBossTick !== null) {
       const remaining = nextBossTick - currentTick;
       const five = BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000;
@@ -790,7 +790,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   function setTickForTest(t) { currentTick = t; }
   function setNextBossTickForTest(t) {
     nextBossTick = t;
-    // Reset warnings si on force le tick de test — permet de tester les warnings
+    // Reset warnings si on force le tick de test - permet de tester les warnings
     if (t !== null) {
       const remaining = t - currentTick;
       warned5Min = remaining < (BOSS_CONFIG.warnings?.fiveMinTicks ?? 6000);
@@ -808,7 +808,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     handleVictory(ids, ids[0] || null);
   }
 
-  // ── Owner command: /spawnboss [name] — owner only ────────────────────
+  // ── Owner command: /spawnboss [name] - owner only ────────────────────
   function handleSpawnBossCommand(playerId, requestedName) {
     const entry = (() => {
       if (requestedName) {
@@ -863,13 +863,13 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     try {
       if (bossActive) {
         forcedBossId = entry.id;
-        try { api.sendMessage(playerId, [ic("fa-solid fa-square",C.orange), b(" ",C.orange), seg("Next boss ",C.white), b(entry.name,(entry.color||C.red)), seg(" queued",C.white), seg(" — will spawn after current arena closes.",C.gray)]); } catch(_){}
+        try { api.sendMessage(playerId, [ic("fa-solid fa-square",C.orange), b(" ",C.orange), seg("Next boss ",C.white), b(entry.name,(entry.color||C.red)), seg(" queued",C.white), seg(" - will spawn after current arena closes.",C.gray)]); } catch(_){}
         return true;
       }
       forcedBossId = entry.id;
-      nextBossTick = currentTick + 100; // 5s (100 ticks) — natural tick will spawn
+      nextBossTick = currentTick + 100; // 5s (100 ticks) - natural tick will spawn
       warned5Min = true; warned2Min = true; // pas de warning pour spawn forcé 5s
-      log(`[Owner] /spawnboss ${entry.id} forced — ticks in 5s (nextTick ${nextBossTick}) by ${playerId}`);
+      log(`[Owner] /spawnboss ${entry.id} forced - ticks in 5s (nextTick ${nextBossTick}) by ${playerId}`);
       // Feedback owner immédiat
       try { api.sendMessage(playerId, [ic("Damage",C.gold), b(" ",C.gold), b(entry.name,(entry.color||C.red)), seg(" will spawn in ",C.white), b("5s",C.gold), seg(" !",C.gold)]); } catch(_){}
       try {

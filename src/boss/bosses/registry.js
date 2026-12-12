@@ -1,5 +1,5 @@
 /**
- * Registre des bosses — ajoute ici tes nouveaux bosses
+ * Registre des bosses - ajoute ici tes nouveaux bosses
  * Each entry: { id, name, BossClass, config }
  */
 
@@ -8,7 +8,7 @@ import { IceShard } from "./iceShard.js";
 import { VoidTitan } from "./voidTitan.js";
 
 export const BOSS_REGISTRY = {
-  // Premier boss — solo, toujours la même salle
+  // Premier boss - solo, toujours la même salle
   golemGuardian: {
     id: "golemGuardian",
     name: "Golem Guardian",
@@ -30,7 +30,7 @@ export const BOSS_REGISTRY = {
     difficulty: 1, // 1-5
   },
 
-  // Second boss — Ice Shard (Ice) — playable base, full damage in V2
+  // Second boss - Ice Shard (Ice) - playable base, full damage in V2
   iceShard: {
     id: "iceShard",
     name: "Ice Shard",
@@ -45,7 +45,7 @@ export const BOSS_REGISTRY = {
       maxHealth: 200000,
       arenaRadius: 50,
     },
-    description: "Ice golem that punishes standing still — dashes across the arena, freezes and smashes. Keep moving and dodge.",
+    description: "Ice golem that punishes standing still - dashes across the arena, freezes and smashes. Keep moving and dodge.",
     color: "#7DD3FC",
     icon: "Frozen",
     difficulty: 2,
@@ -55,7 +55,7 @@ export const BOSS_REGISTRY = {
     name: "Void Titan",
     BossClass: VoidTitan,
     config: { mobType: "Crone", baseMaxHealth: 160000, perPlayerHealth: 24000, baseDamage: 200, baseSpeed: 1.0, minHealth: 80000, maxHealth: 240000, arenaRadius: 50 },
-    description: "Void titan that manipulates space — rifts, gravity pull and meteors. The third challenge.",
+    description: "Void titan that manipulates space - rifts, gravity pull and meteors. The third challenge.",
     color: "#7C3AED",
     icon: "VoidJump",
     difficulty: 3,
