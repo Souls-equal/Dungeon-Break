@@ -54,7 +54,7 @@ export const BOSS_REGISTRY = {
     id: "voidTitan",
     name: "Void Titan",
     BossClass: VoidTitan,
-    config: { mobType: "Draugr Knight", baseMaxHealth: 160000, perPlayerHealth: 24000, baseDamage: 200, baseSpeed: 1.0, minHealth: 80000, maxHealth: 240000, arenaRadius: 50 },
+    config: { mobType: "Crone", baseMaxHealth: 160000, perPlayerHealth: 24000, baseDamage: 200, baseSpeed: 1.0, minHealth: 80000, maxHealth: 240000, arenaRadius: 50 },
     description: "Void titan that manipulates space — rifts, gravity pull and meteors. The third challenge.",
     color: "#7C3AED",
     icon: "VoidJump",
