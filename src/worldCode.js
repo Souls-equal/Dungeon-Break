@@ -2557,9 +2557,44 @@ function tickLavaDamage() {
  * A player who is not in a dungeon is left to the game.
  */
 onRespawnRequest = (playerId) => {
-  // Not in a dungeon: the game's own respawn is the right one, and taking it over would
-  // teleport a lobby player into the lobby for nothing.
-  if (!service().inDungeon(playerId)) return false;
+  const inDungeon = service().inDungeon(playerId);
+  // Boss arena check — also needs handling, otherwise default game respawn would leave player in arena
+  const inBossArena = (() => {
+    try {
+      if (boss() && typeof boss().isPlayerInBossArena === "function" && boss().isPlayerInBossArena(playerId)) return true;
+    } catch(_){}
+    try {
+      const p = api.getPosition(playerId);
+      if (!p || p.length < 3) return false;
+      const c = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos;
+      const dx = p[0]-c[0], dy=p[1]-c[1], dz=p[2]-c[2];
+      const r = BOSS_CONFIG.arena.radius ?? 50;
+      return dx*dx+dy*dy+dz*dz <= r*r + 25;
+    } catch(_){ return false; }
+  })();
+
+  if (!inDungeon && !inBossArena) return;
+
+  if (inBossArena && !inDungeon) {
+    // Death caused by boss — same fix as dungeon but with boss cleanup; must return valid pos not false
+    stopLobbyCountdown(playerId);
+    try { boss().handleBossDeath(playerId); } catch(_){}
+    try { service().teleportToSpawn(playerId); } catch(_){ try{ api.setPosition(playerId, LOBBY_POSITION); }catch(__){} }
+    try { spawnMode.set(String(playerId), true); } catch(e) { reportErrorToOwner(e); }
+    try { ensureSurvivalGamemode(playerId); } catch(e) { reportErrorToOwner(e); }
+    try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e) { reportErrorToOwner(e); }
+    try { applyMusic(playerId); } catch(e) { reportErrorToOwner(e); }
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+    // clear boss UI and give guidance popup
+    try { if (boss() && boss().getFight) { const f=boss().getFight(); if(f) f.clearTopFor(playerId); } } catch(_){}
+    try { boss().sendDeathPopup(playerId); } catch(_){}
+    // ensure quest sidebar will be restored (not hidden in arena anymore)
+    try { api.setClientOption(playerId, "RightInfoText", ""); } catch(_){}
+    return LOBBY_POSITION;
+  }
+
   stopLobbyCountdown(playerId);
   service().teleportToSpawn(playerId);
   try { spawnMode.set(String(playerId), true); } catch(e) { reportErrorToOwner(e); }

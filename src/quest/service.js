@@ -200,6 +200,22 @@ function buildSidebarLines(api, playerId, state) {
 
 function refreshSidebar(api, playerId) {
   try {
+    // Only hide when actually in boss arena (TP'd), not when walking on Bowling Alley Floor at spawn
+    try {
+      let inBossArena = false;
+      if (globalThis.__BOSS_SERVICE__ && typeof globalThis.__BOSS_SERVICE__.isPlayerInBossArena === "function") {
+        inBossArena = globalThis.__BOSS_SERVICE__.isPlayerInBossArena(playerId);
+      } else {
+        const p = api.getPosition(playerId);
+        const c = [67.25, 35.5, -172.75];
+        if (p && p.length >= 3) {
+          const dx=p[0]-c[0], dy=p[1]-c[1], dz=p[2]-c[2];
+          const r=50;
+          inBossArena = dx*dx+dy*dy+dz*dz <= r*r + 25;
+        }
+      }
+      if (inBossArena) { clearSidebar(api, playerId); return; }
+    } catch(_){}
     const state = loadQuestState(api, playerId);
     const lines = buildSidebarLines(api, playerId, state);
     if (typeof api.setClientOption === "function") {
