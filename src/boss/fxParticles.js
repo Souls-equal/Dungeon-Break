@@ -6,11 +6,27 @@ import { spawn } from "../particles/service.js";
 
 function p(api, pos, presetFn, opts){
   const { PRESETS } = globalThis.__PARTICLE_PRESETS || {};
+  function fallbackColors(fn){
+    try{
+      const s = fn ? fn.toString() : "";
+      if(/golem/i.test(s)) return { min:[180,30,10,1], max:[255,140,0,1] };
+      if(/void/i.test(s)) return { min:[76,29,149,1], max:[167,139,250,1] };
+      if(/ice/i.test(s)) return { min:[60,180,255,1], max:[200,230,255,1] };
+    }catch(_){}
+    return { min:[60,60,150,1], max:[200,200,255,1] };
+  }
   if(!PRESETS || !presetFn) {
-    // Fallback to engine presetId "stomp" / "aura" if PRESETS missing — guarantees valid particle
     try {
       const [x,y,z]=pos; const r=opts?.radius??0.5, h=opts?.height??0.5;
-      api.playParticleEffect({ presetId:"stomp", pos1:[x-r,y,z-r], pos2:[x+r,y+h,z+r], dir1:opts?.dir1||[-1,-1,-1], dir2:opts?.dir2||[1,1,1] });
+      const fc = fallbackColors(presetFn);
+      try { api.playParticleEffect({ presetId:"stomp", pos1:[x-r,y,z-r], pos2:[x+r,y+h,z+r], dir1:opts?.dir1||[-1,-1,-1], dir2:opts?.dir2||[1,1,1] }); } catch(_){}
+      api.playParticleEffect({
+        pos1:[x-r,y,z-r], pos2:[x+r,y+h,z+r],
+        dir1:opts?.dir1||[-1,-1,-1], dir2:opts?.dir2||[1,1,1],
+        texture:"bubble", minLifeTime:0.3, maxLifeTime:0.7, minEmitPower:1.5, maxEmitPower:2.5, minSize:0.28, maxSize:0.42, manualEmitCount:24, gravity:[0,-0.8,0],
+        colorGradients:[{timeFraction:0,minColor:fc.min,maxColor:fc.max}],
+        velocityGradients:[{timeFraction:0,factor:1,factor2:1}], blendMode:1
+      });
     } catch(_){}
     return null;
   }
@@ -19,19 +35,17 @@ function p(api, pos, presetFn, opts){
     
   }
   if(!preset || !preset.texture){
-    // Fallback to direct valid particle using example from docs (bubble blue) tinted
     try {
       const [x,y,z]=pos; const r=opts?.radius??0.5, h=opts?.height??0.5;
       const fallback = opts?.fallbackPresetId || "stomp";
-      // Try presetId first, then generic bubble
-      try { api.playParticleEffect({ presetId: fallback, pos1:[x-r,y,z-r], pos2:[x+r,y+h,z+r], dir1:opts?.dir1||[-1,0,-1], dir2:opts?.dir2||[1,1,1] }); return true; } catch(_){}
-      // Generic valid bubble fallback (from docs example) — always valid
-      const y1=y; // keep exactly as example uses y+=0 logic already in spawn
+      try { api.playParticleEffect({ presetId: fallback, pos1:[x-r,y,z-r], pos2:[x+r,y+h,z+r], dir1:opts?.dir1||[-1,0,-1], dir2:opts?.dir2||[1,1,1] }); } catch(_){}
+      const fc = fallbackColors(presetFn);
+      const y1=y;
       api.playParticleEffect({
         pos1:[x-r,y1,z-r], pos2:[x+r,y1+h,z+r],
         dir1:opts?.dir1||[-1,-1,-1], dir2:opts?.dir2||[1,1,1],
-        texture:"bubble", minLifeTime:0.2, maxLifeTime:0.6, minEmitPower:2, maxEmitPower:2, minSize:0.25, maxSize:0.35, manualEmitCount:20, gravity:[0,-10,0],
-        colorGradients:[{timeFraction:0,minColor:[60,60,150,1],maxColor:[200,200,255,1]}],
+        texture:"bubble", minLifeTime:0.3, maxLifeTime:0.7, minEmitPower:1.5, maxEmitPower:2.5, minSize:0.28, maxSize:0.42, manualEmitCount:24, gravity:[0,-0.8,0],
+        colorGradients:[{timeFraction:0,minColor:fc.min,maxColor:fc.max}],
         velocityGradients:[{timeFraction:0,factor:1,factor2:1}], blendMode:1
       });
     } catch(_){}
