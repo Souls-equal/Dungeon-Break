@@ -63,6 +63,7 @@ import { initQuestSystem, onQuestPlayerJoin, onQuestTick, onQuestMobKilled, onQu
 import { QUEST_NPC_POS } from "./quest/config.js";
 import { onDamaged as onArmorDamaged, onDealingDamage as onArmorDealingDamage, onMobKilled as onArmorMobKilled, tick as tickArmors, forgetPlayer as forgetArmorAbility, getTemporaryDefense as armorTempDefense, refreshArmorDescriptions, getArmorLevel as getArmorLevelForHeat } from "./armor/service.js";
 import { shouldRunTutorial, onTutorialJoin, onTutorialCrateOpened, onTutorialDungeonEntered, tickTutorialHighlight } from "./tutorial/service.js";
+import { PASS_CATEGORY } from "./pass/config.js";
 import { refreshPassShop, initPassForPlayer, onPassBought, forgetPass } from "./pass/service.js";
 import { createBossService } from "./boss/service.js";
 import { BOSS_CONFIG, isOnBossPlatform } from "./boss/config.js";
@@ -1012,6 +1013,47 @@ const STATS_ITEM = "Stats";
  */
 const CHOICE_KEYS = ["Choice 1", "Choice 2", "Choice 3"];
 const REROLL_ITEM = "Reroll";
+
+// ── Boss arena shop hiding — Blessings + Pass deleted during boss fight ─────
+function isInBossFight(playerId) {
+  try {
+    if (bossService && typeof bossService.isPlayerInBossArena === "function" && bossService.isPlayerInBossArena(playerId)) return true;
+  } catch (_) {}
+  // Fallback distance check — works even when boss() not yet created
+  try {
+    const p = typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
+    if (p && p.length >= 3) {
+      const c = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos;
+      const dx = p[0] - c[0], dy = p[1] - c[1], dz = p[2] - c[2];
+      const r = BOSS_CONFIG.arena.radius ?? 50;
+      if (dx * dx + dy * dy + dz * dz <= r * r + 25) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+function hideBlessingCategoryForPlayer(playerId) {
+  const keys = [ROLL_ITEM, STATS_ITEM, REROLL_ITEM, ...CHOICE_KEYS];
+  for (const k of keys) { try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, k); } catch (_) {} }
+  try { api.configureShopCategoryForPlayer(playerId, BLESSING_CATEGORY, { customTitle: "Blessings", redDot: false }); } catch (_) {}
+}
+function hidePassCategoryForPlayer(playerId) {
+  for (let t = 1; t <= 20; t++) {
+    try { api.resetShopItemForPlayer(playerId, PASS_CATEGORY, `Pass T${t} Reward`); } catch (_) {}
+    try { api.resetShopItemForPlayer(playerId, PASS_CATEGORY, `Pass T${t} Info`); } catch (_) {}
+  }
+  try { api.configureShopCategoryForPlayer(playerId, PASS_CATEGORY, { customTitle: "Pass", redDot: false }); } catch (_) {}
+}
+function hideBossShopsForPlayer(playerId) {
+  try { hideBlessingCategoryForPlayer(playerId); } catch (_) {}
+  try { hidePassCategoryForPlayer(playerId); } catch (_) {}
+}
+function restoreBossShopsForPlayer(playerId) {
+  if (isInBossFight(playerId)) { hideBossShopsForPlayer(playerId); return; }
+  try { refreshBlessingTiles(playerId); } catch (_) {}
+  try { refreshPassShop(api, playerId); } catch (_) {}
+}
+// expose for boss service (avoid circular import)
+try { globalThis.__hideBossShopsForPlayer = hideBossShopsForPlayer; globalThis.__restoreBossShopsForPlayer = restoreBossShopsForPlayer; globalThis.__isInBossFight = isInBossFight; } catch (_) {}
 /**
  * The **custom currency** the points are shown in.
  *
@@ -1295,6 +1337,8 @@ function removePlayerTile(playerId, itemKey) {
  * `resetShopItemForPlayer`, not hidden.
  */
 function refreshBlessingTiles(playerId) {
+  // Boss fight: Blessings category deleted completely (request)
+  if (isInBossFight(playerId)) { hideBlessingCategoryForPlayer(playerId); return 0; }
   const key = accountKeyOf(playerId);
   // The engine ends a timed effect on time; this drops the **bookkeeping** of it, so the
   // report and the tiles never claim a bonus that has already run out.
@@ -1724,6 +1768,11 @@ function announceBlessing(playerId, blessing, rarity, pointsLeft) {
  * until the three were good.
  */
 function rollBlessing(playerId) {
+  if (isInBossFight(playerId)) {
+    try { api.sendMessage(playerId, [cStr("Blessings disabled during boss fight", MSG_COLORS.red)]); } catch(_){}
+    try { hideBossShopsForPlayer(playerId); } catch(_){}
+    return false;
+  }
   if (isAtSpawn(playerId)) {
     try { api.sendMessage(playerId, [cStr("Cannot roll Blessings at spawn — enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
     try { refreshBlessingTiles(playerId); } catch(_){}
@@ -1744,6 +1793,11 @@ function rollBlessing(playerId) {
  * Does not spend a point, only gold. Replaces the 3 choices.
  */
 function rerollBlessing(playerId) {
+  if (isInBossFight(playerId)) {
+    try { api.sendMessage(playerId, [cStr("Blessings disabled during boss fight", MSG_COLORS.red)]); } catch(_){}
+    try { hideBossShopsForPlayer(playerId); } catch(_){}
+    return false;
+  }
   if (isAtSpawn(playerId)) {
     try { api.sendMessage(playerId, [cStr("Cannot reroll Blessings at spawn — enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
     try { refreshBlessingTiles(playerId); } catch(_){}
@@ -1790,6 +1844,11 @@ function rerollBlessing(playerId) {
  * HUD moves, and the shop is **closed**: the pick is final.
  */
 function chooseBlessing(playerId, position) {
+  if (isInBossFight(playerId)) {
+    try { api.sendMessage(playerId, [cStr("Blessings disabled during boss fight", MSG_COLORS.red)]); } catch(_){}
+    try { hideBossShopsForPlayer(playerId); } catch(_){}
+    return false;
+  }
   if (isAtSpawn(playerId)) {
     try { api.sendMessage(playerId, [cStr("Cannot select Blessings at spawn — enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
     try { refreshBlessingTiles(playerId); } catch(_){}
@@ -1949,6 +2008,7 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
   // A blessing roll: the point is checked in the service, so a tile the game let
   // through one tick after the last roll cannot buy a second one for free.
   if (categoryKey === BLESSING_CATEGORY) {
+    if (isInBossFight(playerId)) { try { hideBossShopsForPlayer(playerId); } catch(_){} try { api.sendMessage(playerId, [{ str: "Blessings disabled during boss fight", style: { color: "#FF5555" } }]); } catch(_){} return; }
     try {
       if (itemKey === ROLL_ITEM) rollBlessing(playerId);
       else if (itemKey === REROLL_ITEM) rerollBlessing(playerId);
@@ -1967,7 +2027,8 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
     }
     return;
   }
-  if (categoryKey === "Pass") {
+  if (categoryKey === "Pass" || categoryKey === PASS_CATEGORY) {
+    if (isInBossFight(playerId)) { try { hideBossShopsForPlayer(playerId); } catch(_){} try { api.sendMessage(playerId, [{ str: "Pass disabled during boss fight", style: { color: "#FF5555" } }]); } catch(_){} return; }
     try { onPassBought(api, playerId, itemKey); } catch (e) { try { api.log(`[Pass] bought failed ${e && e.message}`); } catch(_){} }
     return;
   }
@@ -2003,6 +2064,7 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
   // extra delayed clear for clients that switch dimension 1 tick later
   try { scheduleTimeout(() => { try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){} try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){} try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){} try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){} try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){} try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){} }, 1); } catch(_){}
   closeShop(playerId);
+  try { restoreBossShopsForPlayer(playerId); } catch(_){}
   api.sendMessage(playerId, [{ str: { translationKey: "classicGame:teleportedToSpawn" } }]);
 };
 
@@ -2124,6 +2186,7 @@ onPlayerToggledShopMenu = (playerId, isOpen) => {
   if (isOpen) shopOpen.add(playerId);
   else shopOpen.delete(playerId);
   if (!isOpen) return;
+  if (isInBossFight(playerId)) { try { hideBossShopsForPlayer(playerId); } catch(_){} try { refreshRanksShop(playerId); } catch(_){} return; }
   try {
     refreshBlessingTiles(playerId);
   } catch (error) {
@@ -2623,6 +2686,7 @@ onRespawnRequest = (playerId) => {
     try { boss().sendDeathPopup(playerId); } catch(_){}
     // ensure quest sidebar will be restored (not hidden in arena anymore)
     try { api.setClientOption(playerId, "RightInfoText", ""); } catch(_){}
+    try { restoreBossShopsForPlayer(playerId); } catch(_){}
     return LOBBY_POSITION;
   }
 
