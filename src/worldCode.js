@@ -2717,6 +2717,18 @@ onRespawnRequest = (playerId) => {
   return LOBBY_POSITION;
 };
 
+// ----------------------------------------------------------- prevent breaking — aucun bloc cassable par un joueur --
+onPlayerAttemptChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
+  try {
+    if (toBlock === "Air") return "preventChange";
+  } catch(_) {}
+};
+onPlayerChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
+  try {
+    if (toBlock === "Air") return "preventChange";
+  } catch(_) {}
+};
+
 // ----------------------------------------------------------- crate lock — prevent stealing (only roller can open, no exceptions) --
 onPlayerAttemptOpenChest = (playerId, x, y, z, isMoonstoneChest, isIronChest) => {
   if (isMoonstoneChest) return;
