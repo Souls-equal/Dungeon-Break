@@ -215,7 +215,6 @@ export class VoidTitan extends BossBase {
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
       try{ this._flying(pid, [ic("VoidJump",CV.void), b(" ",CV.void), b("Void Titan",CV.void), seg(" awakens",CV.white), seg(" !  ",CV.gold), b("Void",CV.void), seg(" consumes ",CV.white), b("all",CV.lilac), seg(" ! ",CV.gold), ic("VoidJump",CV.gold)], 3000); }catch(_){}
-      try{ this.api.sendMessage(pid, [ic("Damage",CV.gold), b(" ",CV.gold), b("BOSS FIGHT",CV.gold), seg(": ",CV.gray), b("Void Titan",CV.void), seg(" warps ",CV.white), b("reality",CV.lilac), seg(" !  Avoid ",CV.white), b("RIFTS",CV.void), seg(" (",CV.gray), b("purple circles",CV.lilac), seg(") — resist ",CV.white), b("PULL",CV.voidDark), seg(" (",CV.gray), b("stay out of center",CV.aqua), seg(") — dodge ",CV.white), b("METEOR",CV.voidDark), seg(" !",CV.gold)]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextUpper",[ic("VoidJump",CV.void), b(" ",CV.void), b("VOID",CV.void), seg(" FIGHT",CV.white), seg(" !",CV.gold)]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextLower",[b("Reality",CV.lilac), seg(" bends",CV.white), seg(" !",CV.gold)]); }catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}

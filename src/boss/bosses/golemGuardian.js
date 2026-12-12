@@ -404,7 +404,7 @@ export class GolemGuardian extends BossBase {
     const players = this.fight.getArenaPlayerIds();
     for (const pid of players) {
       try { this._flying(pid, [ic("Fist",CG.gold), b(" ",CG.gold), b("Golem",CG.brown), seg(" awakens",CG.white), seg(" !  ",CG.gold), seg("HIT HIM",CG.white), seg(" — ",CG.gray), seg("DODGE ",CG.white), b("red",CG.red), seg(" & ",CG.white), b("orange",CG.orange), seg(" ! ",CG.gold), ic("Fist",CG.gold)], 3000); } catch(_){}
-      try { this.api.sendMessage(pid, [ic("Damage",CG.gold), b(" ",CG.gold), b("BOSS FIGHT",CG.gold), seg(": ",CG.gray), seg("Hit the ",CG.white), b("Golem",CG.brown), seg(" !  Dodge ",CG.white), b("RED",CG.red), seg(" circles ",CG.white), b("(stomp)",CG.gray), seg(" & ",CG.white), b("ORANGE",CG.orange), seg(" lines ",CG.white), b("(slam)",CG.gray), seg(" !",CG.gold)]); } catch(_){}
+      // BOSS FIGHT message retiré
       try { this.api.setClientOption(pid, "middleTextUpper", [ic("Damage",CG.gold), b(" ",CG.gold), b("GOLEM",CG.brown), seg("  FIGHT",CG.white), seg(" !",CG.gold)]); } catch(_){}
       try { this.api.setClientOption(pid, "middleTextLower", [b("Attack",CG.gold), seg(" & ",CG.white), b("Dodge",CG.aqua), seg(" !",CG.gold)]); } catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}

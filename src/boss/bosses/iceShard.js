@@ -266,7 +266,7 @@ export class IceShard extends BossBase {
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
       try{ this._flying(pid, [ic("fa-solid fa-snowflake",CI.ice), b(" ",CI.ice), b("Ice Shard",CI.ice), seg(" awakens",CI.white), seg(" !  ",CI.gold), seg("DODGE ",CI.white), b("ice",CI.pale), seg(" — keep ",CI.white), b("moving",CI.aqua), seg(" ! ",CI.gold), ic("fa-solid fa-snowflake",CI.gold)], 3000); }catch(_){}
-      try{ this.api.sendMessage(pid, [ic("Damage",CI.gold), b(" ",CI.gold), b("BOSS FIGHT",CI.gold), seg(": ",CI.gray), b("Ice Shard",CI.ice), seg(" hunts the ",CI.white), b("strongest",CI.ice2), seg(" !  Dodge ",CI.white), b("DASH",CI.ice2), seg(" (",CI.gray), b("blue trail",CI.blue), seg(") — dodge ",CI.white), b("ICEBALL",CI.pale), seg(" (",CI.gray), b("freeze",CI.ice), seg(") — flee ",CI.white), b("SMASH",CI.white), seg(" (",CI.gray), b("white ring",CI.pale), seg(") !",CI.gold)]); }catch(_){}
+      // BOSS FIGHT message retiré
       try{ this.api.setClientOption(pid,"middleTextUpper",[ic("fa-solid fa-snowflake",CI.ice), b(" ",CI.ice), b("ICE SHARD",CI.ice), seg("  FIGHT",CI.white), seg(" !",CI.gold)]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextLower",[b("Move",CI.ice2), seg(" & ",CI.white), b("Hide",CI.pale), seg(" !",CI.gold)]); }catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}
