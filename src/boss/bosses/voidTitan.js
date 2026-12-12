@@ -26,7 +26,7 @@ const ic=(icon,col)=>({icon, style:{color:col}});
 
 export class VoidTitan extends BossBase {
   get name() { return "Void Titan"; }
-  get mobType() { return "Draugr Knight"; }
+  get mobType() { return "Crone"; }
   get maxHealth() { return 160000; }
   get introColor() { return "#7C3AED"; }
 
