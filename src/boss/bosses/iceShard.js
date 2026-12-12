@@ -21,6 +21,97 @@ import { BOSS_CONFIG } from "../config.js";
 import { spawnIceDashTelegraph, spawnIceballTelegraph, spawnIceSmashTelegraph, clearTelegraphMeshes } from "../meshTelegraph.js";
 import { iceDashTelegraphFX, iceDashTrailFX, iceDashImpactFX, iceballChargeFX, iceballTelegraphFX, iceballImpactFX, iceSmashTelegraphFX, iceSmashImpactFX } from "../fxParticles.js";
 const CI={ gold:"#FFD700", white:"#FFFFFF", gray:"#AAAAAA", dark:"#777777", red:"#FF3B30", aqua:"#55FFFF", ice:"#7DD3FC", ice2:"#38BDF8", iceDeep:"#0EA5E9", pale:"#E0F2FE", blue:"#3B82F6" };
+
+// ── Arena helpers: prevent dash through walls / outside arena ───────────────
+const ARENA_MARGIN = 3.5; // keep boss this far from outer sphere to stay clear of walls
+function clampToArena(pos) {
+  const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.bossSpawn;
+  const radius = (BOSS_CONFIG.arena.radius ?? 50) - ARENA_MARGIN;
+  const dx = pos[0] - center[0];
+  const dz = pos[2] - center[2];
+  const distSq = dx*dx + dz*dz;
+  const maxR2 = radius*radius;
+  if (distSq <= maxR2) return pos;
+  const dist = Math.sqrt(distSq) || 1;
+  const f = radius / dist;
+  return [center[0] + dx*f, pos[1], center[2] + dz*f];
+}
+function isBlockedAt(api, x, y, z) {
+  // Check wall collision: boss occupies ~2 blocks high. Floor is at y-1 so we check y and y+1/y+2.
+  const baseY = Math.floor(y);
+  for (const dy of [0, 1, 2]) {
+    const by = baseY + dy;
+    // Prefer solidity API if available
+    try {
+      if (typeof api.getBlockSolidity === "function") {
+        // solidity returns true for walls/ground. We need to ignore floor: only treat as wall if block is solid AND not floor-level?
+        // Probe one block up as wall indicator; solidity at feet+1 is reliably wall.
+        if (dy >= 1) {
+          const solid = api.getBlockSolidity(Math.floor(x), by, Math.floor(z));
+          if (solid) return true;
+        } else {
+          // For dy=0, also check solidity but allow floor (floor is one below, not same Y). So dy=0 at feet should be air in arena.
+          const solid = api.getBlockSolidity(Math.floor(x), by, Math.floor(z));
+          if (solid) {
+            // Check if this is floor vs wall: wall columns are solid for 2+ high
+            // If both dy=0 and dy=1 are solid, it's a wall column; if only dy=0 is solid, it could be a low slab/floor — treat as not blocked to allow walking
+            // Simpler: require at least dy=1 solid to be wall
+            continue;
+          }
+        }
+      }
+    } catch(_){}
+    try {
+      if (typeof api.getBlock === "function") {
+        const b = api.getBlock(Math.floor(x), by, Math.floor(z));
+        if (!b || b === "Air" || b === "air" || b === "" ) continue;
+        // Air-like floor check: dy=0 solid could be floor under feet, not wall. We consider dy=1+ solid as wall.
+        if (dy >= 1) return true;
+        // For dy=0, if block at feet is solid wall that extends up, dy=1 will also be solid and we will have returned.
+        // If only feet is solid but head is air, it's likely floor / slab — ignore.
+      }
+    } catch(_){}
+  }
+  return false;
+}
+function getSafeDashEnd(api, startPos, dir, desiredDist) {
+  const center = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.bossSpawn;
+  const radius = (BOSS_CONFIG.arena.radius ?? 50) - ARENA_MARGIN;
+  // 1) Clamp desired end to arena sphere
+  let desiredEnd = [startPos[0] + dir[0]*desiredDist, startPos[1], startPos[2] + dir[2]*desiredDist];
+  desiredEnd = clampToArena(desiredEnd);
+  // Recompute direction/dist to clamped target (preserves intent)
+  let dx = desiredEnd[0]-startPos[0], dz = desiredEnd[2]-startPos[2];
+  let dist = Math.hypot(dx, dz);
+  if (dist < 0.5) return desiredEnd;
+  const ndx = dx/dist, ndz = dz/dist;
+  // 2) Raycast in 0.5-block steps, stop before wall
+  let lastSafe = [...startPos];
+  const steps = Math.ceil(dist * 2); // 0.5 step
+  for (let i=1;i<=steps;i++) {
+    const t = (i/steps)*dist;
+    const cx = startPos[0] + ndx*t;
+    const cz = startPos[2] + ndz*t;
+    const cy = startPos[1];
+    // Arena boundary early out (should already be clamped, but handle)
+    const adx = cx - center[0], adz = cz - center[2];
+    if (adx*adx+adz*adz > radius*radius) break;
+    if (isBlockedAt(api, cx, cy, cz)) break;
+    lastSafe = [cx, cy, cz];
+  }
+  // 3) Ensure final safe point not inside wall (step back 0.8 if needed)
+  if (lastSafe !== startPos) {
+    // Extra safety: if lastSafe itself is blocked (e.g. starting near wall with rounding), step back
+    for (let back=0; back<4 && isBlockedAt(api, lastSafe[0], lastSafe[1], lastSafe[2]); back++) {
+      lastSafe[0] -= ndx*0.7;
+      lastSafe[2] -= ndz*0.7;
+    }
+  }
+  // If no movement possible, return clamped start (stay in place)
+  const moved = Math.hypot(lastSafe[0]-startPos[0], lastSafe[2]-startPos[2]);
+  if (moved < 0.7) return clampToArena([startPos[0] + ndx*0.7, startPos[1], startPos[2] + ndz*0.7]);
+  return lastSafe;
+}
 const seg=(str,col,extra={})=>({str, style:{color:col, ...extra}});
 const b=(str,col)=>seg(str,col,{fontWeight:"bold"});
 const ic=(icon,col)=>({icon, style:{color:col}});
@@ -337,7 +428,7 @@ export class IceShard extends BossBase {
     try{ dir=this._faceTarget(targetPos); }catch(_){}
     if(!dir){ const dx=targetPos[0]-bossPos[0], dz=targetPos[2]-bossPos[2]; const len=Math.hypot(dx,dz)||1; dir=[dx/len,0,dz/len]; }
     this._dashDir=dir;
-    this._iceballPos=[bossPos[0]+dir[0]*18, bossPos[1], bossPos[2]+dir[2]*18];
+    try { this._iceballPos = getSafeDashEnd(this.api, bossPos, dir, 18); } catch(_){ this._iceballPos = clampToArena([bossPos[0]+dir[0]*18, bossPos[1], bossPos[2]+dir[2]*18]); }
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-snowflake",CI.ice2), b(" ",CI.ice2), b("ICE DASH",CI.ice2), seg(" ! ",CI.pale), ic("fa-solid fa-snowflake",CI.pale)], 1400);
     for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.ice2), b(" ",CI.ice2), b("DASH",CI.ice2), seg(": ",CI.gray), b("Blue trail",CI.blue), seg(" incoming — ",CI.white), b("sidestep",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
@@ -396,19 +487,45 @@ export class IceShard extends BossBase {
     if(this.castType==="dash"){
       const bossPos=this.getBossPos();
       const dir=this._dashDir || [0,0,1];
-      const endPos=this._iceballPos || [bossPos[0]+dir[0]*26, bossPos[1], bossPos[2]+dir[2]*26];
+      let endPos = this._iceballPos;
+      try {
+        if (endPos) {
+          // re-validate: dash start may have moved, and ray may be blocked now
+          const stillDir = dir;
+          // if stored pos is outside arena or behind wall, recompute safe end from current bossPos
+          const c = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.bossSpawn;
+          const r = (BOSS_CONFIG.arena.radius ?? 50) - ARENA_MARGIN;
+          const adx=endPos[0]-c[0], adz=endPos[2]-c[2];
+          const outOfArena = adx*adx+adz*adz > r*r;
+          const blockedEnd = isBlockedAt(this.api, endPos[0], endPos[1], endPos[2]);
+          if (outOfArena || blockedEnd) endPos = getSafeDashEnd(this.api, bossPos, stillDir, 18);
+          else {
+            // also ensure line to endPos is clear; if blocked mid-way shorten
+            const desiredDist = Math.hypot(endPos[0]-bossPos[0], endPos[2]-bossPos[2]);
+            if (desiredDist > 0.5) endPos = getSafeDashEnd(this.api, bossPos, stillDir, Math.min(desiredDist, 26));
+          }
+        } else {
+          endPos = getSafeDashEnd(this.api, bossPos, dir, 26);
+        }
+      } catch(_) {
+        endPos = endPos || [bossPos[0]+dir[0]*26, bossPos[1], bossPos[2]+dir[2]*26];
+        try { endPos = clampToArena(endPos); } catch(_2){}
+      }
       // dash trail + impact
       try{ iceDashImpactFX(this.api, endPos); }catch(_){}
-      // teleport boss forward for visual dash (or apply impulse)
+      // teleport boss forward — clamped & raycast so it never exits arena / goes through walls
       try{ this.api.setPosition(this.mobId, [endPos[0], bossPos[1], endPos[2]]); }catch(_){ try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(this.mobId, dir[0]*2.0, 0.1, dir[2]*2.0); }catch(_){} }
-      // damage along corridor: 20 blocks, width 1.6
+      // damage along corridor — clamped to actual traveled length (never through wall)
       const dmg = this.phase===3?260 : this.phase===2?240 : 220;
+      const dashLen = Math.hypot(endPos[0]-bossPos[0], endPos[2]-bossPos[2]);
+      // pad a little for dash overshoot tolerance, but never beyond actual travel+1
+      const maxDot = Math.min(28, dashLen + 1.5);
       for(const pid of players){
         try{
           const pp=this.api.getPosition(pid); if(!pp) continue;
           const vx=pp[0]-bossPos[0], vz=pp[2]-bossPos[2];
           const dot=vx*dir[0]+vz*dir[2];
-          if(dot < -1 || dot > 28) continue;
+          if(dot < -1 || dot > maxDot) continue;
           const perpX=-dir[2], perpZ=dir[0];
           const lat=Math.abs(vx*perpX+vz*perpZ);
           if(lat > 2.8) continue;
@@ -425,9 +542,11 @@ export class IceShard extends BossBase {
           try{ this.api.playSound(pid, "block.glass.break", 0.9, 0.9); }catch(_){}
         }catch(_){}
       }
-      // trail particles along path
-      for(let t=0; t<1; t+=0.25){
-        const x=bossPos[0]+dir[0]*6*t, z=bossPos[2]+dir[2]*6*t;
+      // trail particles along path — clamped length
+      const trailLen = Math.hypot(endPos[0]-bossPos[0], endPos[2]-bossPos[2]);
+      for(let t=0; t<=1.0001; t+=0.25){
+        const d = trailLen * t;
+        const x=bossPos[0]+dir[0]*d, z=bossPos[2]+dir[2]*d;
         try{ iceDashTrailFX(this.api, [x, bossPos[1]+0.3, z]); }catch(_){}
       }
       this._dashDir=null; this._dashTargetId=null; this._iceballPos=null;
