@@ -20,6 +20,10 @@ import { setTimeout as scheduleTimeout } from "../../utils/scheduler.js";
 import { BOSS_CONFIG } from "../config.js";
 import { spawnStompTelegraph, spawnSlamTelegraph, clearTelegraphMeshes } from "../meshTelegraph.js";
 import { stompChargeFX, stompWarningFX, stompImpactFX, slamTelegraphFX, slamImpactFX } from "../fxParticles.js";
+const CG={ gold:"#FFD700", white:"#FFFFFF", gray:"#AAAAAA", dark:"#777777", red:"#FF3B30", orange:"#FF8C00", yellow:"#F1C40F", green:"#55FF55", aqua:"#55FFFF", sand:"#D4A574", brown:"#8B7355", blood:"#8B0000" };
+const seg=(str,col,extra={})=>({str, style:{color:col, ...extra}});
+const b=(str,col)=>seg(str,col,{fontWeight:"bold"});
+const ic=(icon,col)=>({icon, style:{color:col}});
 
 export class GolemGuardian extends BossBase {
   get name() { return "Golem Guardian"; }
@@ -49,14 +53,17 @@ export class GolemGuardian extends BossBase {
 
   _flying(playerIds, text, color = "#FFFFFF", lifetimeMs = 1200) {
     const ids = Array.isArray(playerIds) ? playerIds : [playerIds];
+    const isArray = Array.isArray(text);
     for (const pid of ids) {
       try {
         if (typeof this.api.sendFlyingMiddleMessage === "function") {
-          this.api.sendFlyingMiddleMessage(pid, [{ str: text, style: { color, fontWeight: "bold" } }], 0, lifetimeMs);
+          const parts = isArray ? text : [{ str: text, style: { color, fontWeight: "bold" } }];
+          this.api.sendFlyingMiddleMessage(pid, parts, 0, lifetimeMs);
         } else if (typeof this.api.sendFlyingMessage === "function") {
-          this.api.sendFlyingMessage(pid, text);
+          this.api.sendFlyingMessage(pid, isArray ? text.map(t=>t.str).join("") : text);
         } else {
-          this.api.setClientOption(pid, "middleTextUpper", [{ str: text, style: { color, fontWeight: "bold" } }]);
+          const parts = isArray ? text : [{ str: text, style: { color, fontWeight: "bold" } }];
+          this.api.setClientOption(pid, "middleTextUpper", parts);
           scheduleTimeout(() => { try{ this.api.setClientOption(pid, "middleTextUpper", []);}catch(_){} }, Math.round(lifetimeMs/50));
         }
       } catch(_) {}
@@ -336,11 +343,11 @@ export class GolemGuardian extends BossBase {
       this.slamCooldown = 100;   // 5s
       const players = this.fight.getArenaPlayerIds();
       // PHASE 2 — ultra visible: flying + chat + middleText + screenshake + particles
-      this._flying(players, "⚡ PHASE 2 — Golem ENRAGES! ⚡", "#F1C40F", 2600);
+      this._flying(players, [ic("fa-solid fa-bolt",CG.yellow), seg(" ",CG.yellow), b("PHASE 2",CG.yellow), seg(" — ",CG.gray), b("Golem",CG.brown), seg(" ",CG.white), b("ENRAGES",CG.yellow), seg(" ! ",CG.gold), ic("fa-solid fa-bolt",CG.gold)], 2600);
       for(const pid of players) {
-        try{ this.api.sendMessage(pid, [{str:"▶ PHASE 2: ",style:{color:"#F1C40F",fontWeight:"bold"}},{str:"Golem attacks 40% FASTER! Focus on dodging red circles & orange lines!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
-        try{ this.api.setClientOption(pid, "middleTextUpper", [{str:"PHASE 2",style:{color:"#F1C40F",fontWeight:"bold"}}]); }catch(_){}
-        try{ this.api.setClientOption(pid, "middleTextLower", [{str:"FASTER — keep moving!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("fa-solid fa-caret-right",CG.yellow), b(" ",CG.yellow), b("PHASE 2",CG.yellow), seg(": ",CG.gray), b("Golem",CG.brown), seg(" attacks ",CG.white), b("40% FASTER",CG.red), seg(" !",CG.gold), b("  Dodge ",CG.white), b("red circles",CG.red), seg(" & ",CG.white), b("orange lines",CG.orange), seg(" !",CG.gold)]); }catch(_){}
+        try{ this.api.setClientOption(pid, "middleTextUpper", [ic("fa-solid fa-bolt",CG.gold), b(" ",CG.gold), b("PHASE 2",CG.yellow), seg(" — ENRAGED",CG.white)]); }catch(_){}
+        try{ this.api.setClientOption(pid, "middleTextLower", [b("FASTER",CG.yellow), seg(" — keep ",CG.white), b("moving",CG.aqua), seg(" !",CG.gold)]); }catch(_){}
         try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid,0,0.35,0); }catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 52); }catch(_){}
       }
@@ -358,11 +365,11 @@ export class GolemGuardian extends BossBase {
       this.stompCooldown = 100; // 5s
       this.slamCooldown = 80;   // 4s
       const players = this.fight.getArenaPlayerIds();
-      this._flying(players, "💀 FINAL — Golem BERSERK! 💀", "#E74C3C", 3000);
+      this._flying(players, [ic("fa-solid fa-skull",CG.red), seg(" ",CG.red), b("FINAL",CG.red), seg(" — ",CG.gray), b("Golem",CG.brown), seg(" ",CG.white), b("BERSERK",CG.red), seg(" ! ",CG.gold), ic("fa-solid fa-skull",CG.gold)], 3000);
       for(const pid of players) {
-        try{ this.api.sendMessage(pid, [{str:"💀 FINAL PHASE: ",style:{color:"#E74C3C",fontWeight:"bold"}},{str:"MAX SPEED — No pause! Dodge or die — finish him!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
-        try{ this.api.setClientOption(pid, "middleTextUpper", [{str:"FINAL PHASE",style:{color:"#E74C3C",fontWeight:"bold"}}]); }catch(_){}
-        try{ this.api.setClientOption(pid, "middleTextLower", [{str:"BERSERK — SURVIVE!",style:{color:"#FF0000",fontWeight:"bold"}}]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("fa-solid fa-skull",CG.red), b(" ",CG.red), b("FINAL",CG.red), seg(" — ",CG.gray), b("Golem",CG.brown), seg(" at ",CG.white), b("MAX SPEED",CG.red), seg(" !",CG.gold), seg("  No pause — ",CG.white), b("dodge or die",CG.orange), seg(" — ",CG.gray), b("finish him",CG.gold), seg(" !",CG.gold)]); }catch(_){}
+        try{ this.api.setClientOption(pid, "middleTextUpper", [ic("fa-solid fa-skull",CG.red), b(" ",CG.red), b("FINAL PHASE",CG.red), seg(" — BERSERK",CG.white)]); }catch(_){}
+        try{ this.api.setClientOption(pid, "middleTextLower", [b("BERSERK",CG.red), seg(" — ",CG.gray), b("SURVIVE",CG.gold), seg(" !",CG.white)]); }catch(_){}
         try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid,0,0.5,0); }catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 60); }catch(_){}
       }
@@ -392,10 +399,10 @@ export class GolemGuardian extends BossBase {
 
     const players = this.fight.getArenaPlayerIds();
     for (const pid of players) {
-      try { this._flying(pid, "🥊 Golem awakens! HIT HIM — DODGE red & orange! 🥊", "#FFD700", 3000); } catch(_){}
-      try { this.api.sendMessage(pid, [{str:"BOSS FIGHT: ",style:{color:"#FFD700",fontWeight:"bold"}},{str:"Hit the Golem! Dodge RED circles (stomp) & ORANGE lines (slam) to survive!",style:{color:"#FFFFFF"}}]); } catch(_){}
-      try { this.api.setClientOption(pid, "middleTextUpper", [{str:"FIGHT!",style:{color:"#FFD700",fontWeight:"bold"}}]); } catch(_){}
-      try { this.api.setClientOption(pid, "middleTextLower", [{str:"Attack & Dodge!",style:{color:"#FFFFFF"}}]); } catch(_){}
+      try { this._flying(pid, [ic("Fist",CG.gold), b(" ",CG.gold), b("Golem",CG.brown), seg(" awakens",CG.white), seg(" !  ",CG.gold), seg("HIT HIM",CG.white), seg(" — ",CG.gray), seg("DODGE ",CG.white), b("red",CG.red), seg(" & ",CG.white), b("orange",CG.orange), seg(" ! ",CG.gold), ic("Fist",CG.gold)], 3000); } catch(_){}
+      try { this.api.sendMessage(pid, [ic("Damage",CG.gold), b(" ",CG.gold), b("BOSS FIGHT",CG.gold), seg(": ",CG.gray), seg("Hit the ",CG.white), b("Golem",CG.brown), seg(" !  Dodge ",CG.white), b("RED",CG.red), seg(" circles ",CG.white), b("(stomp)",CG.gray), seg(" & ",CG.white), b("ORANGE",CG.orange), seg(" lines ",CG.white), b("(slam)",CG.gray), seg(" !",CG.gold)]); } catch(_){}
+      try { this.api.setClientOption(pid, "middleTextUpper", [ic("Damage",CG.gold), b(" ",CG.gold), b("GOLEM",CG.brown), seg("  FIGHT",CG.white), seg(" !",CG.gold)]); } catch(_){}
+      try { this.api.setClientOption(pid, "middleTextLower", [b("Attack",CG.gold), seg(" & ",CG.white), b("Dodge",CG.aqua), seg(" !",CG.gold)]); } catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}
       try { this.api.playSound(pid, "entity.iron_golem.hurt", 1, 0.6); } catch(_){}
       try { this.api.playSound(pid, "block.stone.place", 1, 0.7); } catch(_){}
@@ -504,8 +511,8 @@ export class GolemGuardian extends BossBase {
     this._pulse = 0;
     const pos = this.getBossPos();
     const players = this.fight.getArenaPlayerIds();
-    this._flying(players, "STOMP! LEAVE RED CIRCLE!", "#FF1A1A", 1500);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [{str:"⚠ STOMP: ",style:{color:"#FF1A1A",fontWeight:"bold"}},{str:"Run out of the RED circle!",style:{color:"#FFFFFF"}}]); }catch(_){}
+    this._flying(players, [b("STOMP",CG.red), seg(" !  Leave ",CG.white), b("RED",CG.red), seg(" circle",CG.white), seg(" !",CG.gold)], 1500);
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CG.red), b(" ",CG.red), b("STOMP",CG.red), seg(": ",CG.gray), seg("Run out of the ",CG.white), b("RED",CG.red), seg(" circle",CG.white), seg(" !",CG.gold)]); }catch(_){}
     for (const pid of players) {
       try { this.api.playSound(pid, "entity.ender_dragon.growl", 1, 0.55); } catch(_){}
       try { this.api.playSound(pid, "block.anvil.land", 1, 0.7); } catch(_){}
@@ -616,8 +623,8 @@ export class GolemGuardian extends BossBase {
     this.slamDir = dir;
     this.slamTargetId = targetId || null;
     const players = this.fight.getArenaPlayerIds();
-    this._flying(players, "SLAM! SIDESTEP ORANGE LINE!", "#FF6B00", 1400);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [{str:"⚠ SLAM: ",style:{color:"#FF6B00",fontWeight:"bold"}},{str:"Sidestep the ORANGE line!",style:{color:"#FFFFFF"}}]); }catch(_){}
+    this._flying(players, [b("SLAM",CG.orange), seg(" !  Sidestep ",CG.white), b("ORANGE",CG.orange), seg(" line",CG.white), seg(" !",CG.gold)], 1400);
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CG.orange), b(" ",CG.orange), b("SLAM",CG.orange), seg(": ",CG.gray), seg("Sidestep the ",CG.white), b("ORANGE",CG.orange), seg(" line",CG.white), seg(" !",CG.gold)]); }catch(_){}
     for (const pid of players) {
       try { this.api.playSound(pid, "entity.iron_golem.attack", 1, 0.85); } catch(_){}
       try { this.api.playSound(pid, "block.wood.break", 0.8, 1.0); } catch(_){}

@@ -10,6 +10,10 @@
 
 import { BOSS_CONFIG } from "./config.js";
 import { computeBossScaling, applyBossHealthUpdate, computePlayerPower } from "./scaling.js";
+const CC={ gold:"#FFD700", white:"#FFFFFF", gray:"#AAAAAA", dark:"#777777", red:"#FF3B30", orange:"#FF8C00", yellow:"#F1C40F", green:"#55FF55", aqua:"#55FFFF" };
+const _cs=(str,col,extra={})=>({str, style:{color:col, ...extra}});
+const _cb=(str,col)=>_cs(str,col,{fontWeight:"bold"});
+const _ic=(icon,col)=>({icon, style:{color:col}});
 function logFightToOwner(api, err, where) {
   const raw = err && err.stack ? err.stack : (err && err.message ? err.message : String(err ?? "unknown"));
   const line = `[BossFight][${where}] ${raw}`;
@@ -104,7 +108,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         const bossName = scalingBossEntry.name || bossMobType || "Boss";
         const ids = getArenaPlayerIds();
         for (const pid of ids) {
-          try { api.sendMessage(pid, [{ str: `⚡ ${bossName} scales! `, style:{color:"#FFAA00",fontWeight:"bold"}}, { str: `+${Math.round(diff).toLocaleString()} HP (power buff) → ${Math.round(newHp).toLocaleString()} HP`, style:{color:"#FFFFFF"}}]); } catch(_){}
+          try { api.sendMessage(pid, [_ic("fa-solid fa-bolt",CC.gold), _cb(" ",CC.gold), _cb(bossName,CC.red), _cs(" scales",CC.white), _cs(" !",CC.gold), _cs(`  +${Math.round(diff).toLocaleString()} HP`,CC.yellow), _cs("  → ",CC.gray), _cb(`${Math.round(newHp).toLocaleString()} HP`,CC.gold), _cs("  (power buff)",CC.gray)]); } catch(_){}
           try { api.playSound(pid, "entity.ender_dragon.growl", 0.6, 0.9); } catch(_){}
         }
       } catch(_){}
@@ -115,7 +119,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         const bossName = scalingBossEntry.name || bossMobType || "Boss";
         const ids = getArenaPlayerIds();
         for (const pid of ids) {
-          try { api.sendMessage(pid, [{ str: `⚡ ${bossName} damage scales! `, style:{color:"#FF5555",fontWeight:"bold"}}, { str: `x${newDmg.toFixed(2)} (power buff)`, style:{color:"#FFFFFF"}}]); } catch(_){}
+          try { api.sendMessage(pid, [_ic("fa-solid fa-bolt",CC.gold), _cb(" ",CC.gold), _cb(bossName,CC.red), _cs(" damage",CC.white), _cs(" scales",CC.gray), _cs(" !",CC.gold), _cs(`  x${newDmg.toFixed(2)}`,CC.red), _cs("  (power buff)",CC.gray)]); } catch(_){}
         }
       } catch(_){}
     } else if (oldHp === null) {
@@ -145,14 +149,10 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         const ids = getArenaPlayerIds();
         for (const pid of ids) {
           try {
-            api.sendMessage(pid, [
-              { str: `➕ Player entered: `, style:{color:"#55FF55"}},
-              { str: bossName, style:{color:"#FF3B30",fontWeight:"bold"}},
-              { str: ` +${Math.round(diff).toLocaleString()} HP (power ${powerPct}%) → ${Math.round(newHp).toLocaleString()} HP`, style:{color:"#FFFFFF"}},
-            ]);
+            api.sendMessage(pid, [_ic("fa-solid fa-plus",CC.green), _cb(" ",CC.green), _cs("Player entered",CC.white), _cs(" : ",CC.gray), _cb(bossName,CC.red), _cs(`  +${Math.round(diff).toLocaleString()} HP`,CC.yellow), _cs(`  (power ${powerPct}%)`,CC.aqua), _cs("  → ",CC.gray), _cb(`${Math.round(newHp).toLocaleString()} HP`,CC.gold)]);
           } catch(_){}
           if (newDmg > oldDmg) {
-            try { api.sendMessage(pid, [{ str: `  Damage x${newDmg.toFixed(2)}`, style:{color:"#FF5555"}}]); } catch(_){}
+            try { api.sendMessage(pid, [_cs("  Damage ",CC.white), _cb(`x${newDmg.toFixed(2)}`,CC.red), _cs("  (buff)",CC.gray)]); } catch(_){}
           }
         }
       } catch(_){}
@@ -163,7 +163,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         const bossName = scalingBossEntry?.name || bossMobType || "Boss";
         const ids = getArenaPlayerIds();
         for (const pid of ids) {
-          try { api.sendMessage(pid, [{ str: `⚡ ${bossName} damage scales! `, style:{color:"#FF5555",fontWeight:"bold"}}, { str: `x${newDmg.toFixed(2)} (power buff)`, style:{color:"#FFFFFF"}}]); } catch(_){}
+          try { api.sendMessage(pid, [_ic("fa-solid fa-bolt",CC.gold), _cb(" ",CC.gold), _cb(bossName,CC.red), _cs(" damage",CC.white), _cs(" scales",CC.gray), _cs(" !",CC.gold), _cs(`  x${newDmg.toFixed(2)}`,CC.red), _cs("  (power buff)",CC.gray)]); } catch(_){}
         }
       } catch(_){}
     } else if (oldHp === null) {
@@ -317,9 +317,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       const col = (bossEntry && bossEntry.color) || "#FF3B30";
       for (const pid of ids) {
         try {
-          api.sendMessage(pid, [{ str: `Boss spawned: ${displayName}!`, style: { color: col, fontWeight: "bold" } }]);
-          api.setClientOption(pid, "middleTextUpper", [{ str: displayName, style: { color: col, fontWeight: "bold" } }]);
-          api.setClientOption(pid, "middleTextLower", [{ str: `HP ${health}`, style: { color: "#FFD700" } }]);
+          api.sendMessage(pid, [_ic("Damage",CC.gold), _cb(" ",CC.gold), _cb(displayName,col), _cs(" has ",CC.white), _cb("spawned",CC.gold), _cs(" !",CC.gold), _cs(`  HP `,CC.gray), _cb(`${Math.round(health).toLocaleString()}`,CC.yellow), _cs("  — good luck",CC.gray)]);
+          api.setClientOption(pid, "middleTextUpper", [_ic("Damage",CC.gold), _cb(" ",CC.gold), _cb(displayName,col), _cs("  SPAWNED",CC.white)]);
+          api.setClientOption(pid, "middleTextLower", [_cs("HP ",CC.gray), _cb(`${Math.round(health).toLocaleString()}`,CC.yellow), _cs("  • ",CC.dark), _cs("Fight!",CC.white)]);
           scheduleTimeout(() => {
             try { api.setClientOption(pid, "middleTextUpper", []); } catch (_) {}
             try { api.setClientOption(pid, "middleTextLower", []); } catch (_) {}
@@ -572,18 +572,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       return;
     }
 
-    // Empty arena check
-    const n = countPlayersInArena();
-    if (n === 0) {
-      emptyTicks++;
-      if (emptyTicks >= FIGHT_CONFIG.despawnIfEmptyTicks) {
-        despawnBoss("empty arena");
-        try { if (typeof onWipe === "function") onWipe(); } catch (_) {}
-        emptyTicks = 0;
-      }
-    } else {
-      emptyTicks = 0;
-    }
+    // Empty arena check — disabled: boss must not despawn when arena empty (persist until killed).
+    // Keep emptyTicks at 0 so wasEmptyDespawn guard never triggers false victory.
+    emptyTicks = 0;
   }
 
   function getStateFight() {

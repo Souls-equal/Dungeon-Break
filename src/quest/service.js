@@ -182,7 +182,7 @@ function buildSidebarLines(api, playerId, state) {
   const reward = tpl.reward(state.target);
   const lines = [];
   lines.push({ str: "══ Daily Quest ══\n", style: { color: "#FFD700", fontWeight: "bold" } });
-  lines.push({ str: `${tpl.icon || "★"} ${tpl.title}\n`, style: { color: tpl.color || "#FFFFFF", fontWeight: "bold" } });
+  lines.push({ icon: tpl.icon || "Damage", style: { color: tpl.color || "#FFFFFF" } }, { str: ` ${tpl.title}\n`, style: { color: tpl.color || "#FFFFFF", fontWeight: "bold" } });
   lines.push({ str: tpl.description(state.target) + "\n", style: { color: "#FFFFFF" } });
   if (state.completed) {
     lines.push({ str: "Completed!\n", style: { color: "#55FF55", fontWeight: "bold" } });
@@ -622,7 +622,7 @@ export function onQuestInteract(api, playerId, targetId) {
     try {
       api.sendMessage(playerId, [
         { str: "Quest: ", style: { color: "#FFD700", fontWeight: "bold" } },
-        { str: `${tpl.icon} ${tpl.title}`, style: { color: tpl.color, fontWeight: "bold" } },
+        { icon: tpl.icon, style: { color: tpl.color } }, { str: ` ${tpl.title}`, style: { color: tpl.color, fontWeight: "bold" } },
         { str: ` - ${tpl.description(fresh.target)}`, style: { color: "#FFFFFF" } },
       ]);
     } catch(_) {}
@@ -639,7 +639,7 @@ export function onQuestInteract(api, playerId, targetId) {
       api.sendMessage(playerId, [
         { str: "↻ ", style: { color: "#55FFFF", fontWeight: "bold" } },
         { str: "New quest: ", style: { color: "#FFD700", fontWeight: "bold" } },
-        { str: `${tpl.icon} ${tpl.title}`, style: { color: tpl.color, fontWeight: "bold" } },
+        { icon: tpl.icon, style: { color: tpl.color } }, { str: ` ${tpl.title}`, style: { color: tpl.color, fontWeight: "bold" } },
         { str: ` - ${tpl.description(fresh.target)}`, style: { color: "#FFFFFF" } },
       ]);
     } catch(_) {}

@@ -26,7 +26,7 @@ export const BOSS_REGISTRY = {
     // Lore / description pour futur UI
     description: "Ancient stone guardian, slow but devastating. Learn to dodge its slams.",
     color: "#8B7355",
-    icon: "🗿",
+    icon: "Magma Golem Head",
     difficulty: 1, // 1-5
   },
 
@@ -47,7 +47,7 @@ export const BOSS_REGISTRY = {
     },
     description: "Ice golem that punishes standing still — dashes across the arena, freezes and smashes. Keep moving and dodge.",
     color: "#7DD3FC",
-    icon: "❄️",
+    icon: "Frozen",
     difficulty: 2,
   },
   voidTitan: {
@@ -57,7 +57,7 @@ export const BOSS_REGISTRY = {
     config: { mobType: "Draugr Knight", baseMaxHealth: 160000, perPlayerHealth: 24000, baseDamage: 200, baseSpeed: 1.0, minHealth: 80000, maxHealth: 240000, arenaRadius: 50 },
     description: "Void titan that manipulates space — rifts, gravity pull and meteors. The third challenge.",
     color: "#7C3AED",
-    icon: "🌌",
+    icon: "VoidJump",
     difficulty: 3,
   },
   forestWarden: {
@@ -67,7 +67,7 @@ export const BOSS_REGISTRY = {
     config: { mobType: "Scorpion", baseMaxHealth: 1600, perPlayerHealth: 550 },
     description: "TODO",
     color: "#22C55E",
-    icon: "🌳",
+    icon: "Thorns",
     disabled: true,
   },
 };

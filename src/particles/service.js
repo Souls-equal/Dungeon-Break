@@ -8,8 +8,6 @@ export function canUseParticles(api) {
 }
 
 export function spawn(api, pos, preset, extra = {}) {
-  // Suppress all particles during boss combat (requested: no particles/effects in boss fight)
-  try { if (globalThis.__BOSS_SERVICE__ && typeof globalThis.__BOSS_SERVICE__.isBossActive === "function" && globalThis.__BOSS_SERVICE__.isBossActive()) return null; } catch(_){}
   if (!canUseParticles(api)) return null;
   if (!pos || pos.length < 3) return null;
   const [x, y, z] = pos;
