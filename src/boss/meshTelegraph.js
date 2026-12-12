@@ -142,6 +142,47 @@ export function spawnSlamTelegraph(api, bossPos, dir){
   return spawnTelegraphMeshes(api, bossPos, SLAM_NODES_LOCAL, yaw);
 }
 
+// ── Eclat Glacial (ice) — MCP ice palette #7DD3FC / #0EA5E9 — Box decals flat on floor ──
+export const ICE_DASH_CORRIDOR_LOCAL = (() => {
+  const nodes=[]; const colorMid=[110,205,255], emissiveMid=[20,60,120];
+  const colorEdge=[180,235,255], emissiveEdge=[40,90,150];
+  for(let d=0; d<12; d++){
+    const z=1 + d*1.6+0.8;
+    nodes.push({ pos:[0,0,z], rot:[0,0,0], size:[3.2,0.10,1.35], color: d%2?colorMid:[70,180,255], emissive:emissiveMid });
+    nodes.push({ pos:[-1.55,0.03,z], rot:[0,0,0], size:[0.10,0.13,1.35], color:colorEdge, emissive:emissiveEdge });
+    nodes.push({ pos:[1.55,0.03,z], rot:[0,0,0], size:[0.10,0.13,1.35], color:colorEdge, emissive:emissiveEdge });
+    if(d%2===0) nodes.push({ pos:[0,0.05,z], rot:[0,45,0], size:[0.9,0.07,0.9], color:[255,255,255], emissive:[80,110,160] }, { pos:[0,0.05,z], rot:[0,-45,0], size:[0.9,0.07,0.9], color:[255,255,255], emissive:[80,110,160] });
+  }
+  // arrow head terminator
+  nodes.push({ pos:[0,0.08,20.6], rot:[0,0,0], size:[2.8,0.14,0.45], color:[200,240,255], emissive:[90,130,180] });
+  nodes.push({ pos:[-0.9,0.08,20.1], rot:[0,35,0], size:[1.2,0.12,0.45], color:[200,240,255], emissive:[90,130,180] });
+  nodes.push({ pos:[0.9,0.08,20.1], rot:[0,-35,0], size:[1.2,0.12,0.45], color:[200,240,255], emissive:[90,130,180] });
+  return nodes;
+})();
+export const ICEBALL_CIRCLE_NODES = (() => {
+  const nodes=[];
+  for(let i=0;i<20;i++){
+    const ang=i/20*Math.PI*2, x=Math.cos(ang)*2.4, z=Math.sin(ang)*2.4;
+    nodes.push({ pos:[x,0,z], rot:[0,-ang*180/Math.PI,0], size:[0.9,0.11,0.42], color:[90,195,255], emissive:[30,70,130] });
+    if(i%2===0) nodes.push({ pos:[x*0.85,0.02,z*0.85], rot:[0,-ang*180/Math.PI,0], size:[0.5,0.09,0.28], color:[170,230,255], emissive:[50,100,160] });
+  }
+  nodes.push({ pos:[0,0,0], rot:[0,0,0], size:[1.4,0.12,1.4], color:[200,240,255], emissive:[80,120,170] });
+  nodes.push({ pos:[0,0.05,0], rot:[0,45,0], size:[0.9,0.10,0.9], color:[130,210,255], emissive:[60,100,150] });
+  return nodes;
+})();
+export const ICE_SMASH_RING_NODES = STOMP_NODES.map(n=> ({ ...n, color: n.color[0]>200?[110,195,255]:[70,170,255], emissive:[20,60,120] }));
+
+export function spawnIceDashTelegraph(api, bossPos, dir){
+  let yaw=0; if(dir) yaw=Math.atan2(dir[0], dir[2]);
+  return spawnTelegraphMeshes(api, bossPos, ICE_DASH_CORRIDOR_LOCAL, yaw);
+}
+export function spawnIceballTelegraph(api, center){
+  return spawnTelegraphMeshes(api, center, ICEBALL_CIRCLE_NODES, 0);
+}
+export function spawnIceSmashTelegraph(api, bossPos){
+  return spawnTelegraphMeshes(api, bossPos, ICE_SMASH_RING_NODES, 0);
+}
+
 // For debugging: export raw nodes
 export const __STOMP_NODES = STOMP_NODES;
 export const __SLAM_NODES = SLAM_NODES_LOCAL;

@@ -5,6 +5,7 @@
 
 import { GolemGuardian } from "./golemGuardian.js";
 import { IceShard } from "./iceShard.js";
+import { VoidTitan } from "./voidTitan.js";
 
 export const BOSS_REGISTRY = {
   // Premier boss — solo, toujours la même salle
@@ -52,12 +53,12 @@ export const BOSS_REGISTRY = {
   voidTitan: {
     id: "voidTitan",
     name: "Titan du Vide",
-    BossClass: null,
-    config: { mobType: "Draugr Knight", baseMaxHealth: 2200, perPlayerHealth: 700 },
-    description: "TODO",
+    BossClass: VoidTitan,
+    config: { mobType: "Draugr Knight", baseMaxHealth: 160000, perPlayerHealth: 24000, baseDamage: 200, baseSpeed: 1.0, minHealth: 80000, maxHealth: 240000, arenaRadius: 50 },
+    description: "Titan du vide qui manipule l'espace — rifts, gravity pull et meteors. Le troisième défi.",
     color: "#7C3AED",
     icon: "🌌",
-    disabled: true,
+    difficulty: 3,
   },
   forestWarden: {
     id: "forestWarden",

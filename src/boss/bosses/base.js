@@ -40,6 +40,19 @@ export class BossBase {
   /** Mort du boss */
   onDeath(killerId) {}
 
+  /** Scaling: dégâts du boss scalés selon puissance des joueurs (live buff) */
+  getDamageMultiplier() {
+    try {
+      if (this.fight && typeof this.fight.getDamageMultiplier === "function") return this.fight.getDamageMultiplier();
+    } catch (_) {}
+    return 1;
+  }
+  scaledDamage(amount) {
+    const m = this.getDamageMultiplier();
+    if (!Number.isFinite(amount) || !Number.isFinite(m) || m === 1) return amount;
+    return Math.max(1, Math.round(amount * m));
+  }
+
   /** Message d'entrée */
   getIntroMessage() {
     return `The ${this.name} awakens!`;

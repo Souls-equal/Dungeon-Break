@@ -2,7 +2,7 @@
  * Tutorial ~90s — 3 steps, native groundArrowPath.
  * 1) Join → Wooden Key + red arrow to crate [31.5,20,-0.5] + highlight hotbar slot
  * 2) generateChest() → "collect the loot" + remove highlight
- * 3) Green arrow to dungeon [21.5,20,-24.5]
+ * 3) Green arrow to dungeon [2.5,20,-7.5]
  * Flag hasDoneTutorial via api.get/setPlayerDbValue with t:0/t:1 (persisted).
  */
 import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
@@ -13,7 +13,7 @@ const TUTORIAL_STEP_KEY = "dungeonBreak.tutorial.step";
 export const TUTORIAL_STEPS = ["crate", "loot", "dungeon", "done"];
 
 export const TUTORIAL_CRATE_TARGET = [31.5, 20, -0.5];
-export const TUTORIAL_DUNGEON_TARGET = [21.5, 20, -24.5];
+export const TUTORIAL_DUNGEON_TARGET = [2.5, 20, -7.5];
 export const TUTORIAL_CRATE_POS = [31, 20, -1];
 export const TUTORIAL_PORTAL_POS = [2, 21, -8];
 
@@ -138,24 +138,7 @@ export const TUTORIAL_MESSAGES = {
 
 export function onTutorialJoin(api, playerId) {
   if (hasDoneTutorial(api, playerId)) return false;
-  // Resume si déjà en cours — ne pas redonner de clé (anti-dupli déco/reco)
-  let existingT = null;
-  let existingStep = null;
-  try { existingT = api.getPlayerDbValue(playerId, TUTORIAL_DB_KEY); } catch {}
-  try { existingStep = api.getPlayerDbValue(playerId, TUTORIAL_STEP_KEY); } catch {}
-  const alreadyStarted = existingT === 0 || existingT === "0" || (existingStep && TUTORIAL_STEPS.includes(existingStep));
-  if (alreadyStarted) {
-    const step = getStep(api, playerId);
-    if (step === "dungeon" || step === "loot") {
-      setArrow(api, playerId, "#69EA5E", TUTORIAL_DUNGEON_TARGET);
-      try { clearHighlight(api, playerId); } catch {}
-    } else {
-      setArrow(api, playerId, "red", TUTORIAL_CRATE_TARGET);
-      try { highlightWoodenKey(api, playerId); } catch {}
-    }
-    return true;
-  }
-  // Anti-dupe: si le joueur a déjà une Wooden Key (autre source), on ne redonne pas
+  // Anti-dupe: si le joueur a déjà une Wooden Key (déco/reco avant fin tuto), on ne redonne pas
   try {
     if (findWoodenKeyAnySlot(api, playerId) !== null) {
       try {
@@ -167,7 +150,7 @@ export function onTutorialJoin(api, playerId) {
       setArrow(api, playerId, "red", TUTORIAL_CRATE_TARGET);
       try { highlightWoodenKey(api, playerId); } catch {}
       try { api.sendMessage(playerId, [{ str: TUTORIAL_MESSAGES.join, style: { color: "#ff5555" } }]); } catch {}
-
+      try { track(playerId, "tutorial", "start"); } catch {}
       return true;
     }
   } catch {}
@@ -183,7 +166,7 @@ export function onTutorialJoin(api, playerId) {
   setArrow(api, playerId, "red", TUTORIAL_CRATE_TARGET);
   try { highlightWoodenKey(api, playerId); } catch {}
   try { api.sendMessage(playerId, [{ str: TUTORIAL_MESSAGES.join, style: { color: "#ff5555" } }]); } catch {}
-
+  try { track(playerId, "tutorial", "start"); } catch(_){}
   return true;
 }
 
