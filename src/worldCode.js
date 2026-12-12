@@ -1975,6 +1975,17 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
   // Teleport and forget are one call, so the tick can never see a player at spawn
   // with a dungeon: `teleportToSpawn` moves first, then drops the record.
   try { track(playerId, "shop", "teleport", { gameCategoryId: "spawn" }); track(playerId, "dungeon", "leave", { gameCategoryId: "teleport" }); } catch(_){}
+  // ── Boss: clear bar + arena state if player was in boss arena / had boss UI ──
+  try {
+    if (typeof boss === "function") {
+      const b = boss();
+      if (b) {
+        try { if (typeof b.isPlayerInBossArena === "function" && b.isPlayerInBossArena(playerId)) { try { b.handleBossDeath(playerId); } catch(_){} } } catch(_){}
+        try { if (b.getFight) { const f = b.getFight(); if (f && typeof f.clearTopFor === "function") f.clearTopFor(playerId); } } catch(_){}
+        try { if (typeof b.clearBossArrow === "function") b.clearBossArrow(playerId); } catch(_){}
+      }
+    }
+  } catch(_){}
   service().teleportToSpawn(playerId);
   endRun(playerId, [cStr("Run over — permanent stay", MSG_COLORS.gray)]);
   stopLobbyCountdown(playerId);
@@ -1982,7 +1993,15 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
   try { ensureSurvivalGamemode(playerId); } catch(e) { reportErrorToOwner(e); }
   try { applyBlessingOptions(playerId, baseClientOptions()); } catch(e) { reportErrorToOwner(e); }
   try { applyMusic(playerId); } catch(e) { reportErrorToOwner(e); }
-  api.setClientOption(playerId, "middleTextUpper", "");
+  // Clear all middle texts (both "" and [] forms) — boss bar lives in middleTextTop
+  try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+  try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
+  // extra delayed clear for clients that switch dimension 1 tick later
+  try { scheduleTimeout(() => { try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){} try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){} try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){} try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){} try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){} try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){} }, 1); } catch(_){}
   closeShop(playerId);
   api.sendMessage(playerId, [{ str: { translationKey: "classicGame:teleportedToSpawn" } }]);
 };

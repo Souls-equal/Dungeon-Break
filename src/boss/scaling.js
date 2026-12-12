@@ -205,37 +205,61 @@ export function computeBossScaling(bossEntry, playerIds, api) {
 }
 
 /**
- * Apply new maxHealth to boss mob live (heal proportionally)
- * Returns true if updated
+ * Apply new maxHealth to boss mob live (heal to new max)
+ * Robust: tries every known setter for maxHealth + health together.
+ * Returns true if maxHealth was increased.
  */
 export function applyBossHealthUpdate(api, mobId, newMaxHealth) {
   if (!mobId || !Number.isFinite(newMaxHealth) || newMaxHealth <= 0) return false;
   try {
-    const curMax = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "maxHealth", true) : null;
+    const target = Math.round(newMaxHealth);
+    // Read current max via multiple keys (engine may expose under different casing)
+    const curMax = (() => {
+      try { const v = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "maxHealth", true) : null; if (Number.isFinite(v)) return v; } catch(_){}
+      try { const v = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "MaxHealth", true) : null; if (Number.isFinite(v)) return v; } catch(_){}
+      try { const v = typeof api.getMobSetting === "function" ? api.getMobSetting(mobId, "initialHealth", true) : null; if (Number.isFinite(v)) return v; } catch(_){}
+      try { const v = typeof api.getMaxHealth === "function" ? api.getMaxHealth(mobId) : null; if (Number.isFinite(v)) return v; } catch(_){}
+      return null;
+    })();
     const curHp = (() => {
       try { const v = api.getMobSetting(mobId, "health", false); if (Number.isFinite(v)) return v; } catch(_){}
+      try { const v = api.getMobSetting(mobId, "Health", false); if (Number.isFinite(v)) return v; } catch(_){}
       try { const v = api.getHealth(mobId); if (Number.isFinite(v)) return v; } catch(_){}
       return null;
     })();
-    if (Number.isFinite(curMax) && curMax === newMaxHealth) return false;
-    // If new is bigger, we increase max and heal difference; if smaller (should not happen with aggressive + only buff), we keep max to not nerf
-    if (Number.isFinite(curMax) && newMaxHealth <= curMax) return false;
+    if (Number.isFinite(curMax) && curMax === target) return false;
+    // Only buff — never nerf live boss (aggressive scaling). But if we have no curMax, we must set it.
+    if (Number.isFinite(curMax) && target <= curMax) return false;
 
-    try { api.setMobSetting(mobId, "maxHealth", Math.round(newMaxHealth)); } catch(_){}
-    try { api.setMobSetting(mobId, "initialHealth", Math.round(newMaxHealth)); } catch(_){}
-    // Heal difference
-    const needHeal = Number.isFinite(curHp) ? Math.round(newMaxHealth) - curHp : Math.round(newMaxHealth);
+    // ── 1) Max must adapt equally — try every known key ──
+    let maxSetOk = false;
+    const trySetMax = (k, v) => { try { if (typeof api.setMobSetting === "function") { api.setMobSetting(mobId, k, v); maxSetOk = true; } } catch(_){} };
+    trySetMax("maxHealth", target);
+    trySetMax("MaxHealth", target);
+    trySetMax("maxhealth", target);
+    trySetMax("initialHealth", target);
+    trySetMax("InitialHealth", target);
+    try { if (typeof api.setMaxHealth === "function") { api.setMaxHealth(mobId, target); maxSetOk = true; } } catch(_){}
+    try { if (typeof api.setMobMaxHealth === "function") { api.setMobMaxHealth(mobId, target); maxSetOk = true; } } catch(_){}
+    try { if (typeof api.setEntityMaxHealth === "function") { api.setEntityMaxHealth(mobId, target); maxSetOk = true; } } catch(_){}
+    // Also try generic entity setting
+    try { if (typeof api.setEntitySetting === "function") { api.setEntitySetting(mobId, "maxHealth", target); maxSetOk = true; } } catch(_){}
+
+    // ── 2) Health to new max (heal) — must happen together with max ──
+    const needHeal = Number.isFinite(curHp) ? target - curHp : target;
+    // Direct set health to target (most reliable after max)
+    try { api.setMobSetting(mobId, "health", target); } catch(_){}
+    try { api.setMobSetting(mobId, "Health", target); } catch(_){}
+    try { if (typeof api.setHealth === "function") api.setHealth(mobId, target); } catch(_){}
     if (Number.isFinite(needHeal) && needHeal > 0) {
-      try { api.setMobSetting(mobId, "health", Math.round(newMaxHealth)); } catch(_){}
-      try { api.setMobSetting(mobId, "Health", Math.round(newMaxHealth)); } catch(_){}
-      try { if (typeof api.setHealth === "function") api.setHealth(mobId, Math.round(newMaxHealth)); } catch(_){}
       try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, needHeal, undefined, false); } catch(_){}
-      // fallback chunked heal
+      try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, needHeal, mobId, false); } catch(_){}
+      // fallback chunked heal for caps
       try {
         if (typeof api.applyHealthChange === "function") {
           let remaining = needHeal;
           let tries = 0;
-          while (remaining > 0 && tries < 5) {
+          while (remaining > 0 && tries < 8) {
             const chunk = Math.min(remaining, 20000);
             try { api.applyHealthChange(mobId, chunk, undefined, false); } catch(_){}
             remaining -= chunk;
@@ -243,7 +267,19 @@ export function applyBossHealthUpdate(api, mobId, newMaxHealth) {
           }
         }
       } catch(_){}
+    } else if (!Number.isFinite(curHp)) {
+      // No cur reading — force heal anyway
+      try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, target, undefined, false); } catch(_){}
     }
+    // Verify: ensure health not still capped at old max (engine may clamp health to old max before maxSet propagates)
+    // Schedule a re-check 2 ticks later is handled by fight.js applyTuning; here we do immediate second pass
+    try {
+      const afterHp = (()=>{ try{ const v=api.getMobSetting(mobId,"health",false); if(Number.isFinite(v)) return v; }catch(_){} try{ const v=api.getHealth(mobId); if(Number.isFinite(v)) return v; }catch(_){} return null; })();
+      if (Number.isFinite(afterHp) && afterHp < target * 0.98) {
+        try { api.setMobSetting(mobId, "health", target); } catch(_){}
+        try { if (typeof api.setHealth === "function") api.setHealth(mobId, target); } catch(_){}
+      }
+    } catch(_){}
     return true;
   } catch (_) {
     return false;

@@ -232,10 +232,14 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
 
   function handleBossDeath(playerId) {
     const pidStr = String(playerId);
-    // Nettoyage Top/Upper/Lower immédiat pour ce joueur (bar fantôme après mort)
+    // Nettoyage Top/Upper/Lower immédiat pour ce joueur (bar fantôme après mort) — both "" and [] forms
     try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
     try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
     try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+    try { if (!fight) fight = ensureFight(); } catch(_){}
     try { if (fight && typeof fight.clearTopFor === "function") try{ fight.clearTopFor(playerId); }catch(_){} } catch(_){}
     try {
       if (pendingRequests.has(pidStr)) {
@@ -294,10 +298,26 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     // Si le joueur est en donjon, on le téléporte d'abord au spawn (comme accept popup)
     let wasInDungeon = false;
     try { wasInDungeon = !!isInDungeon(playerId); } catch(_){}
+    // Clear boss bar if player was in arena (prevent ghost bar at spawn)
+    try {
+      const inArena = (()=>{ try{ return isPlayerInBossArena(playerId); }catch(_){ return false; } })();
+      if (inArena || wasInDungeon) {
+        try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+        try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
+        try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+        try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
+        try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
+        try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+        try { if (!fight) fight = ensureFight(); } catch(_){}
+        try { if (fight && typeof fight.clearTopFor === "function") fight.clearTopFor(playerId); } catch(_){}
+      }
+    } catch(_){}
     if (wasInDungeon) {
       try { if (typeof teleportToSpawn === "function") teleportToSpawn(playerId); else if (getSpawnPosition) { const pos = getSpawnPosition(); api.setPosition(playerId, pos); } } catch(_){}
       try { scheduleTimeout(() => { try { setBossArrow(playerId, { force: true }); } catch(_){} }, 2); } catch(_){ try { setBossArrow(playerId, { force: true }); } catch(_){} }
       try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.teleportAccept || "Teleporting to spawn for boss...", style:{color:"#55ff55"}}]); } catch(_){}
+      // delayed clear after teleport (dimension switch)
+      try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []);}catch(_){} try{ api.setClientOption(playerId, "middleTextTop", "");}catch(_){} },1); } catch(_){}
     } else {
       try { setBossArrow(playerId, { force: true }); } catch(_){}
       try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.alreadyAtSpawn || "Boss platform is marked — follow the arrow!", style:{color:"#55ff55"}}]); } catch(_){}
@@ -368,13 +388,16 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     try { if (fight) fight.despawnBoss(reason); } catch (_) {}
     try { cancelAllRoulettes(api); } catch (_) {}
     arenaEntered.clear();
-    // Nettoie la Top bar pour tous (évite fantôme si boss despawn sans mort)
+    // Nettoie la Top bar pour tous (évite fantôme si boss despawn sans mort) — both "" and [] forms
     try {
       const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
       for (const pid of ids) {
         try { api.setClientOption(pid, "middleTextTop", []); } catch(_){}
+        try { api.setClientOption(pid, "middleTextTop", ""); } catch(_){}
         try { api.setClientOption(pid, "middleTextUpper", []); } catch(_){}
+        try { api.setClientOption(pid, "middleTextUpper", ""); } catch(_){}
         try { api.setClientOption(pid, "middleTextLower", []); } catch(_){}
+        try { api.setClientOption(pid, "middleTextLower", ""); } catch(_){}
         try { if (fight && typeof fight.clearTopFor === "function") fight.clearTopFor(pid); } catch(_){}
       }
     } catch(_){}
@@ -576,17 +599,23 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   }
 
   function returnToSpawn(playerId) {
-    // clear roulette HUD + Top bar (fantôme après mort)
+    // clear roulette HUD + Top bar (fantôme après mort) — both "" and [] forms + fight clear
     try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
     try { cancelRouletteFor(api, playerId); } catch (_) {}
     try { api.setClientOption(playerId, "middleTextUpper", []); } catch (_) {}
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch (_) {}
     try { api.setClientOption(playerId, "middleTextLower", []); } catch (_) {}
+    try { api.setClientOption(playerId, "middleTextLower", ""); } catch (_) {}
+    try { if (!fight) fight = ensureFight(); } catch(_){}
+    try { if (fight && typeof fight.clearTopFor === "function") try{ fight.clearTopFor(playerId); } catch(_){} } catch(_){}
     try { if (typeof teleportToSpawn === "function") teleportToSpawn(playerId); else if (getSpawnPosition) { const p = getSpawnPosition(); api.setPosition(playerId, p); } else api.setPosition(playerId, [10, 18, -128]); } catch (_) { try { api.setPosition(playerId, [10, 18, -128]); } catch (_) {} }
     // clear arrows déjà fait à l'entrée, mais au cas où
     try { clearBossArrow(playerId); } catch (_) {}
     arenaEntered.delete(String(playerId));
-    // dernier filet: nettoie Top après TP (schedule 1 tick pour que le client ait bien changé de dimension)
-    try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []); }catch(_){} },1); } catch(_){}
+    // dernier filet: nettoie Top après TP (schedule 1 tick pour que le client ait bien changé de dimension) — both forms
+    try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextTop", ""); }catch(_){} try{ api.setClientOption(playerId, "middleTextUpper", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextUpper", ""); }catch(_){} try{ api.setClientOption(playerId, "middleTextLower", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextLower", ""); }catch(_){} },1); } catch(_){}
+    try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextTop", ""); }catch(_){} },2); } catch(_){}
   }
 
   // ── Hooks ────────────────────────────────────────────────────────────
@@ -613,8 +642,13 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   function handlePlayerLeave(playerId) {
     const pidStr = String(playerId);
     try { api.setClientOption(playerId, "middleTextTop", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextTop", ""); } catch(_){}
     try { api.setClientOption(playerId, "middleTextUpper", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextUpper", ""); } catch(_){}
     try { api.setClientOption(playerId, "middleTextLower", []); } catch(_){}
+    try { api.setClientOption(playerId, "middleTextLower", ""); } catch(_){}
+    try { if (!fight) fight = ensureFight(); } catch(_){}
+    try { if (fight && typeof fight.clearTopFor === "function") fight.clearTopFor(playerId); } catch(_){}
     if (pendingRequests.has(pidStr)) {
       const reqId = pendingRequests.get(pidStr);
       try { if (typeof api.deleteUiRequest === "function") api.deleteUiRequest(playerId, reqId); } catch (_) {}

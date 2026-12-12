@@ -91,7 +91,8 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         scalingCounted.add(key);
       }
     }
-    if (!hasNew && scalingCounted.size > 0) return;
+    // Solo must adapt max equally even without new entrant: power may have changed (blessings), or initial 1/3 was low.
+    // Always recompute; hasNew only decides if we added, but buff must still apply if hp increased.
     if (scalingCounted.size === 0 && currentArena.length === 0) return;
     const oldHp = scalingCurrentHp;
     const oldDmg = scalingCurrentDmgMult;
@@ -112,8 +113,13 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
           try { api.playSound(pid, "entity.ender_dragon.growl", 0.6, 0.9); } catch(_){}
         }
       } catch(_){}
+      // Max+Health together — ensure max adapts equally (fix 220k/160k solo)
       try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
+      // Robust fallback: even if apply partially failed, force max+health directly
+      try { const t=Math.round(newHp); try{ api.setMobSetting(bossMobId,"maxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"initialHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"MaxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"health",t);}catch(_){} try{ api.setMobSetting(bossMobId,"Health",t);}catch(_){} try{ if(typeof api.setHealth==="function") api.setHealth(bossMobId,t);}catch(_){} } catch(_){}
       try { bossConfiguredMaxHp = newHp; } catch(_){}
+      // Refresh bar immediately with correct max
+      try { if (activeBoss && typeof activeBoss.forceBarRefresh === "function") activeBoss.forceBarRefresh(); } catch(_){}
     } else if (oldHp !== null && newDmg > oldDmg) {
       try {
         const bossName = scalingBossEntry.name || bossMobType || "Boss";
@@ -124,7 +130,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       } catch(_){}
     } else if (oldHp === null) {
       try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
+      try { const t=Math.round(newHp); try{ api.setMobSetting(bossMobId,"maxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"health",t);}catch(_){} try{ if(typeof api.setHealth==="function") api.setHealth(bossMobId,t);}catch(_){} } catch(_){}
       try { bossConfiguredMaxHp = newHp; } catch(_){}
+      try { if (activeBoss && typeof activeBoss.forceBarRefresh === "function") activeBoss.forceBarRefresh(); } catch(_){}
     }
   }
 
@@ -156,8 +164,11 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
           }
         }
       } catch(_){}
+      // Max+Health together — ensure max adapts equally (fix 220k/160k solo)
       try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
+      try { const t=Math.round(newHp); try{ api.setMobSetting(bossMobId,"maxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"MaxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"initialHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"health",t);}catch(_){} try{ api.setMobSetting(bossMobId,"Health",t);}catch(_){} try{ if(typeof api.setHealth==="function") api.setHealth(bossMobId,t);}catch(_){} } catch(_){}
       try { bossConfiguredMaxHp = newHp; } catch(_){}
+      try { if (activeBoss && typeof activeBoss.forceBarRefresh === "function") activeBoss.forceBarRefresh(); } catch(_){}
     } else if (oldHp !== null && newDmg > oldDmg) {
       try {
         const bossName = scalingBossEntry?.name || bossMobType || "Boss";
@@ -168,7 +179,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       } catch(_){}
     } else if (oldHp === null) {
       try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
+      try { const t=Math.round(newHp); try{ api.setMobSetting(bossMobId,"maxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"MaxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"health",t);}catch(_){} try{ if(typeof api.setHealth==="function") api.setHealth(bossMobId,t);}catch(_){} } catch(_){}
       try { bossConfiguredMaxHp = newHp; } catch(_){}
+      try { if (activeBoss && typeof activeBoss.forceBarRefresh === "function") activeBoss.forceBarRefresh(); } catch(_){}
     }
     for (const pp of res.perPlayer) { try { scalingContribs.set(String(pp.playerId), { power: pp.power, hpAdd: pp.hpAdd, dmgAdd: pp.dmgAdd }); } catch(_){} }
   }
@@ -283,9 +296,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
 
     // Crée instance boss pour ticks abilities
     try {
-      activeBoss = createBossInstance(activeBossId, { api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => 1, getDamageMultiplier, countPlayersInArena }, config: cfg });
+      activeBoss = createBossInstance(activeBossId, { api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => 1, getDamageMultiplier, countPlayersInArena, getScaledMax }, config: cfg });
       if (activeBoss) {
-        activeBoss.fight = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p || pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier, fightTick, countPlayersInArena };
+        activeBoss.fight = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p || pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier, fightTick, countPlayersInArena, getScaledMax };
       }
     } catch(_) { activeBoss = null; }
 
@@ -293,9 +306,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       try {
         const entry2 = getFirstBoss();
         if (entry2 && entry2.BossClass) {
-          activeBoss = new entry2.BossClass({ api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => getBossHpPct(), countPlayersInArena, getDamageMultiplier }, config: cfg });
-          activeBoss.fight = { fightTick, getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier, countPlayersInArena };
-          activeBoss._fightObj = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier };
+          activeBoss = new entry2.BossClass({ api, service: getState, fight: { getArenaPlayerIds, getBossPos: () => pos, fightTick, getHpPct: () => getBossHpPct(), countPlayersInArena, getDamageMultiplier, getScaledMax }, config: cfg });
+          activeBoss.fight = { fightTick, getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier, countPlayersInArena, getScaledMax };
+          activeBoss._fightObj = { getArenaPlayerIds, getBossPos: () => { try { const p = api.getPosition(bossMobId); return p||pos; } catch(_) { return pos; } }, getHpPct: () => getBossHpPct(), getDamageMultiplier, getScaledMax };
         }
       } catch(_) {}
     }
@@ -337,9 +350,19 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       const cur = api.getMobSetting(bossMobId, "health", false);
       const max = api.getMobSetting(bossMobId, "maxHealth", true);
       if (Number.isFinite(cur) && Number.isFinite(max) && max > 0) return cur / max;
+      // Fallback: health via getHealth, max via scalingCurrentHp (fix 220k/160k where maxHealth not exposed)
+      try {
+        const h = typeof api.getHealth === "function" ? api.getHealth(bossMobId) : null;
+        if (Number.isFinite(h)) {
+          const fallbackMax = Number.isFinite(scalingCurrentHp) && scalingCurrentHp > 0 ? scalingCurrentHp : bossConfiguredMaxHp;
+          if (Number.isFinite(fallbackMax) && fallbackMax > 0) return Math.max(0, Math.min(1, h / fallbackMax));
+        }
+      } catch(_){}
     } catch(_) {}
     return null;
   }
+  // Helper exposed to bosses: current scaled max for display fallback (fix 220k/160k)
+  function getScaledMax() { return Number.isFinite(scalingCurrentHp) ? scalingCurrentHp : bossConfiguredMaxHp; }
 
   function applyTuning() {
     if (!pendingTuning) return;
@@ -350,8 +373,14 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       const doSet = (k, v) => { try { api.setMobSetting(mobId, k, v); } catch (_) {} };
       if (Number.isFinite(curMax) && curMax > 0) {
         const target = Math.round(health);
+        // Max must adapt equally — try all known keys (fix 220k/160k)
         doSet("maxHealth", target);
+        doSet("MaxHealth", target);
+        doSet("maxhealth", target);
         doSet("initialHealth", target);
+        doSet("InitialHealth", target);
+        try { if (typeof api.setMaxHealth === "function") api.setMaxHealth(mobId, target); } catch(_){}
+        try { if (typeof api.setMobMaxHealth === "function") api.setMobMaxHealth(mobId, target); } catch(_){}
         // maxHealth seul ne heal pas — il faut soigner explicitement le mob
         // On tente toutes les APIs dispo : setHealth, setMobSetting health/Health, applyHealthChange
         let curHp = null;
@@ -425,8 +454,13 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         } catch (_) {}
       } else {
         const target = Math.round(health);
+        // Max must adapt equally — try all known keys
         doSet("maxHealth", target);
+        doSet("MaxHealth", target);
+        doSet("maxhealth", target);
         doSet("initialHealth", target);
+        doSet("InitialHealth", target);
+        try { if (typeof api.setMaxHealth === "function") api.setMaxHealth(mobId, target); } catch(_){}
         try { doSet("health", target); doSet("Health", target); } catch(_){}
         try { if (typeof api.setHealth === "function") api.setHealth(mobId, target); } catch(_){}
         try { if (typeof api.applyHealthChange === "function") api.applyHealthChange(mobId, target, undefined, false); } catch(_){}
