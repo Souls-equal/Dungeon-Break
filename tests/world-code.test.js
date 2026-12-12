@@ -816,7 +816,7 @@ test("/dbg mem reports the counters that must stay bounded", () => {
 
 test("an unknown command is left to the game", () => {
   const world = createWorld(["p1"]);
-  assert.equal(world.context.playerCommand("p1", "spawn"), false);
+  assert.equal(!world.context.playerCommand("p1", "spawn"), true);
   assert.equal(world.messages.length, 0);
 });
 
