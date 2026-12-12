@@ -12,11 +12,11 @@
  *
  * Three **scopes**, which is the owner's model:
  *
- *   - `permanent`: saved in a player database value, restored on every reconnection, and
- *     stacked forever. `damageResist` is capped so the stack cannot reach immunity.
- *   - `run`:          lasts until the run ends — death, leaving, or teleporting to spawn.
- *   - `timed`:        a potion effect with a duration between 30 s and 2 min, nothing else:
- *     the engine already limits those in time.
+ * - `permanent`: saved in a player database value, restored on every reconnection, and
+ * stacked forever. `damageResist` is capped so the stack cannot reach immunity.
+ * - `run`:          lasts until the run ends — death, leaving, or teleporting to spawn.
+ * - `timed`:        a potion effect with a duration between 30 s and 2 min, nothing else:
+ * the engine already limits those in time.
  */
 
 /**
@@ -72,11 +72,11 @@ export const SCOPES = [
  * `effect` is data, not code: `kind` says which channel it uses and the rest is its
  * magnitude. Every kind is applied by `src/blessing/effects.js`:
  *
- *   - `potion`  — an in-engine effect (`api.applyEffect`), `effectName` + `level`, and a
- *                 `durationMs` when the scope is `timed`;
- *   - `run`     — a number the run's bonus object carries, summed with the others;
- *   - `client`  — a **client option** (`option`), absolute (`mode: "set"`) or added to the
- *                 world's baseline (`mode: "add"`).
+ * - `potion`  — an in-engine effect (`api.applyEffect`), `effectName` + `level`, and a
+ * `durationMs` when the scope is `timed`;
+ * - `run`     — a number the run's bonus object carries, summed with the others;
+ * - `client`  — a **client option** (`option`), absolute (`mode: "set"`) or added to the
+ * world's baseline (`mode: "add"`).
  *
  * `damage` and `reduction` below are **fractions of the engine's own scale**: `+20 %` is
  * `0.2`. That is how the damage multipliers and `receivingDamageMultiplier` are written, so

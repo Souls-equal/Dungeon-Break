@@ -3,13 +3,13 @@
  *
  * The world code is deliberately thin. It owns three things and nothing else:
  *
- *   - the lobby countdown, which is unchanged from the previous version because
- *     it worked: step on a pad, wait ten seconds, step off to cancel;
- *   - the pads, both in the lobby and inside a dungeon, which all go through the
- *     same block-to-difficulty table;
- *   - the **Utilities** shop category, which holds the only way back to spawn now
- *     that the game's own spawn is off, and which ends the dungeon as it teleports;
- *   - the `/dbg` commands, which are how a bug gets reported with numbers.
+ * - the lobby countdown, which is unchanged from the previous version because
+ * it worked: step on a pad, wait ten seconds, step off to cancel;
+ * - the pads, both in the lobby and inside a dungeon, which all go through the
+ * same block-to-difficulty table;
+ * - the **Utilities** shop category, which holds the only way back to spawn now
+ * that the game's own spawn is off, and which ends the dungeon as it teleports;
+ * - the `/dbg` commands, which are how a bug gets reported with numbers.
  *
  * Everything about rooms lives in `src/dungeon/`: one chunk copied per tick, no
  * generated geometry, no block-by-block construction. Player-facing messages are

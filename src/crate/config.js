@@ -5,12 +5,12 @@
  * Amount supports either fixed `amount` or `min`/`max` for inclusive random roll.
  *
  * Règle "au minimum leur crate" (2026-11-23) :
- *  - Common (Wooden Key) : bois uniquement — armes/armures bois, Maple, Stick + consommables de base
- *  - Uncommon (Stone Key) : stone + premiers fragments (Amethite/Magmasteel/Rubellite/Serpentite)
- *  - Rare (Iron Key) : fer + fragments Sanguine/Spectral/Geo et + rares
- *  - Epic (Gold Key) : or + fragments Astral/Comet/Voltite/Moonstone + tout ce qui est + rare
- *  - Legendary (Diamond Key) : diamant + Knight Sword + Star Alloy
- *  - Cotton/Arrow/Coal uniquement Common ; Apple/Bread partout
+ * - Common (Wooden Key) : bois uniquement — armes/armures bois, Maple, Stick + consommables de base
+ * - Uncommon (Stone Key) : stone + premiers fragments (Amethite/Magmasteel/Rubellite/Serpentite)
+ * - Rare (Iron Key) : fer + fragments Sanguine/Spectral/Geo et + rares
+ * - Epic (Gold Key) : or + fragments Astral/Comet/Voltite/Moonstone + tout ce qui est + rare
+ * - Legendary (Diamond Key) : diamant + Knight Sword + Star Alloy
+ * - Cotton/Arrow/Coal uniquement Common ; Apple/Bread partout
  */
 
 export const CRATE_KEYS = {

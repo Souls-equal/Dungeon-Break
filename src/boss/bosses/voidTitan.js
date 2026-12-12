@@ -4,9 +4,9 @@
  *
  * Fantasy: void titan that manipulates space — teleports, pulls, smashes.
  * Stats base solo:
- *  - HP: 160 000
- *  - Contact damage: 200
- *  - Speed: 1.0
+ * - HP: 160 000
+ * - Contact damage: 200
+ * - Speed: 1.0
  *
  * Kit planned (scaffold):
  * 1. Void Rift — 10s — opens 2 rifts, explosion 5 blocks after 2s, 230 dmg

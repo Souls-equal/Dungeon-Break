@@ -4,13 +4,13 @@
  * All of the presentation lives here and none of it lives in the world code. Three
  * surfaces, and each uses the API that actually supports it:
  *
- *   - the **shop tile** takes `string | CustomTextStyling` for its title and description,
- *     so a rarity can be written in its colour there;
- *   - the **chat line** takes `CustomTextStyling` too, and the rarity name goes in colour
- *     followed by the blessing's own name;
- *   - the **card** is `sendTopRightHelper`, which takes an icon, plain text and an `rgb()`
- *     background — no markup, no hex — so it is built from the colour table rather than
- *     from a string a player could break.
+ * - the **shop tile** takes `string | CustomTextStyling` for its title and description,
+ * so a rarity can be written in its colour there;
+ * - the **chat line** takes `CustomTextStyling` too, and the rarity name goes in colour
+ * followed by the blessing's own name;
+ * - the **card** is `sendTopRightHelper`, which takes an icon, plain text and an `rgb()`
+ * background — no markup, no hex — so it is built from the colour table rather than
+ * from a string a player could break.
  *
  * A function that returns styling never throws and never returns `undefined`: an empty
  * string is a message the game drops, and a card that fails is not worth a broken roll.

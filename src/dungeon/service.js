@@ -77,15 +77,15 @@ export function createDungeonService(options) {
    *
    * Steps, in order, each one asserted before the next:
    *
-   *   1. a template exists, or the player stays in the lobby with a reason;
-   *   2. the template chunks are requested, gravity is switched off, and the player
-   *      is dropped into the chunk the entrance room will occupy;
-   *   3. `chunkLoadTicks` later, the entrance room is copied if it is not already
-   *      there — the room's own Bedrock says which;
-   *   4. a tick later, the floor under the landing cell is read back, and the player
-   *      is placed on it. A floor that is not there is retried for
-   *      `entryMaxTicks`, then it is a message — never a player falling through the
-   *      world.
+   * 1. a template exists, or the player stays in the lobby with a reason;
+   * 2. the template chunks are requested, gravity is switched off, and the player
+   * is dropped into the chunk the entrance room will occupy;
+   * 3. `chunkLoadTicks` later, the entrance room is copied if it is not already
+   * there — the room's own Bedrock says which;
+   * 4. a tick later, the floor under the landing cell is read back, and the player
+   * is placed on it. A floor that is not there is retried for
+   * `entryMaxTicks`, then it is a message — never a player falling through the
+   * world.
    *
    * None of these waits is a guess: a chunk answers `chunkLoadTicks` after the read
    * that requested it, and a copied room is readable the tick after the copy.
@@ -467,10 +467,10 @@ export function createDungeonService(options) {
    *
    * Three steps, in this order, and the order is the safety:
    *
-   *   1. **is it a chest?** the game named the block, so this is one read and no search;
-   *   2. **draw the key** for the level the player is in — that is what makes a deep
-   *      dungeon worth its mobs;
-   *   3. **open it**: the block becomes `Air` and the key drops at the middle of it.
+   * 1. **is it a chest?** the game named the block, so this is one read and no search;
+   * 2. **draw the key** for the level the player is in — that is what makes a deep
+   * dungeon worth its mobs;
+   * 3. **open it**: the block becomes `Air` and the key drops at the middle of it.
    *
    * Nothing is remembered and nothing is predicted. A chest that is gone cannot be opened
    * twice, a room copied again has its chest back, and a room whose builder put the chest

@@ -10,19 +10,19 @@
  * valid proxies for Wood/Stone (Stick / Coal).
  *
  * Stations (reorg step 2):
- *  - Workbench: weapons (swords, bows, etc.)
- *  - Artisan Bench: armor
- *  - Inventory (""): materials (handcraft)
+ * - Workbench: weapons (swords, bows, etc.)
+ * - Artisan Bench: armor
+ * - Inventory (""): materials (handcraft)
  *
  * Quantities based on Bloxd.io wiki (Equipment):
- *  - armor: Helmet 5, Chestplate 8, Leggings 7, Boots 4, Gauntlets 4 (28/set)
- *  - sword: Wood 3 planks, Stone/Iron/Gold/Diamond/Moonstone = 2 mat +1 Stick
- *  - pickaxe/axe: 3 mat +1 Stick (Wood only: 4 Stick)
- *  - shovel: 1 mat +1 Stick (Wood only: 2 Stick)
- *  - hoe: 2 mat +1 Stick (Wood only: 3 Stick)
- *  - bow: 3 mat +1 Cotton +2 Stick
- *  - crossbow: variants (see below)
- *  - spear/dagger/mace/club/whip/boomerang: patterns inspired by community code blocks
+ * - armor: Helmet 5, Chestplate 8, Leggings 7, Boots 4, Gauntlets 4 (28/set)
+ * - sword: Wood 3 planks, Stone/Iron/Gold/Diamond/Moonstone = 2 mat +1 Stick
+ * - pickaxe/axe: 3 mat +1 Stick (Wood only: 4 Stick)
+ * - shovel: 1 mat +1 Stick (Wood only: 2 Stick)
+ * - hoe: 2 mat +1 Stick (Wood only: 3 Stick)
+ * - bow: 3 mat +1 Cotton +2 Stick
+ * - crossbow: variants (see below)
+ * - spear/dagger/mace/club/whip/boomerang: patterns inspired by community code blocks
  */
 
 // ------------------------------------------------------------------

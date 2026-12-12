@@ -3,9 +3,9 @@
  *
  * The generation model is deliberately small enough to be read in one sitting:
  *
- *   a room   = one 32x32x32 Bloxd chunk, copied with a single `api.copyChunk`;
- *   a dungeon = a grid of rooms, generated chunk by chunk around the players;
- *   a door   = baked into the room templates, and matched face against face.
+ * a room   = one 32x32x32 Bloxd chunk, copied with a single `api.copyChunk`;
+ * a dungeon = a grid of rooms, generated chunk by chunk around the players;
+ * a door   = baked into the room templates, and matched face against face.
  *
  * Nothing here is a distance in "screens" or a guess: `chunkSize` is what Bloxd
  * copies, and the rest are counts of chunks or of ticks.
@@ -306,7 +306,7 @@ export function mobRosterFor(difficulty) {
  * decides how far along it the draw lands. A level's rarity is `chestRarity` (0 = a Very
  * Easy chest, 1 = a Hell chest), and each key's chance is
  *
- *     weight[level] × (1 - rarity) + weight[0] × rarity
+ * weight[level] × (1 - rarity) + weight[0] × rarity
  *
  * i.e. a blend of the Very Easy row and the Hell row. That keeps every key possible
  * everywhere — a Wooden Key at the bottom of Hell is a bad roll, not an impossibility —
@@ -458,5 +458,3 @@ export function lobbyDifficulties() {
 export function floorOfLayer(chunkY) {
   return chunkY * DUNGEON_CONFIG.chunkSize;
 }
-
-

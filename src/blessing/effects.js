@@ -4,11 +4,11 @@
  *
  * The owner's model, in three lines:
  *
- *   - a **permanent** blessing is saved (a player database value) and comes back on every
- *     reconnection; its effects **stack**;
- *   - a **run** blessing lasts until the run ends — death, leave, or teleport to spawn;
- *   - a **timed** blessing is a potion effect of 30 s to 2 min, and nothing else, because the
- *     engine already ends those on time.
+ * - a **permanent** blessing is saved (a player database value) and comes back on every
+ * reconnection; its effects **stack**;
+ * - a **run** blessing lasts until the run ends — death, leave, or teleport to spawn;
+ * - a **timed** blessing is a potion effect of 30 s to 2 min, and nothing else, because the
+ * engine already ends those on time.
  *
  * So this module owns two things the catalogue must not: **how bonuses add up**, and **what
  * has to be put back** when a run ends. It is pure: no `api` here, only the data the world

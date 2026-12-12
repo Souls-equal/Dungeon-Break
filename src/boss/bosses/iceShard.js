@@ -3,9 +3,9 @@
  *
  * Fantasy: ice golem that punishes standing still. Crosses the arena.
  * Stats base solo:
- *  - HP: 120 000 (50-200k range)
- *  - Contact damage: 180 (4% of 4500 HP)
- *  - Speed: 1.0 (catchable by sprinting)
+ * - HP: 120 000 (50-200k range)
+ * - Contact damage: 180 (4% of 4500 HP)
+ * - Speed: 1.0 (catchable by sprinting)
  *
  * Kit:
  * 1. Ice Dash — 12s — charges 20 blocks toward top DPS, 220 dmg + slow 30% 2s

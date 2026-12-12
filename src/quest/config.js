@@ -7,12 +7,12 @@
  * - Scaled to player strength: gold, aura/stats, optional equipment
  *
  * Example quest text format (extensible):
- *   { id, title, description(target): string, type, baseTarget, reward(target): {gold, aura, label} }
+ * { id, title, description(target): string, type, baseTarget, reward(target): {gold, aura, label} }
  *
  * To add a new quest:
- *   1. Add an entry to QUEST_TEMPLATES with a new `id` and `type`
- *   2. If new type, add a handler in quest/service.js (onProgress(type))
- *   3. Done — daily selection picks automatically from the array
+ * 1. Add an entry to QUEST_TEMPLATES with a new `id` and `type`
+ * 2. If new type, add a handler in quest/service.js (onProgress(type))
+ * 3. Done — daily selection picks automatically from the array
  */
 
 export const QUEST_NPC_POS = [5.5, 21, 4.5];
@@ -26,15 +26,15 @@ export const QUEST_SIDEBAR_REFRESH_TICKS = 40; // 2s
  * Extensible templates — each entry is an example of a possible quest.
  *
  * `type` determines which event advances the quest:
- *   kill            -> onPlayerKilledMob
- *   crate           -> generateChest / crate opened (any rarity)
- *   crate_rarity    -> crate of specific rarity (open Crate de rareté x)
- *   walk            -> distance walked in blocks (marcher x centaines de blocks)
- *   damage_dealt    -> faire x dégâts aux mobs
- *   damage_taken    -> subir x dégâts
- *   dungeon_enter   -> entrer dans x donjons
- *   room_discover   -> découvrir x salles
- *   time_played     -> passer x ticks en donjon
+ * kill            -> onPlayerKilledMob
+ * crate           -> generateChest / crate opened (any rarity)
+ * crate_rarity    -> crate of specific rarity (open Crate de rareté x)
+ * walk            -> distance walked in blocks (marcher x centaines de blocks)
+ * damage_dealt    -> faire x dégâts aux mobs
+ * damage_taken    -> subir x dégâts
+ * dungeon_enter   -> entrer dans x donjons
+ * room_discover   -> découvrir x salles
+ * time_played     -> passer x ticks en donjon
  *
  * passXpBase is the base XP for Pass (random x-100 to x+100, x = base + power*20)
  */

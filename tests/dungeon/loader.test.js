@@ -17,13 +17,13 @@ const VERY_EASY = findDifficulty("veryEasy");
 /**
  * A fake Bloxd server that enforces the three rules this engine is built around.
  *
- *   - A chunk is readable only once the server has sent it. A `getBlock` in an
- *     unsent chunk **is the request**: the chunk arrives `loadDelay` ticks later,
- *     which is the behaviour the whole engine is timed on.
- *   - A destination chunk that has not been sent rejects a copy, silently.
- *   - `copyChunk` **does nothing** when the source chunk is not loaded either. The
- *     doc says so in one line, and a fake that quietly copied anyway would hide the
- *     only failure mode that leaves a player standing in a void.
+ * - A chunk is readable only once the server has sent it. A `getBlock` in an
+ * unsent chunk **is the request**: the chunk arrives `loadDelay` ticks later,
+ * which is the behaviour the whole engine is timed on.
+ * - A destination chunk that has not been sent rejects a copy, silently.
+ * - `copyChunk` **does nothing** when the source chunk is not loaded either. The
+ * doc says so in one line, and a fake that quietly copied anyway would hide the
+ * only failure mode that leaves a player standing in a void.
  */
 function createServer(options = {}) {
   const templateBlocks = options.templateBlocks || new Map();
@@ -301,7 +301,6 @@ test("a room is one chunk copy, and the copy is the documented call", () => {
   loader.tick([{ difficulty: VERY_EASY, entryId, chunks: [{ x: 0, z: 0 }] }]);
   assert.equal(server.api.getBlock(base[0] + 16, base[1] + 2, base[2] + 16), "Stone Bricks");
 });
-
 
 test("the loader never writes a block, anywhere", () => {
   const server = createServer();
