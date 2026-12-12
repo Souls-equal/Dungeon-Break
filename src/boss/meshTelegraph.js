@@ -9,46 +9,46 @@
 // Stomp ring: 51 parts — outer danger segments + inner dashed + chevrons + core rune
 // Original MCP scene "stomp_ring" — 51 Box parts, baked from particle-studio telegraph logic
 const STOMP_NODES = [
-  // outer ring 24 segs radius 8
+  // outer ring 24 segs radius 8 — RED
   ...Array.from({length:24}, (_,i)=>{
     const ang=(i/24)*Math.PI*2; const x=Math.cos(ang)*8, z=Math.sin(ang)*8;
-    return { pos:[x,0, z], rot:[0,-ang*180/Math.PI,0], size:[1.6,0.12,0.8], color:[255, i%2?90:30, i%2?0:30], emissive:[120,10,0] };
+    return { pos:[x,0, z], rot:[0,-ang*180/Math.PI,0], size:[1.6,0.12,0.8], color:i%2?[255,0,0]:[255,25,25], emissive:i%2?[140,0,0]:[120,0,0] };
   }),
-  // inner dashed 16
+  // inner dashed 16 — RED lighter
   ...Array.from({length:16}, (_,i)=>{
     const ang=(i/16)*Math.PI*2+0.15; const x=Math.cos(ang)*7.2, z=Math.sin(ang)*7.2;
-    return { pos:[x,0, z], rot:[0,-ang*180/Math.PI,0], size:[0.9,0.10,0.45], color:[255,180,0], emissive:[80,40,0] };
+    return { pos:[x,0, z], rot:[0,-ang*180/Math.PI,0], size:[0.9,0.10,0.45], color:[255,30,30], emissive:[120,10,10] };
   }),
-  // 4 chevrons inward (2 boxes each)
+  // 4 chevrons inward (2 boxes each) — RED
   ...Array.from({length:4}, (_,i)=>{
     const ang=(i/4)*Math.PI*2; const x=Math.cos(ang)*5.5, z=Math.sin(ang)*5.5;
     return [
-      { pos:[x,0, z], rot:[0,-ang*180/Math.PI+90,0], size:[1.2,0.10,0.55], color:[255,60,0], emissive:[100,20,0] },
-      { pos:[x+Math.cos(ang)*0.7,0, z+Math.sin(ang)*0.7], rot:[0,-ang*180/Math.PI+90,0], size:[0.7,0.10,0.35], color:[255,100,0], emissive:[80,30,0] },
+      { pos:[x,0, z], rot:[0,-ang*180/Math.PI+90,0], size:[1.2,0.10,0.55], color:[255,10,10], emissive:[140,0,0] },
+      { pos:[x+Math.cos(ang)*0.7,0, z+Math.sin(ang)*0.7], rot:[0,-ang*180/Math.PI+90,0], size:[0.7,0.10,0.35], color:[255,50,50], emissive:[120,10,10] },
     ];
   }).flat(),
-  // core rune 3 layers
-  { pos:[0,0,0], rot:[0,0,0], size:[2.0,0.14,2.0], color:[139,69,19], emissive:[60,20,0] },
-  { pos:[0,0.06,0], rot:[0,45,0], size:[1.4,0.10,1.4], color:[210,140,60], emissive:[80,30,0] },
-  { pos:[0,0.12,0], rot:[0,0,0], size:[0.55,0.14,0.55], color:[255,255,200], emissive:[160,120,60] },
+  // core rune 3 layers — RED
+  { pos:[0,0,0], rot:[0,0,0], size:[2.0,0.14,2.0], color:[180,0,0], emissive:[80,0,0] },
+  { pos:[0,0.06,0], rot:[0,45,0], size:[1.4,0.10,1.4], color:[255,0,0], emissive:[120,0,0] },
+  { pos:[0,0.12,0], rot:[0,0,0], size:[0.55,0.14,0.55], color:[255,100,100], emissive:[160,40,40] },
 ];
 
-// Slam corridor: 12*3 + chevrons + terminator — 44 parts oriented +Z
+// Slam corridor: 12*3 + chevrons + terminator — 44 parts oriented +Z — ORANGE
 const SLAM_NODES_LOCAL = (() => {
   const nodes=[];
   for(let d=0; d<12; d++){
     const z=2 + d*1.0+0.5;
-    nodes.push({ pos:[0,0,z], rot:[0,0,0], size:[4.0,0.10,0.9], color: d%2?[255,120,0]:[255,35,20], emissive:[90,10,0] });
-    nodes.push({ pos:[-1.95,0.03,z], rot:[0,0,0], size:[0.10,0.14,0.9], color:[255,200,0], emissive:[70,40,0] });
-    nodes.push({ pos:[1.95,0.03,z], rot:[0,0,0], size:[0.10,0.14,0.9], color:[255,200,0], emissive:[70,40,0] });
+    nodes.push({ pos:[0,0,z], rot:[0,0,0], size:[4.0,0.10,0.9], color: d%2?[255,140,0]:[255,105,0], emissive:[130,45,0] });
+    nodes.push({ pos:[-1.95,0.03,z], rot:[0,0,0], size:[0.10,0.14,0.9], color:[255,165,0], emissive:[110,55,0] });
+    nodes.push({ pos:[1.95,0.03,z], rot:[0,0,0], size:[0.10,0.14,0.9], color:[255,165,0], emissive:[110,55,0] });
     if(d%3===1){
-      nodes.push({ pos:[0,0.06,z], rot:[0,45,0], size:[1.1,0.08,1.1], color:[255,255,255], emissive:[120,80,0] });
-      nodes.push({ pos:[0,0.06,z], rot:[0,-45,0], size:[1.1,0.08,1.1], color:[255,255,255], emissive:[120,80,0] });
+      nodes.push({ pos:[0,0.06,z], rot:[0,45,0], size:[1.1,0.08,1.1], color:[255,220,120], emissive:[140,70,0] });
+      nodes.push({ pos:[0,0.06,z], rot:[0,-45,0], size:[1.1,0.08,1.1], color:[255,220,120], emissive:[140,70,0] });
     }
   }
-  nodes.push({ pos:[0,0.09,14.2], rot:[0,0,0], size:[4.4,0.16,0.35], color:[255,20,20], emissive:[140,0,0] });
-  nodes.push({ pos:[-1.1,0.09,14.2], rot:[0,0,0], size:[0.7,0.16,0.35], color:[255,255,0], emissive:[100,100,0] });
-  nodes.push({ pos:[1.1,0.09,14.2], rot:[0,0,0], size:[0.7,0.16,0.35], color:[255,255,0], emissive:[100,100,0] });
+  nodes.push({ pos:[0,0.09,14.2], rot:[0,0,0], size:[4.4,0.16,0.35], color:[255,120,0], emissive:[140,50,0] });
+  nodes.push({ pos:[-1.1,0.09,14.2], rot:[0,0,0], size:[0.7,0.16,0.35], color:[255,165,0], emissive:[120,60,0] });
+  nodes.push({ pos:[1.1,0.09,14.2], rot:[0,0,0], size:[0.7,0.16,0.35], color:[255,165,0], emissive:[120,60,0] });
   return nodes;
 })();
 

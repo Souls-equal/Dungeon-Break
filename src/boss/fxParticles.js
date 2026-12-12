@@ -9,7 +9,11 @@ function p(api, pos, presetFn, opts){
   function fallbackColors(fn){
     try{
       const s = fn ? fn.toString() : "";
-      if(/golem/i.test(s)) return { min:[180,30,10,1], max:[255,140,0,1] };
+      if(/golem/i.test(s)){
+        if(/slam/i.test(s)) return { min:[255,110,0,1], max:[255,170,40,1] };
+        if(/stomp/i.test(s)) return { min:[200,0,0,1], max:[255,50,50,1] };
+        return { min:[220,0,0,1], max:[255,130,0,1] };
+      }
       if(/void/i.test(s)) return { min:[76,29,149,1], max:[167,139,250,1] };
       if(/ice/i.test(s)) return { min:[60,180,255,1], max:[200,230,255,1] };
     }catch(_){}
