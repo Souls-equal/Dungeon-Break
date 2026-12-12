@@ -2,12 +2,12 @@
  * Boss — service multi-joueur (timer + arène + fight + roulette)
  *
  * Responsabilités :
- *  - timer fixe 10 min après le premier join (demande 2026-12-11)
- *  - annonce + popup conditionnelle (donjon vs spawn)
- *  - réponse popup (addUiRequestPopup / onUiRequestResponded)
- *  - flèche vers plateforme [10,18,-128] Bowling Alley Floor
- *  - entrée dans l'arène + spawn du boss (fight basique)
- *  - victoire -> roulette individuelle par joueur + give 1 arme + TP spawn
+ * - timer fixe 10 min après le premier join (demande 2026-12-11)
+ * - annonce + popup conditionnelle (donjon vs spawn)
+ * - réponse popup (addUiRequestPopup / onUiRequestResponded)
+ * - flèche vers plateforme [10,18,-128] Bowling Alley Floor
+ * - entrée dans l'arène + spawn du boss (fight basique)
+ * - victoire -> roulette individuelle par joueur + give 1 arme + TP spawn
  */
 
 import { BOSS_CONFIG, isOnBossPlatform } from "./config.js";
@@ -31,8 +31,6 @@ function bossRestoreShopsFor(api, playerId) {
   // fallback: try refresh via globals — worldCode will handle
   try { if (typeof globalThis !== "undefined" && typeof globalThis.__isInBossFight === "function" && globalThis.__isInBossFight(playerId)) return; } catch(_){}
 }
-
-
 
 export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnPosition }) {
   // --- état global
@@ -68,7 +66,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   function logToOwner(err, where) {
     const raw = err && err.stack ? err.stack : (err && err.message ? err.message : String(err ?? "unknown"));
     const line = `[BossError][${where}] ${raw}`;
-    
+
     try {
       let ownerId = null;
       if (typeof api.getPlayerId === "function") { try { ownerId = api.getPlayerId("K4miNoK4mi"); } catch(_){} }
@@ -218,7 +216,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         log(`popup rate-limited for ${pidStr}`);
       }
     } catch (e) {
-      
+
     }
     // Fallback message + flèche
     try { api.sendMessage(playerId, [{ str: text, style: { color: BOSS_CONFIG.arrow.color } }]); } catch(e){ logToOwner(e, "sendPopup non-dungeon "+pidStr); }
@@ -444,7 +442,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (fightWon) return;
     fightWon = true;
     log(`boss victory! winners=${winners.join(",")} killer=${killerId}`);
-    
+
     if (!winners || winners.length === 0) {
       log(`no winners — closing`);
       try { clearBossDamage(); } catch(_){}

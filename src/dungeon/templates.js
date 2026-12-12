@@ -43,11 +43,11 @@
  * Only two things, and neither is written in this file:
  *
  * 1. The chunk must be **loaded** when it is copied. `copyChunk` does nothing if
- *    the source chunk is unloaded — no error, no log, just an empty room. See
- *    `loader.js`: a room is read before being copied, and one that stays
- *    unreadable is disabled instead of retried for ever.
+ * the source chunk is unloaded — no error, no log, just an empty room. See
+ * `loader.js`: a room is read before being copied, and one that stays
+ * unreadable is disabled instead of retried for ever.
  * 2. The room's floor is **read** from the template, not configured: the loader
- *    walks up the middle column to find the first solid block.
+ * walks up the middle column to find the first solid block.
  *
  * No cell of a room is reserved for this generator: it writes nothing, ever.
  *

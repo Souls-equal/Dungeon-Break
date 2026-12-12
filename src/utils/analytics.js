@@ -4,8 +4,8 @@
  * Respects Bloxd limits: 20 events/min/player, 20 categories, 20 types/cat, 50 values/type.
  *
  * Usage:
- *   import { track, trackPos } from "./utils/analytics.js";
- *   track(playerId, "blessing", "pick", { numericValue: 1, gameCategoryId: "main" });
+ * import { track, trackPos } from "./utils/analytics.js";
+ * track(playerId, "blessing", "pick", { numericValue: 1, gameCategoryId: "main" });
  */
 
 let gameStartMs = Date.now();

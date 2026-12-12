@@ -36,16 +36,14 @@ const TEST_TEMPLATES = [
  */
 const TEST_TABLE = { rooms: TEST_TEMPLATES };
 
-
-
 /**
  * A fake Bloxd server with the three rules that matter:
  *
- *   - a chunk is only readable once it has been sent, and it is sent a tick or two
- *     after the first read asks for it;
- *   - `copyChunk` does nothing when its source chunk is not loaded, and nothing when
- *     its destination has not been sent either;
- *   - `getBlock` returns `null` outside a loaded chunk, never "Air".
+ * - a chunk is only readable once it has been sent, and it is sent a tick or two
+ * after the first read asks for it;
+ * - `copyChunk` does nothing when its source chunk is not loaded, and nothing when
+ * its destination has not been sent either;
+ * - `getBlock` returns `null` outside a loaded chunk, never "Air".
  *
  * A room carries its own record — a Bedrock floor and ceiling — so the fake builds
  * one, and the world code only ever reads it.

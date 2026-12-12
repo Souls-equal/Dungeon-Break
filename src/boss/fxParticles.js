@@ -36,7 +36,7 @@ function p(api, pos, presetFn, opts){
   }
   let preset=null;
   try { preset = presetFn(PRESETS); } catch(e){
-    
+
   }
   if(!preset || !preset.texture){
     try {

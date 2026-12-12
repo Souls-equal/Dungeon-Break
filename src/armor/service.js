@@ -234,8 +234,6 @@ function applyCurse(api,pid,mobId,levelDef){
   try{ const mp=posOf(api,mobId,null); if(mp) spawnAt(api,mp,"curseApply",{radius:0.5,height:1.0}); }catch(_){}
 }
 
-
-
 // Public API: onDamaged (player receives hit)
 export function onDamaged(api, playerId, attackerMobId, incomingDamage){
   const pid=playerId;

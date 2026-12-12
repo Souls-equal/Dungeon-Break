@@ -12,9 +12,9 @@ export const PASS_XP_PER_QUEST = 100; // fallback for old code — now dynamic p
 
 /**
  * Pass XP for a quest — random in [x-100, x+100] where x is based on difficulty.
- *  - x = template.passXpBase (+ power scaling) → harder quests give more XP
- *  - power 0..8 adds 20 XP per point (scaled difficulty for geared players)
- *  - result clamped to [50, 2000] and random +/-100
+ * - x = template.passXpBase (+ power scaling) → harder quests give more XP
+ * - power 0..8 adds 20 XP per point (scaled difficulty for geared players)
+ * - result clamped to [50, 2000] and random +/-100
  */
 export function rollQuestPassXp(template, power) {
   const base = (template && Number.isFinite(template.passXpBase)) ? template.passXpBase : 250;

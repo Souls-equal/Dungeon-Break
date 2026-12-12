@@ -7,12 +7,12 @@
  *
  * A player's account is four things:
  *
- *   - **spent**: points already spent on a chosen blessing;
- *   - **reserved**: points promised to an offer that is still on the table — an offer costs
- *     its point when it is drawn, not when it is picked, or three offers could be rolled
- *     from one level's worth of points;
- *   - **offer**: the three blessings laid out right now, waiting for a choice;
- *   - **history**: the last few things they chose, for the shop's tile.
+ * - **spent**: points already spent on a chosen blessing;
+ * - **reserved**: points promised to an offer that is still on the table — an offer costs
+ * its point when it is drawn, not when it is picked, or three offers could be rolled
+ * from one level's worth of points;
+ * - **offer**: the three blessings laid out right now, waiting for a choice;
+ * - **history**: the last few things they chose, for the shop's tile.
  *
  * Points are **derived, never counted**: `level - AURA_LEVEL_BASE - spent - reserved`. There
  * is no counter to keep in sync and no way for a reconnection to duplicate anything.
@@ -25,7 +25,6 @@
  */
 
 import { BLESSINGS, drawChoices, pointsLeft, rarityOf } from "./config.js";
-
 
 /** How many chosen blessings the shop keeps for its history. */
 export const HISTORY_LIMIT = 5;

@@ -3,18 +3,18 @@
  *
  * Everything this file does is a consequence of three facts:
  *
- *   1. `api.copyChunk(fromPos, toPos)` copies a whole 32x32x32 chunk in one call,
- *      and its documentation names the use case — "storing 'template' chunks that
- *      can be continuously copied to a new position". Measured in game: the copy
- *      itself is done within a tick.
+ * 1. `api.copyChunk(fromPos, toPos)` copies a whole 32x32x32 chunk in one call,
+ * and its documentation names the use case — "storing 'template' chunks that
+ * can be continuously copied to a new position". Measured in game: the copy
+ * itself is done within a tick.
  *
- *   2. "NOTE: Does nothing if the source chunk is not loaded." A copy from an
- *      unloaded chunk is not an error, it is silence — so both ends are checked
- *      rather than assumed.
+ * 2. "NOTE: Does nothing if the source chunk is not loaded." A copy from an
+ * unloaded chunk is not an error, it is silence — so both ends are checked
+ * rather than assumed.
  *
- *   3. A `getBlock` in a chunk the server has not sent *is* the request for it, and
- *      the chunk is ready two ticks later. That single behaviour replaces every
- *      wait, every timer and every retry loop this file used to need.
+ * 3. A `getBlock` in a chunk the server has not sent *is* the request for it, and
+ * the chunk is ready two ticks later. That single behaviour replaces every
+ * wait, every timer and every retry loop this file used to need.
  *
  * **Nothing is ever written into a chunk.** Not a marker, not a pad, not a repair.
  * The record a room carries is its own **Bedrock** floor and ceiling, which the
@@ -291,17 +291,17 @@ export function createLoader({ api, log }) {
    * the same one a room's Concrete pad occupies. Three answers, and they are the
    * whole state machine of this engine:
    *
-   *   - `loaded: false` — the read returned `null`, so the chunk has not been sent.
-   *     The read itself is the request: the server creates it, and it is ready
-   *     `chunkLoadTicks` later;
-   *   - `occupied: true` — the cell reads **Bedrock**, the shell every room has on
-   *     its floor and its ceiling. A room is there. This is the owner's rule, and it
-   *     is deliberately *only* Bedrock: any other block at that depth is terrain the
-   *     world already had, not a room, and counting it as one would make the engine
-   *     skip a copy and leave a player with nothing to land on;
-   *   - `occupied: false` — the chunk is here and the cell is not Bedrock. If it is
-   *     Air, the slot is free; if it is anything else, it is ground, and a room is
-   *     copied over it.
+   * - `loaded: false` — the read returned `null`, so the chunk has not been sent.
+   * The read itself is the request: the server creates it, and it is ready
+   * `chunkLoadTicks` later;
+   * - `occupied: true` — the cell reads **Bedrock**, the shell every room has on
+   * its floor and its ceiling. A room is there. This is the owner's rule, and it
+   * is deliberately *only* Bedrock: any other block at that depth is terrain the
+   * world already had, not a room, and counting it as one would make the engine
+   * skip a copy and leave a player with nothing to land on;
+   * - `occupied: false` — the chunk is here and the cell is not Bedrock. If it is
+   * Air, the slot is free; if it is anything else, it is ground, and a room is
+   * copied over it.
    *
    * Both layers are read, bottom first, so a room built without its ceiling still
    * proves itself with its floor.
@@ -330,10 +330,10 @@ export function createLoader({ api, log }) {
    *
    * Two consequences worth stating:
    *
-   *   - a chunk that does not answer is **empty as far as we know**; the caller
-   *     asks for it and comes back two ticks later rather than guessing;
-   *   - the answer is about the world, not about this session's memory, so a level
-   *     that has forgotten its rooms asks the world and finds them.
+   * - a chunk that does not answer is **empty as far as we know**; the caller
+   * asks for it and comes back two ticks later rather than guessing;
+   * - the answer is about the world, not about this session's memory, so a level
+   * that has forgotten its rooms asks the world and finds them.
    */
   function roomInChunk(level, chunkX, chunkZ) {
     if (!level || !level.origin) return false;
@@ -502,14 +502,14 @@ export function createLoader({ api, log }) {
    *
    * The sequence, and it is the owner's:
    *
-   *   1. the landing is drawn inside `landingMargin`, on the floor of the room that was
-   *      copied, `spawnAboveFloor` cells above it;
-   *   2. the middle cell is tested, then the ring of cells around it — the two cells a
-   *      standing player occupies (this one and the one above) must both be Air;
-   *   3. if nothing in that ring works, the whole landing is lifted one block and the
-   *      test runs again, `landingSearchLift` times;
-   *   4. if every level is blocked, another column is drawn in the same chunk and the
-   *      search starts over, `landingSearchTries` times.
+   * 1. the landing is drawn inside `landingMargin`, on the floor of the room that was
+   * copied, `spawnAboveFloor` cells above it;
+   * 2. the middle cell is tested, then the ring of cells around it — the two cells a
+   * standing player occupies (this one and the one above) must both be Air;
+   * 3. if nothing in that ring works, the whole landing is lifted one block and the
+   * test runs again, `landingSearchLift` times;
+   * 4. if every level is blocked, another column is drawn in the same chunk and the
+   * search starts over, `landingSearchTries` times.
    *
    * `null` means the entrance chunk cannot be read at all: the level cannot be built, and
    * the caller says so instead of dropping the player into the void.
@@ -1122,12 +1122,12 @@ export function createLoader({ api, log }) {
    * Three things can be true of a queued chunk, and none of them is retried in a
    * loop:
    *
-   *   - **its destination is not ready** — the server was asked for the chunk by a
-   *     probe, and it answers `chunkLoadTicks` later. The entry goes back to the end
-   *     of the queue, and the level keeps building elsewhere meanwhile;
-   *   - **its template cannot be read** — `copyChunk` would do nothing, silently.
-   *     Read, count, and after `templateReadAttempts`, disable it and say so;
-   *   - **both ends answer** — one `copyChunk`, done within the tick.
+   * - **its destination is not ready** — the server was asked for the chunk by a
+   * probe, and it answers `chunkLoadTicks` later. The entry goes back to the end
+   * of the queue, and the level keeps building elsewhere meanwhile;
+   * - **its template cannot be read** — `copyChunk` would do nothing, silently.
+   * Read, count, and after `templateReadAttempts`, disable it and say so;
+   * - **both ends answer** — one `copyChunk`, done within the tick.
    *
    * What a copy cannot do is confirm itself. Nothing is written that could be read
    * back, so a copied room is counted as **in flight** until a probe sees its

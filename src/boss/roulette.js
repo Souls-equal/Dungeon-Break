@@ -6,16 +6,16 @@
  * + api.playSound + particles si dispo.
  *
  * Spec: middleTextUpper = icône arme en très grand (pas forcément texte)
- *       middleTextLower = tier + rareté
- *       Une seule arme (roulette donne 1 résultat, on donne 1 item)
+ * middleTextLower = tier + rareté
+ * Une seule arme (roulette donne 1 résultat, on donne 1 item)
  *
  * Animation: 60 ticks totals (3s) + hold 60 ticks (3s) puis TP.
  * Phases:
- *  - fast (0-24 ticks): change tous les 2 ticks, pitch montant
- *  - medium (24-44): tous les 4 ticks
- *  - slow (44-60): tous les 8 ticks
- *  - final (60-62): flash + son final
- *  - hold (62-122): reste affiché, puis callback onGive
+ * - fast (0-24 ticks): change tous les 2 ticks, pitch montant
+ * - medium (24-44): tous les 4 ticks
+ * - slow (44-60): tous les 8 ticks
+ * - final (60-62): flash + son final
+ * - hold (62-122): reste affiché, puis callback onGive
  */
 
 import { getBossRewardPool, rewardLowerText, rewardColor } from "./reward.js";

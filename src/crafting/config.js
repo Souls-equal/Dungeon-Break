@@ -1,15 +1,15 @@
 /**
  * Crafts for custom armors and weapons — 2 steps:
- *  1) Shards (from Crates) -> Materials (ingots/alloys)
- *  2) Materials -> Armors (5 pieces per set) + Weapons (9 types per set)
+ * 1) Shards (from Crates) -> Materials (ingots/alloys)
+ * 2) Materials -> Armors (5 pieces per set) + Weapons (9 types per set)
  *
  * Each set is Diamond-level by default, tunable via setItemStat if needed.
  * Shards are dungeon currency, materials are the visible intermediate craft step.
  *
  * Stations (réorg étape 2):
- *  - Workbench: all weapons (swords, daggers, bows, etc.)
- *  - Artisan Bench: all armors (5 pieces per set)
- *  - Inventory (station ""): all materials (shards -> ingots/alloy)
+ * - Workbench: all weapons (swords, daggers, bows, etc.)
+ * - Artisan Bench: all armors (5 pieces per set)
+ * - Inventory (station ""): all materials (shards -> ingots/alloy)
  */
 
 // Helper to declare a craft: result = itemName, requires = [{items:[], amt}]

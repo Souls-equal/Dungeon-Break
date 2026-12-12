@@ -141,7 +141,7 @@ function isMobEntityId(api, id) {
       return true; // "Draugr Zombie", "Pig", etc.
     }
   } catch(_) { return false; }
-  // fallback si getEntityType indisponible (tests): rejette juste 0/"" 
+  // fallback si getEntityType indisponible (tests): rejette juste 0/""
   const sid = String(id).trim();
   if (!sid || sid === "0" || sid === "-0") return false;
   return true;

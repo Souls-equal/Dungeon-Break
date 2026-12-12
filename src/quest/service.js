@@ -9,18 +9,18 @@
  * - Daily storage via PlayerDbValue + gold/aura rewards
  *
  * Integration in worldCode.js:
- *   initQuestSystem(api)              // on load
- *   onQuestPlayerJoin(api, pid)       // onPlayerJoin
- *   onQuestMobKilled(api, pid)        // onPlayerKilledMob
- *   onQuestCrateOpened(api, pid, rarity) // generateChest success (rarity optional)
- *   onQuestTick(api)                  // tick (sidebar refresh + NPC respawn guard + walk/time)
- *   onQuestMobDespawned(mobId)        // onMobDespawned / onEntityDeleted
- *   onQuestPlayerLeave(pid)           // onPlayerLeave (cleanup sidebar)
- *   onQuestInteract(api, pid, targetId) // onPlayerClick / onPlayerDamagingMob
- *   onQuestDamageDealt(api, pid, amount) // onPlayerDamagingMob
- *   onQuestDamageTaken(api, pid, amount) // onMobDamagingPlayer / onPlayerTookDamage
- *   onQuestDungeonEntered(api, pid)  // lobby pad -> dungeon
- *   onQuestRoomDiscovered(api, pid)    // service onRoomDiscovered
+ * initQuestSystem(api)              // on load
+ * onQuestPlayerJoin(api, pid)       // onPlayerJoin
+ * onQuestMobKilled(api, pid)        // onPlayerKilledMob
+ * onQuestCrateOpened(api, pid, rarity) // generateChest success (rarity optional)
+ * onQuestTick(api)                  // tick (sidebar refresh + NPC respawn guard + walk/time)
+ * onQuestMobDespawned(mobId)        // onMobDespawned / onEntityDeleted
+ * onQuestPlayerLeave(pid)           // onPlayerLeave (cleanup sidebar)
+ * onQuestInteract(api, pid, targetId) // onPlayerClick / onPlayerDamagingMob
+ * onQuestDamageDealt(api, pid, amount) // onPlayerDamagingMob
+ * onQuestDamageTaken(api, pid, amount) // onMobDamagingPlayer / onPlayerTookDamage
+ * onQuestDungeonEntered(api, pid)  // lobby pad -> dungeon
+ * onQuestRoomDiscovered(api, pid)    // service onRoomDiscovered
  */
 
 import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
@@ -612,7 +612,6 @@ export function onQuestInteract(api, playerId, targetId) {
   if (isNpcDebounced(playerId, targetId)) return true;
   const crouching = isPlayerCrouching(api, playerId);
   const state = loadQuestState(api, playerId);
-
 
   // No quest -> single click gives one immediately (multi-color for readability)
   if (!state) {

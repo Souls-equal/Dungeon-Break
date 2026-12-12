@@ -2,17 +2,17 @@
  * Golem Guardian — First Boss (End-Game tuned per proposition-boss-endgame.md)
  *
  * Stats per markdown:
- *  - Solo: 80k HP (50k–200k range), 400k for Void final; +15% per player (markdown scalabilité)
- *  - Dégâts 120–250 (4%–6% de 4500 HP) — télégraphiés, évitables
- *  - Récompense > Nova Blade via seuils damageDealt (à venir)
+ * - Solo: 80k HP (50k–200k range), 400k for Void final; +15% per player (markdown scalabilité)
+ * - Dégâts 120–250 (4%–6% de 4500 HP) — télégraphiés, évitables
+ * - Récompense > Nova Blade via seuils damageDealt (à venir)
  *
  * Kit:
  * 1. Seismic Stomp — circulaire 8 blocs, 2s télégraph
  * 2. Frontal Slam — corridor 12x4, 1s télégraph
  * Phases:
- *  P1 100–65% : rythme lisible (Stomp 10s, Slam 7s)
- *  P2 65–30%  : accelerates (Stomp 7s, Slam 5s, +20% damage) + announcement
- *  P3 <30%    : frenzy (Stomp 5s, Slam 4s, +40% damage, max speed)
+ * P1 100–65% : rythme lisible (Stomp 10s, Slam 7s)
+ * P2 65–30%  : accelerates (Stomp 7s, Slam 5s, +20% damage) + announcement
+ * P3 <30%    : frenzy (Stomp 5s, Slam 4s, +40% damage, max speed)
  */
 
 import { BossBase } from "./base.js";
