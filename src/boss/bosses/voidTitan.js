@@ -22,6 +22,7 @@ import { voidRiftTelegraphFX, voidRiftImpactFX, voidPullTelegraphFX, voidPullVor
 const CV={ gold:"#FFD700", white:"#FFFFFF", gray:"#AAAAAA", dark:"#777777", red:"#FF3B30", pink:"#FF00FF", aqua:"#55FFFF", void:"#7C3AED", lilac:"#A78BFA", voidDark:"#4C1D95", purple:"#9D4EDD" };
 const seg=(str,col,extra={})=>({str, style:{color:col, ...extra}});
 const b=(str,col)=>seg(str,col,{fontWeight:"bold"});
+const ic=(icon,col)=>({icon, style:{color:col}});
 
 export class VoidTitan extends BossBase {
   get name() { return "Void Titan"; }
@@ -177,11 +178,11 @@ export class VoidTitan extends BossBase {
     if(this.phase===1 && hpPct < 0.60){
       this.phase=2;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, [seg("🌌 ",CV.void), b("VOID OVERLOAD",CV.void), seg(" — ",CV.gray), b("Faster",CV.lilac), seg(" ! 🌌",CV.gold)], 2600);
+      this._flying(players, [ic("VoidJump",CV.void), seg(" ",CV.void), b("VOID OVERLOAD",CV.void), seg(" — ",CV.gray), b("Faster",CV.lilac), seg(" ! ",CV.gold), ic("VoidJump",CV.gold)], 2600);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [b("▶ ",CV.void), b("PHASE 2",CV.void), seg(": ",CV.gray), b("Void",CV.void), seg(" fractures — ",CV.white), b("rifts",CV.lilac), seg(" & ",CV.white), b("gravity",CV.voidDark), seg(" accelerate",CV.white), seg(" !",CV.gold)]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("fa-solid fa-caret-right",CV.void), b(" ",CV.void), b("PHASE 2",CV.void), seg(": ",CV.gray), b("Void",CV.void), seg(" fractures — ",CV.white), b("rifts",CV.lilac), seg(" & ",CV.white), b("gravity",CV.voidDark), seg(" accelerate",CV.white), seg(" !",CV.gold)]); }catch(_){}
         try{ this.api.playSound(pid, "entity.wither.spawn", 1, 0.7);}catch(_){}
-        try{ this.api.setClientOption(pid,"middleTextUpper",[b("🌌 ",CV.void), b("VOID OVERLOAD",CV.void)]); }catch(_){}
+        try{ this.api.setClientOption(pid,"middleTextUpper",[ic("VoidJump",CV.void), b(" ",CV.void), b("VOID OVERLOAD",CV.void)]); }catch(_){}
         try{ this.api.setClientOption(pid,"middleTextLower",[b("Gravity",CV.lilac), seg(" intensifies",CV.white), seg(" !",CV.gold)]); }catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 52); }catch(_){}
       }
@@ -189,11 +190,11 @@ export class VoidTitan extends BossBase {
     } else if(this.phase===2 && hpPct < 0.30){
       this.phase=3;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, [seg("💫 ",CV.voidDark), b("SINGULARITY",CV.voidDark), seg(" — ",CV.gray), b("No Escape",CV.red), seg(" ! 💫",CV.gold)], 3000);
+      this._flying(players, [ic("fa-solid fa-star",CV.voidDark), seg(" ",CV.voidDark), b("SINGULARITY",CV.voidDark), seg(" — ",CV.gray), b("No Escape",CV.red), seg(" ! ",CV.gold), ic("fa-solid fa-star",CV.gold)], 3000);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [b("💫 ",CV.voidDark), b("FINAL",CV.voidDark), seg(": ",CV.gray), b("SINGULARITY",CV.voidDark), seg(" — ",CV.gray), seg("all ",CV.white), b("cooldowns",CV.lilac), seg(" shortened",CV.white), seg(" !",CV.gold), seg("  Survive the ",CV.white), b("void",CV.void), seg(" !",CV.gold)]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("fa-solid fa-star",CV.voidDark), b(" ",CV.voidDark), b("FINAL",CV.voidDark), seg(": ",CV.gray), b("SINGULARITY",CV.voidDark), seg(" — ",CV.gray), seg("all ",CV.white), b("cooldowns",CV.lilac), seg(" shortened",CV.white), seg(" !",CV.gold), seg("  Survive the ",CV.white), b("void",CV.void), seg(" !",CV.gold)]); }catch(_){}
         try{ this.api.playSound(pid, "entity.ender_dragon.growl", 1, 0.6);}catch(_){}
-        try{ this.api.setClientOption(pid,"middleTextUpper",[b("💫 ",CV.voidDark), b("SINGULARITY",CV.voidDark)]); }catch(_){}
+        try{ this.api.setClientOption(pid,"middleTextUpper",[ic("fa-solid fa-star",CV.voidDark), b(" ",CV.voidDark), b("SINGULARITY",CV.voidDark)]); }catch(_){}
         try{ this.api.setClientOption(pid,"middleTextLower",[b("THE VOID",CV.voidDark), seg(" CONSUMES",CV.pink), seg(" !",CV.gold)]); }catch(_){}
         try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid,0,0.4,0);}catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 60); }catch(_){}
@@ -211,9 +212,9 @@ export class VoidTitan extends BossBase {
     this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr="";
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
-      try{ this._flying(pid, [b("🌌 ",CV.void), b("Void Titan",CV.void), seg(" awakens",CV.white), seg(" !  ",CV.gold), b("Void",CV.void), seg(" consumes ",CV.white), b("all",CV.lilac), seg(" ! 🌌",CV.gold)], 3000); }catch(_){}
-      try{ this.api.sendMessage(pid, [b("⚔ ",CV.gold), b("BOSS FIGHT",CV.gold), seg(": ",CV.gray), b("Void Titan",CV.void), seg(" warps ",CV.white), b("reality",CV.lilac), seg(" !  Avoid ",CV.white), b("RIFTS",CV.void), seg(" (",CV.gray), b("purple circles",CV.lilac), seg(") — resist ",CV.white), b("PULL",CV.voidDark), seg(" (",CV.gray), b("stay out of center",CV.aqua), seg(") — dodge ",CV.white), b("METEOR",CV.voidDark), seg(" !",CV.gold)]); }catch(_){}
-      try{ this.api.setClientOption(pid,"middleTextUpper",[b("🌌 ",CV.void), b("VOID",CV.void), seg(" FIGHT",CV.white), seg(" !",CV.gold)]); }catch(_){}
+      try{ this._flying(pid, [ic("VoidJump",CV.void), b(" ",CV.void), b("Void Titan",CV.void), seg(" awakens",CV.white), seg(" !  ",CV.gold), b("Void",CV.void), seg(" consumes ",CV.white), b("all",CV.lilac), seg(" ! ",CV.gold), ic("VoidJump",CV.gold)], 3000); }catch(_){}
+      try{ this.api.sendMessage(pid, [ic("Damage",CV.gold), b(" ",CV.gold), b("BOSS FIGHT",CV.gold), seg(": ",CV.gray), b("Void Titan",CV.void), seg(" warps ",CV.white), b("reality",CV.lilac), seg(" !  Avoid ",CV.white), b("RIFTS",CV.void), seg(" (",CV.gray), b("purple circles",CV.lilac), seg(") — resist ",CV.white), b("PULL",CV.voidDark), seg(" (",CV.gray), b("stay out of center",CV.aqua), seg(") — dodge ",CV.white), b("METEOR",CV.voidDark), seg(" !",CV.gold)]); }catch(_){}
+      try{ this.api.setClientOption(pid,"middleTextUpper",[ic("VoidJump",CV.void), b(" ",CV.void), b("VOID",CV.void), seg(" FIGHT",CV.white), seg(" !",CV.gold)]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextLower",[b("Reality",CV.lilac), seg(" bends",CV.white), seg(" !",CV.gold)]); }catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}
       try{ this.api.playSound(pid,"block.portal.ambient",1,0.8);}catch(_){}
@@ -273,7 +274,7 @@ export class VoidTitan extends BossBase {
     if(this.isCasting) return;
     this.isCasting=true; this.castType="rift"; this.castEndTick=this.fight.fightTick + 28; this._pulse=0;
     const players=this.fight.getArenaPlayerIds();
-    this._flying(players, [b("🌀 ",CV.void), b("VOID RIFT",CV.void), seg(" !  Leave ",CV.white), b("purple",CV.lilac), seg(" circles",CV.white), seg(" ! 🌀",CV.gold)], 1400);
+    this._flying(players, [ic("fa-solid fa-arrows-rotate",CV.void), b(" ",CV.void), b("VOID RIFT",CV.void), seg(" !  Leave ",CV.white), b("purple",CV.lilac), seg(" circles",CV.white), seg(" ! ",CV.gold), ic("fa-solid fa-arrows-rotate",CV.gold)], 1400);
     for(const pid of players) try{ this.api.playSound(pid,"block.portal.travel",0.9,0.8);}catch(_){}
     this._rootBoss();
     // telegraph positions: 2 random near players
@@ -292,7 +293,7 @@ export class VoidTitan extends BossBase {
     if(this.isCasting) return;
     this.isCasting=true; this.castType="pull"; this.castEndTick=this.fight.fightTick + 32; this._pulse=0;
     const players=this.fight.getArenaPlayerIds();
-    this._flying(players, [seg("🌪 ",CV.lilac), b("GRAVITY PULL",CV.lilac), seg(" !  Resist the ",CV.white), b("center",CV.aqua), seg(" ! 🌪",CV.gold)], 1600);
+    this._flying(players, [ic("fa-solid fa-cloud-bolt",CV.lilac), seg(" ",CV.lilac), b("GRAVITY PULL",CV.lilac), seg(" !  Resist the ",CV.white), b("center",CV.aqua), seg(" ! ",CV.gold), ic("fa-solid fa-cloud-bolt",CV.gold)], 1600);
     for(const pid of players) try{ this.api.playSound(pid,"entity.wither.spawn",0.7,1.1);}catch(_){}
     this._rootBoss();
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
@@ -305,7 +306,7 @@ export class VoidTitan extends BossBase {
     const tgt=players[Math.floor(Math.random()*Math.max(1,players.length))] || null;
     if(tgt){ try{ const pp=this.api.getPosition(tgt); if(pp) this._meteorPos=[pp[0], this.getBossPos()[1], pp[2]]; }catch(_){} }
     if(!this._meteorPos) this._meteorPos=[...this.getBossPos()];
-    this._flying(players, [seg("☄ ",CV.voidDark), b("VOID METEOR",CV.voidDark), seg(" !  Dodge the ",CV.white), b("impact",CV.red), seg(" ! ☄",CV.gold)], 1500);
+    this._flying(players, [ic("fa-solid fa-fire",CV.voidDark), seg(" ",CV.voidDark), b("VOID METEOR",CV.voidDark), seg(" !  Dodge the ",CV.white), b("impact",CV.red), seg(" ! ",CV.gold), ic("fa-solid fa-fire",CV.gold)], 1500);
     for(const pid of players) try{ this.api.playSound(pid,"entity.ender_dragon.flap",0.8,0.9);}catch(_){}
     this._rootBoss();
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}

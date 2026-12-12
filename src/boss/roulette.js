@@ -20,6 +20,10 @@
 
 import { getBossRewardPool, rewardLowerText, rewardColor } from "./reward.js";
 import { setTimeout as scheduleTimeout } from "../utils/scheduler.js";
+const RC={ gold:"#FFD700", white:"#FFFFFF", gray:"#AAAAAA", red:"#FF3B30" };
+const rseg=(str,col,extra={})=>({str, style:{color:col, ...extra}});
+const rb=(str,col)=>rseg(str,col,{fontWeight:"bold"});
+const ric=(icon,col)=>({icon, style:{color:col}});
 
 // Sons — on tente plusieurs noms Bloxd, fallback silencieux
 const TICK_SOUNDS = [
@@ -233,7 +237,7 @@ function scheduleRouletteTicks(api, playerId, state, onFinished) {
       // Message chat
       try {
         api.sendMessage(playerId, [
-          { str: "🏆 ", style: { color: "#FFD700" } },
+          { icon: "fa-solid fa-trophy", style: { color: "#FFD700" } },
           { str: "Boss defeated", style: { color: "#FFD700", fontWeight: "bold" } },
           { str: " !  You won: ", style: { color: "#FFFFFF" } },
           { str: finalReward.name, style: { color: rewardColor(finalReward), fontWeight: "bold" } },

@@ -61,9 +61,9 @@ export const BOSS_CONFIG = {
     noBossActive: "No boss is active right now.",
     bossEnded: "The boss has left. Next one in 10 min.",
     // Warnings — pour retenir les joueurs
-    bossWarning5Min: "⚠️ Boss incoming in 5 minutes! Stay — rewards await!",
+    bossWarning5Min: "Boss incoming in 5 minutes! Stay — rewards await!",
     bossWarning5MinSub: "BOSS IN 5 MIN — Get ready at spawn!",
-    bossWarning2Min: "🔥 Boss in 2 minutes! Head to spawn now — don't miss it!",
+    bossWarning2Min: "Boss in 2 minutes! Head to spawn now — don't miss it!",
     bossWarning2MinSub: "BOSS IN 2 MIN — Go to Boss Platform!",
     // Mort en arène — popup de retour + guidage
     deathPopup: "You died in the boss arena! Teleport to spawn and be guided to the boss platform?",
