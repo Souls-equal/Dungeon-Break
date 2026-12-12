@@ -642,12 +642,18 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   }
   function handleBlockStand(playerId, x, y, z, blockName) {
     if (!isOnBossPlatform(blockName, x, y, z)) return false;
+    const pidStr = String(playerId);
+    // Re-entry: boss already spawned previously -> do not re-send "Boss spawned"/"Entering arena"
+    if (arenaEntered.has(pidStr)) {
+      try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { logToOwner(e, "arena teleport"); }
+      return true;
+    }
     if (!bossActive) { try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.noBossActive, style: { color: "#aaaaaa" } }]); } catch (_) {} return true; }
     try { api.sendMessage(playerId, [{ str: BOSS_CONFIG.messages.enteringArena, style: { color: BOSS_CONFIG.arrow.color, fontWeight: "bold" } }]); } catch (_) {}
     try { clearBossArrow(playerId); } catch (_) {}
     try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { logToOwner(e, "arena teleport");  }
     // track entered
-    arenaEntered.add(String(playerId));
+    arenaEntered.add(pidStr);
     // Si boss mob pas encore spawn, on le spawn maintenant (lazy)
     try {
       if (bossActive && !fightWon) {
@@ -835,7 +841,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
   }
 
   // expose for worldCode ranks/achievements
-  try { globalThis.__BOSS_SERVICE__ = { markBossDamage, didTakeBossDamage, clearBossDamage, getBossDamaged: () => new Map(bossDamaged), getBossType: () => bossType, isBossActive: () => bossActive }; } catch(_){}
+  try { globalThis.__BOSS_SERVICE__ = { markBossDamage, didTakeBossDamage, clearBossDamage, getBossDamaged: () => new Map(bossDamaged), getBossType: () => bossType, isBossActive: () => bossActive, getBossMobId: () => { try { const f = ensureFight(); return f ? f.getBossMobId() : null; } catch(_) { return null; } }, isPlayerInBossArena }; } catch(_){}
   try { globalThis.markBossDamage = markBossDamage; } catch(_){}
 
   return {

@@ -673,6 +673,18 @@ function onPadStop(playerId, x, y, z, difficulty) {
   handlePadLeave(playerId, difficulty, padKey(x, y, z));
 }
 
+onWorldAttemptDespawnMob = (mobId) => {
+  try {
+    const b = typeof boss === "function" ? boss() : null;
+    if (b && typeof b.getFight === "function") {
+      const f = b.getFight();
+      if (f && typeof f.getBossMobId === "function" && String(f.getBossMobId()) === String(mobId)) {
+        return "preventDespawn";
+      }
+    }
+  } catch(_){}
+};
+
 onBlockStandStart = (playerId, x, y, z, blockName) => {
   try { if (boss() && boss().handleBlockStand(playerId, x, y, z, blockName)) return; } catch(_){}
   onPadStart(playerId, x, y, z, difficultyForPadBlock(blockName));

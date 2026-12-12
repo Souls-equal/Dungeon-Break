@@ -572,18 +572,9 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       return;
     }
 
-    // Empty arena check
-    const n = countPlayersInArena();
-    if (n === 0) {
-      emptyTicks++;
-      if (emptyTicks >= FIGHT_CONFIG.despawnIfEmptyTicks) {
-        despawnBoss("empty arena");
-        try { if (typeof onWipe === "function") onWipe(); } catch (_) {}
-        emptyTicks = 0;
-      }
-    } else {
-      emptyTicks = 0;
-    }
+    // Empty arena check — disabled: boss must not despawn when arena empty (persist until killed).
+    // Keep emptyTicks at 0 so wasEmptyDespawn guard never triggers false victory.
+    emptyTicks = 0;
   }
 
   function getStateFight() {
