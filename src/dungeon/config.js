@@ -250,6 +250,7 @@ export const DIFFICULTIES = [
   { id: "insane", label: "Insane", padBlock: "Purple Concrete", fromLobby: false },
   { id: "nightmare", label: "Nightmare", padBlock: "Gray Concrete", fromLobby: false },
   { id: "hell", label: "Hell", padBlock: "Black Concrete", fromLobby: false },
+  { id: "endless", label: "Endless", padBlock: "White Concrete", fromLobby: false },
 ];
 
 /*
@@ -374,6 +375,7 @@ export const MOB_TUNING = {
   insane: { count: 6, health: 4.5, damage: 3.3, speed: 1.45 },
   nightmare: { count: 7, health: 6.0, damage: 4.2, speed: 1.6 },
   hell: { count: 8, health: 8.0, damage: 5.5, speed: 1.75 },
+  endless: { count: 10, health: 11.0, damage: 7.0, speed: 1.9 },
 };
 
 /** The mob settings of a difficulty: always defined, so nothing reads `undefined`. */
@@ -393,6 +395,7 @@ export const DUNGEON_PRICES = {
   insane: 100000,
   nightmare: 500000,
   hell: 1000000,
+  endless: 1000000,
 };
 export function priceForDifficulty(difficulty) {
   const d = findDifficulty(difficulty);

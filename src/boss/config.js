@@ -31,10 +31,9 @@ export const BOSS_CONFIG = {
     center: [67.25, 35.5, -172.75],
   },
 
-  // Timer aléatoire après le join du premier joueur dans un lobby non vide.
-  // 10–30 min = 12000–36000 ticks.
+  // Timer fixe 10 min exactement (demande 2026-12-11) — plus de 10–30 aléatoire
   spawnMinTicks: 10 * 60 * 20,
-  spawnMaxTicks: 30 * 60 * 20,
+  spawnMaxTicks: 10 * 60 * 20,
 
   // Combien de temps l'arène reste ouverte / annoncée avant de se refermer
   // (pour la base on laisse 10 min, après quoi on reschedule un nouveau boss).
@@ -60,7 +59,7 @@ export const BOSS_CONFIG = {
     needToBeAtSpawn: "Go to spawn first, then step on the boss platform.",
     enteringArena: "Entering boss arena...",
     noBossActive: "No boss is active right now.",
-    bossEnded: "The boss has left. Next one in 10-30 min.",
+    bossEnded: "The boss has left. Next one in 10 min.",
     // Warnings — pour retenir les joueurs
     bossWarning5Min: "⚠️ Boss incoming in 5 minutes! Stay — rewards await!",
     bossWarning5MinSub: "BOSS IN 5 MIN — Get ready at spawn!",

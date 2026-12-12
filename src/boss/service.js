@@ -2,7 +2,7 @@
  * Boss — service multi-joueur (timer + arène + fight + roulette)
  *
  * Responsabilités :
- *  - timer aléatoire 10–30 min après le premier join
+ *  - timer fixe 10 min après le premier join (demande 2026-12-11)
  *  - annonce + popup conditionnelle (donjon vs spawn)
  *  - réponse popup (addUiRequestPopup / onUiRequestResponded)
  *  - flèche vers plateforme [10,18,-128] Bowling Alley Floor

@@ -52,7 +52,10 @@ test("a level's key weights lean rarer as the level gets harder", () => {
     previous = chance;
   }
   assert.ok(Math.abs(diamond(VERY_EASY) - 0.01) < 1e-9, "a Very Easy chest does not give a Diamond Key 1% of the time");
-  assert.ok(Math.abs(diamond(HELL) - 0.28) < 1e-9, "a Hell chest does not give a Diamond Key 28% of the time");
+  const ENDLESS = findDifficulty("endless");
+  assert.ok(Math.abs(diamond(ENDLESS) - 0.28) < 1e-9, "a Endless chest does not give a Diamond Key 28% of the time");
+  // Hell is now 87.5% of the way to max
+  assert.ok(Math.abs(diamond(HELL) - 0.24625) < 1e-9, "a Hell chest does not give a Diamond Key 24.625% of the time");
 });
 
 test("every key stays possible at every level", () => {
