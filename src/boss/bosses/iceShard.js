@@ -34,12 +34,12 @@ export class IceShard extends BossBase {
   constructor(opts) {
     super(opts);
     this.phase = 1;
-    this.nextDashTick = 160;
-    this.nextIceballTick = 100;
-    this.nextSmashTick = 220;
-    this.dashCooldown = 240;
-    this.iceballCooldown = 160;
-    this.smashCooldown = 360;
+    this.nextDashTick = 80;
+    this.nextIceballTick = 50;
+    this.nextSmashTick = 110;
+    this.dashCooldown = 120;
+    this.iceballCooldown = 80;
+    this.smashCooldown = 180;
     this.isCasting = false;
     this.castEndTick = 0;
     this.castType = null;
@@ -166,6 +166,22 @@ export class IceShard extends BossBase {
     this._ensureCombatSpeed();
   }
 
+  _applyRandomSlowness(){
+    try{
+      const players=this.fight.getArenaPlayerIds()||[];
+      if(players.length===0) return;
+      // 25% chance per call to slow 1-2 random players 6s
+      if(Math.random() < 0.25){
+        const count = players.length===1 ? 1 : (Math.random()<0.5?1:2);
+        const shuffled=[...players].sort(()=>Math.random()-0.5);
+        for(let i=0;i<count;i++){
+          const pid=shuffled[i];
+          try{ if(typeof this.api.applyEffect==="function") this.api.applyEffect(pid, "Slowness", 6000, {}); }catch(_){}
+        }
+      }
+    }catch(_){}
+  }
+
   // ── HP bar ───────────────────────────────────────────────────
   _buildBar(hpPct, hpCur, hpMax) {
     const pct=Math.max(0,Math.min(1,hpPct??1)); const barLen=20; const filled=Math.round(pct*barLen); const empty=barLen-filled; const bar="█".repeat(filled)+"░".repeat(empty); const pctStr=`${Math.round(pct*100)}%`;
@@ -241,9 +257,9 @@ export class IceShard extends BossBase {
   // ── Spawn / Tick ─────────────────────────────────────────────
   onSpawn(mobId){
     super.onSpawn(mobId);
-    this.nextDashTick=this.fight.fightTick + 160;
-    this.nextIceballTick=this.fight.fightTick + 100;
-    this.nextSmashTick=this.fight.fightTick + 220;
+    this.nextDashTick=this.fight.fightTick + 80;
+    this.nextIceballTick=this.fight.fightTick + 50;
+    this.nextSmashTick=this.fight.fightTick + 110;
     this._lastTarget=null; this._nextMoveTick=this.fight.fightTick + 10;
     this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr=""; this.activeMeshIds=[];
     this._pulse=0; this._dashDir=null; this._dashTargetId=null; this._iceballPos=null; this._smashPos=null;
@@ -286,9 +302,9 @@ export class IceShard extends BossBase {
       } else return;
     }
     this._updateMovement();
-    const dashCd = this.phase===3?180 : this.phase===2?200 : this.dashCooldown;
-    const ballCd = this.phase===3?120 : this.phase===2?140 : this.iceballCooldown;
-    const smashCd= this.phase===3?280 : this.phase===2?320 : this.smashCooldown;
+    const dashCd = this.phase===3?90 : this.phase===2?100 : this.dashCooldown;
+    const ballCd = this.phase===3?60 : this.phase===2?70 : this.iceballCooldown;
+    const smashCd= this.phase===3?140 : this.phase===2?160 : this.smashCooldown;
     if(t >= this.nextDashTick){ this.startDash(); this.nextDashTick = t + dashCd + (Math.random()*40|0); return; }
     if(t >= this.nextIceballTick){ this.startIceball(); this.nextIceballTick = t + ballCd + (Math.random()*30|0); return; }
     if(t >= this.nextSmashTick){ this.startSmash(); this.nextSmashTick = t + smashCd + (Math.random()*30|0); return; }
@@ -321,7 +337,7 @@ export class IceShard extends BossBase {
     try{ dir=this._faceTarget(targetPos); }catch(_){}
     if(!dir){ const dx=targetPos[0]-bossPos[0], dz=targetPos[2]-bossPos[2]; const len=Math.hypot(dx,dz)||1; dir=[dx/len,0,dz/len]; }
     this._dashDir=dir;
-    this._iceballPos=[bossPos[0]+dir[0]*12, bossPos[1], bossPos[2]+dir[2]*12];
+    this._iceballPos=[bossPos[0]+dir[0]*18, bossPos[1], bossPos[2]+dir[2]*18];
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-snowflake",CI.ice2), b(" ",CI.ice2), b("ICE DASH",CI.ice2), seg(" ! ",CI.pale), ic("fa-solid fa-snowflake",CI.pale)], 1400);
     for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.ice2), b(" ",CI.ice2), b("DASH",CI.ice2), seg(": ",CI.gray), b("Blue trail",CI.blue), seg(" incoming — ",CI.white), b("sidestep",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
@@ -380,7 +396,7 @@ export class IceShard extends BossBase {
     if(this.castType==="dash"){
       const bossPos=this.getBossPos();
       const dir=this._dashDir || [0,0,1];
-      const endPos=this._iceballPos || [bossPos[0]+dir[0]*18, bossPos[1], bossPos[2]+dir[2]*18];
+      const endPos=this._iceballPos || [bossPos[0]+dir[0]*26, bossPos[1], bossPos[2]+dir[2]*26];
       // dash trail + impact
       try{ iceDashImpactFX(this.api, endPos); }catch(_){}
       // teleport boss forward for visual dash (or apply impulse)
@@ -392,10 +408,10 @@ export class IceShard extends BossBase {
           const pp=this.api.getPosition(pid); if(!pp) continue;
           const vx=pp[0]-bossPos[0], vz=pp[2]-bossPos[2];
           const dot=vx*dir[0]+vz*dir[2];
-          if(dot < -1 || dot > 20) continue;
+          if(dot < -1 || dot > 28) continue;
           const perpX=-dir[2], perpZ=dir[0];
           const lat=Math.abs(vx*perpX+vz*perpZ);
-          if(lat > 1.6) continue;
+          if(lat > 2.8) continue;
           this.dealDamageTo(pid, dmg);
           // slow 30% 2s via speedMultiplier client option
           try{
@@ -404,6 +420,7 @@ export class IceShard extends BossBase {
               scheduleTimeout(()=>{ try{ this.api.setClientOption(pid, "speedMultiplier", 1.0); }catch(_){} }, 40);
             }
           }catch(_){}
+          try{ if(typeof this.api.applyEffect==="function" && Math.random()<0.35) this.api.applyEffect(pid, "Slowness", 6000, {}); }catch(_){}
           try{ this._flying(pid, `-${dmg} SLOW`, "#38BDF8", 700); }catch(_){}
           try{ this.api.playSound(pid, "block.glass.break", 0.9, 0.9); }catch(_){}
         }catch(_){}
@@ -425,7 +442,7 @@ export class IceShard extends BossBase {
         try{
           const pp=this.api.getPosition(pid); if(!pp) continue;
           const dx=pp[0]-impactPos[0], dz=pp[2]-impactPos[2];
-          if(dx*dx+dz*dz > 2.4*2.4) continue;
+          if(dx*dx+dz*dz > 4.0*4.0) continue;
           this.dealDamageTo(pid, dmg);
           // freeze 5s: heavy slow + flying message
           try{
@@ -435,6 +452,7 @@ export class IceShard extends BossBase {
               scheduleTimeout(()=>{ try{ this.api.setClientOption(pid, "speedMultiplier", 1.0); this.api.setClientOption(pid, "middleTextLower", []);}catch(_){} }, 100);
             }
           }catch(_){}
+          try{ if(typeof this.api.applyEffect==="function" && Math.random()<0.4) this.api.applyEffect(pid, "Slowness", 6000, {}); }catch(_){}
           try{ this.api.playSound(pid, "block.glass.break", 1, 0.7); }catch(_){}
         }catch(_){}
       }
@@ -450,13 +468,13 @@ export class IceShard extends BossBase {
           const pp=this.api.getPosition(pid); if(!pp) continue;
           const dx=pp[0]-center[0], dz=pp[2]-center[2];
           const dist=Math.hypot(dx,dz);
-          if(dist > 6) continue;
-          const dmg = dist <= 3 ? (this.phase===3?300 : this.phase===2?270 : 250) : (this.phase===3?150 : this.phase===2?135 : 120);
+          if(dist > 9) continue;
+          const dmg = dist <= 4.5 ? (this.phase===3?300 : this.phase===2?270 : 250) : (this.phase===3?150 : this.phase===2?135 : 120);
           this.dealDamageTo(pid, dmg);
           try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid, dx*0.08, 0.45, dz*0.08); }catch(_){}
           try{ this._flying(pid, `-${dmg}`, "#E0F2FE", 700); }catch(_){}
           // frozen ground visual lingering 4s via extra particles
-          if(dist <= 4){
+          if(dist <= 6){
             try{ iceSmashTelegraphFX(this.api, [pp[0], this.getBossPos()[1]+0.1, pp[2]]); }catch(_){}
           }
         }catch(_){}
