@@ -33,11 +33,11 @@ export class VoidTitan extends BossBase {
   constructor(opts) {
     super(opts);
     this.phase = 1;
-    this.nextRiftTick = 140;
-    this.nextPullTick = 220;
+    this.nextRiftTick = 35;
+    this.nextPullTick = 55;
     this.nextMeteorTick = 300;
-    this.riftCooldown = 200;
-    this.pullCooldown = 300;
+    this.riftCooldown = 50;
+    this.pullCooldown = 75;
     this.meteorCooldown = 400;
     this.isCasting = false;
     this.castEndTick = 0;
@@ -117,7 +117,7 @@ export class VoidTitan extends BossBase {
 
   _updateMovement() {
     if (!this.mobId) return;
-    if (this.isCasting) return;
+    if (this.isCasting && this.castType!=="rift" && this.castType!=="pull") return;
     const t=this.fight.fightTick;
     if (t < this._nextMoveTick) return;
     this._nextMoveTick = t + 8;
@@ -207,8 +207,8 @@ export class VoidTitan extends BossBase {
 
   onSpawn(mobId){
     super.onSpawn(mobId);
-    this.nextRiftTick=this.fight.fightTick + 140;
-    this.nextPullTick=this.fight.fightTick + 220;
+    this.nextRiftTick=this.fight.fightTick + 35;
+    this.nextPullTick=this.fight.fightTick + 55;
     this.nextMeteorTick=this.fight.fightTick + 300;
     this._lastTarget=null; this._nextMoveTick=this.fight.fightTick + 10;
     this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr="";
@@ -248,11 +248,15 @@ export class VoidTitan extends BossBase {
         this.executeCast();
         this.isCasting=false; this.castType=null; this._pulse=0;
         this._releaseBoss();
-      } else return;
+      } else {
+        // Keep moving during rift/pull zone attacks
+        if(this.castType==="rift" || this.castType==="pull"){ try{ this._updateMovement(); }catch(_){} }
+        return;
+      }
     }
     this._updateMovement();
-    const riftCd = this.phase===3?140 : this.phase===2?170 : this.riftCooldown;
-    const pullCd = this.phase===3?220 : this.phase===2?260 : this.pullCooldown;
+    const riftCd = this.phase===3?35 : this.phase===2?42 : this.riftCooldown;
+    const pullCd = this.phase===3?55 : this.phase===2?65 : this.pullCooldown;
     const meteorCd= this.phase===3?300 : this.phase===2?350 : this.meteorCooldown;
     if(t >= this.nextRiftTick){ this.startRift(); this.nextRiftTick = t + riftCd + (Math.random()*40|0); return; }
     if(t >= this.nextPullTick){ this.startPull(); this.nextPullTick = t + pullCd + (Math.random()*30|0); return; }
@@ -278,7 +282,8 @@ export class VoidTitan extends BossBase {
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-arrows-rotate",CV.void), b(" ",CV.void), b("VOID RIFT",CV.void), seg(" !  Leave ",CV.white), b("purple",CV.lilac), seg(" circles",CV.white), seg(" ! ",CV.gold), ic("fa-solid fa-arrows-rotate",CV.gold)], 1400);
     for(const pid of players) try{ this.api.playSound(pid,"block.portal.travel",0.9,0.8);}catch(_){}
-    this._rootBoss();
+    // Zone attack: do not root — keep moving while casting
+    try{ this._ensureCombatSpeed(); }catch(_){}
     // telegraph positions: 2 random near players
     this._riftPositions = [];
     for(const pid of players.slice(0,2)){
@@ -297,7 +302,8 @@ export class VoidTitan extends BossBase {
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-cloud-bolt",CV.lilac), seg(" ",CV.lilac), b("GRAVITY PULL",CV.lilac), seg(" !  Resist the ",CV.white), b("center",CV.aqua), seg(" ! ",CV.gold), ic("fa-solid fa-cloud-bolt",CV.gold)], 1600);
     for(const pid of players) try{ this.api.playSound(pid,"entity.wither.spawn",0.7,1.1);}catch(_){}
-    this._rootBoss();
+    // Zone attack: do not root — keep moving while casting
+    try{ this._ensureCombatSpeed(); }catch(_){}
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
     try{ const center=BOSS_CONFIG.arena.center || this.getBossPos(); const ids=spawnVoidPullTelegraph(this.api, center); if(ids&&ids.length) this.activeMeshIds.push(...ids); voidPullTelegraphFX(this.api, center); voidPullVortexFX(this.api, center); }catch(_){}
   }
