@@ -6,9 +6,35 @@
  */
 
 import { PASS_CATEGORY, PASS_DB_KEY, PASS_MAX_TIER, PASS_XP_PER_TIER, PASS_TIERS, tierRequirement } from "./config.js";
+import { BOSS_CONFIG } from "../boss/config.js";
 import { track } from "../utils/analytics.js";
 
 const cache = new Map(); // pid -> {xp:number, claimed:number[]}  claimed = list of tier numbers
+
+function isInBossArena(api, playerId) {
+  try {
+    if (typeof globalThis !== "undefined" && globalThis.__isInBossFight && typeof globalThis.__isInBossFight === "function") {
+      try { if (globalThis.__isInBossFight(playerId)) return true; } catch(_){}
+    }
+  } catch(_){}
+  try {
+    const p = api && typeof api.getPosition === "function" ? api.getPosition(playerId) : null;
+    if (p && p.length >= 3) {
+      const c = BOSS_CONFIG.arena.center || BOSS_CONFIG.arena.insidePos;
+      const dx = p[0]-c[0], dy=p[1]-c[1], dz=p[2]-c[2];
+      const r = BOSS_CONFIG.arena.radius ?? 50;
+      if (dx*dx+dy*dy+dz*dz <= r*r + 25) return true;
+    }
+  } catch(_){}
+  return false;
+}
+function hidePassForBoss(api, playerId) {
+  for (let t=1; t<=PASS_MAX_TIER; t++) {
+    try { if (typeof api.resetShopItemForPlayer === "function") api.resetShopItemForPlayer(playerId, PASS_CATEGORY, `Pass T${t} Reward`); } catch(_){}
+    try { if (typeof api.resetShopItemForPlayer === "function") api.resetShopItemForPlayer(playerId, PASS_CATEGORY, `Pass T${t} Info`); } catch(_){}
+  }
+  try { if (typeof api.configureShopCategoryForPlayer === "function") api.configureShopCategoryForPlayer(playerId, PASS_CATEGORY, { customTitle: "Pass", redDot: false }); } catch(_){}
+}
 
 function pidKey(pid) { return String(pid); }
 
@@ -168,6 +194,7 @@ export function tryClaimTier(api, playerId, tier) {
 // Build shop tiles for this player
 export function refreshPassShop(api, playerId) {
   if (!api || typeof api.createShopItemForPlayer !== "function") return;
+  if (isInBossArena(api, playerId)) { hidePassForBoss(api, playerId); return; }
   const state = loadPassState(api, playerId);
   const xp = state.xp|0;
   // category header
@@ -251,6 +278,11 @@ export function refreshPassShop(api, playerId) {
 }
 
 export function onPassBought(api, playerId, itemKey) {
+  if (isInBossArena(api, playerId)) {
+    try { hidePassForBoss(api, playerId); } catch(_){}
+    try { if (typeof api.sendMessage === "function") api.sendMessage(playerId, [{ str: "Pass disabled during boss fight", style: { color: "#FF5555" } }]); } catch(_){}
+    return true;
+  }
   // itemKey like "Pass T3 Reward" — extract tier
   const m = String(itemKey||"").match(/^Pass T(\d+) Reward$/);
   if (!m) return false; // not our reward tile (info tiles are not buyable)

@@ -17,6 +17,21 @@ import { createBossFight } from "./fight.js";
 import { startRoulette, cancelAllRoulettes, cancelRouletteFor } from "./roulette.js";
 import { BOSS_REGISTRY, getBossEntry, getFirstBoss, getEnabledBosses } from "./bosses/registry.js";
 
+// Boss arena shop hiding helpers — use worldCode globals if available, else fallback direct reset
+function bossHideShopsFor(api, playerId) {
+  try { if (typeof globalThis !== "undefined" && typeof globalThis.__hideBossShopsForPlayer === "function") { globalThis.__hideBossShopsForPlayer(playerId); return; } } catch(_){}
+  try {
+    const BLESS_CAT="Blessings", PASS_CAT="Pass";
+    for (const k of ["Roll a Blessing","Stats","Reroll","Choice 1","Choice 2","Choice 3"]) try{ api.resetShopItemForPlayer(playerId, BLESS_CAT, k);}catch(_){}
+    for (let t=1;t<=20;t++){ try{ api.resetShopItemForPlayer(playerId, PASS_CAT, `Pass T${t} Reward`);}catch(_){} try{ api.resetShopItemForPlayer(playerId, PASS_CAT, `Pass T${t} Info`);}catch(_){} }
+  } catch(_){}
+}
+function bossRestoreShopsFor(api, playerId) {
+  try { if (typeof globalThis !== "undefined" && typeof globalThis.__restoreBossShopsForPlayer === "function") { globalThis.__restoreBossShopsForPlayer(playerId); return; } } catch(_){}
+  // fallback: try refresh via globals — worldCode will handle
+  try { if (typeof globalThis !== "undefined" && typeof globalThis.__isInBossFight === "function" && globalThis.__isInBossFight(playerId)) return; } catch(_){}
+}
+
 
 
 export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnPosition }) {
@@ -250,6 +265,8 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     } catch(_){}
     // Retire de l'arène pour ne plus être re-considéré comme dedans après TP spawn
     try { arenaEntered.delete(pidStr); } catch(_){}
+    // Restore Blessing/Pass categories — player left boss fight (death)
+    try { bossRestoreShopsFor(api, playerId); } catch(_){}
   }
 
   function sendDeathPopup(playerId) {
@@ -388,7 +405,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     try { if (fight) fight.despawnBoss(reason); } catch (_) {}
     try { cancelAllRoulettes(api); } catch (_) {}
     arenaEntered.clear();
-    // Nettoie la Top bar pour tous (évite fantôme si boss despawn sans mort) — both "" and [] forms
+    // Nettoie la Top bar pour tous (évite fantôme si boss despawn sans mort) — both "" and [] forms + restore shops
     try {
       const ids = typeof api.getPlayerIds === "function" ? api.getPlayerIds() : [];
       for (const pid of ids) {
@@ -399,6 +416,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
         try { api.setClientOption(pid, "middleTextLower", []); } catch(_){}
         try { api.setClientOption(pid, "middleTextLower", ""); } catch(_){}
         try { if (fight && typeof fight.clearTopFor === "function") fight.clearTopFor(pid); } catch(_){}
+        try { bossRestoreShopsFor(api, pid); } catch(_){}
       }
     } catch(_){}
     try {
@@ -613,6 +631,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     // clear arrows déjà fait à l'entrée, mais au cas où
     try { clearBossArrow(playerId); } catch (_) {}
     arenaEntered.delete(String(playerId));
+    // Restore Blessing/Pass after leaving boss arena (victory TP)
+    try { bossRestoreShopsFor(api, playerId); } catch(_){}
+    try { scheduleTimeout(()=>{ try{ bossRestoreShopsFor(api, playerId); }catch(_){} }, 2); }catch(_){}
     // dernier filet: nettoie Top après TP (schedule 1 tick pour que le client ait bien changé de dimension) — both forms
     try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextTop", ""); }catch(_){} try{ api.setClientOption(playerId, "middleTextUpper", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextUpper", ""); }catch(_){} try{ api.setClientOption(playerId, "middleTextLower", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextLower", ""); }catch(_){} },1); } catch(_){}
     try { scheduleTimeout(()=>{ try{ api.setClientOption(playerId, "middleTextTop", []); }catch(_){} try{ api.setClientOption(playerId, "middleTextTop", ""); }catch(_){} },2); } catch(_){}
@@ -657,6 +678,7 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     if (playerArrow.has(pidStr)) playerArrow.delete(pidStr);
     arenaEntered.delete(pidStr);
     try { cancelRouletteFor(api, playerId); } catch (_) {}
+    try { bossRestoreShopsFor(api, playerId); } catch(_){}
   }
   function handleUiResponse(playerId, uiRequestId, response) {
     const pidStr = String(playerId);
@@ -686,6 +708,9 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
     try { clearBossArrow(playerId); } catch (_) {}
     try { const dest = BOSS_CONFIG.arena.playerSpawn || BOSS_CONFIG.arena.insidePos; api.setPosition(playerId, dest); } catch (e) { logToOwner(e, "arena teleport");  }
     arenaEntered.add(pidStr);
+    // Hide Blessing/Pass shop categories during boss fight
+    try { bossHideShopsFor(api, playerId); } catch(_){}
+    try { scheduleTimeout(()=>{ try{ bossHideShopsFor(api, playerId); }catch(_){} }, 3); } catch(_){}
     // Si boss mob pas encore spawn, on le spawn maintenant (lazy)
     try {
       if (bossActive && !fightWon) {
