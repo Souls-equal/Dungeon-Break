@@ -364,12 +364,13 @@ export class VoidTitan extends BossBase {
   }
 
   dealDamageTo(playerId, amount){
+    const scaled = this.scaledDamage ? this.scaledDamage(amount) : amount;
     try { if (typeof globalThis.markBossDamage === "function") globalThis.markBossDamage(playerId); } catch(_){}
     try { if (globalThis.__BOSS_SERVICE__ && typeof globalThis.__BOSS_SERVICE__.markBossDamage === "function") globalThis.__BOSS_SERVICE__.markBossDamage(playerId); } catch(_){}
     try{
-      if(typeof this.api.applyHealthChange==="function") this.api.applyHealthChange(playerId, -amount, this.mobId, true);
-      else if(typeof this.api.setHealth==="function" && typeof this.api.getHealth==="function"){ const cur=this.api.getHealth(playerId); if(Number.isFinite(cur)) this.api.setHealth(playerId, Math.max(0, cur-amount)); }
-      else if(typeof this.api.applyDamage==="function") this.api.applyDamage(playerId, amount);
+      if(typeof this.api.applyHealthChange==="function") this.api.applyHealthChange(playerId, -scaled, this.mobId, true);
+      else if(typeof this.api.setHealth==="function" && typeof this.api.getHealth==="function"){ const cur=this.api.getHealth(playerId); if(Number.isFinite(cur)) this.api.setHealth(playerId, Math.max(0, cur-scaled)); }
+      else if(typeof this.api.applyDamage==="function") this.api.applyDamage(playerId, scaled);
     }catch(_){}
   }
 

@@ -88,6 +88,14 @@ export const BOSS_CONFIG = {
     baseSpeed: 0.9,
   },
 
+  // Scaling dynamique: 1/3 vie de base + buff par joueur selon puissance (health/damage)
+  // Aggressive: 1 joueur fort -> cap, 1 faible -> min
+  scaling: {
+    baseFraction: 1 / 3, // tous les bosses commencent à 1/3
+    health: { minMult: 2, maxMult: 14 }, // perPlayerHealth * mult (2x faible -> 14x très fort)
+    damage: { baseAdd: 0.015, powerAdd: 0.015 }, // par joueur: +1.5% + power*1.5% (faible 1.5%, fort 3%)
+  },
+
   // Roulette — timings ticks (20/s)
   roulette: {
     animTicks: 70,

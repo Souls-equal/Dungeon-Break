@@ -656,11 +656,15 @@ export function createBossService({ api, isInDungeon, teleportToSpawn, getSpawnP
           // petit délai pour que les joueurs chargent l'arène
           scheduleTimeout(() => { try { f.spawnBossMob(); } catch (_) {} }, 10);
         } else {
-          // Boss déjà en cours: forcer ré-affichage barre de vie pour ce nouvel entrant (retour après mort)
+          // Boss déjà en cours: scaling live buff selon puissance + refresh bar
+          try {
+            if (typeof f.handlePlayerEnterArena === "function") {
+              scheduleTimeout(() => { try { f.handlePlayerEnterArena(playerId); } catch(_){} }, 5);
+            }
+          } catch(_){}
           try {
             const ab = f.getActiveBoss ? f.getActiveBoss() : null;
             if (ab && typeof ab.forceBarRefresh === "function") ab.forceBarRefresh();
-            // déclenche un update dès que possible (après TP 1-2 ticks)
             scheduleTimeout(() => { try { const ab2 = f.getActiveBoss ? f.getActiveBoss() : null; if (ab2 && ab2._updateHealthBar) ab2._updateHealthBar(); } catch(_){} }, 3);
           } catch(_){}
         }

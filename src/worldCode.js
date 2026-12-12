@@ -1444,6 +1444,20 @@ function armorDefenseReductionOf(playerId) {
   const v = armorTempDefense(playerId); if (Number.isFinite(v) && v>0) return v;
   return 0;
 }
+// expose for boss scaling (health/damage power)
+try {
+  globalThis.__BLESSING_CACHE = blessingDamageCache;
+  globalThis.__BLESSING_DAMAGE_MULT = (pid) => { try { return dealingMultiplierOf(pid); } catch(_){ return 1; } };
+  globalThis.__BLESSING_MAX_HEALTH = (pid) => {
+    try {
+      const key = accountKeyOf(pid);
+      const opts = effects.optionsFrom(blessings().permanentOf(key), blessings().runOf(key), effects.BASE_CLIENT_OPTIONS);
+      if (Number.isFinite(opts.maxHealth)) return opts.maxHealth;
+    } catch(_){}
+    try { if (typeof api.getMaxHealth === "function") { const v = api.getMaxHealth(pid); if (Number.isFinite(v)) return v; } } catch(_){}
+    return 100;
+  };
+} catch(_){}
 
 function applyBlessingOptions(playerId, base = {}) {
   const key = accountKeyOf(playerId);
