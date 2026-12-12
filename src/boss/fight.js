@@ -1,7 +1,7 @@
 /**
  * Boss — fight basique (spawn mob + HP + mort)
  *
- * Pour V1: un seul mob tanky à insidePos, pas de phases.
+ * For V1: single tanky mob at insidePos, no phases.
  * - spawn via api.attemptSpawnMob
  * - HP scaling via setMobSetting 1 tick après (queue comme dungeon loader)
  * - mort détectée via onMobKilled hook (worldCode) OU via tick poll
@@ -200,7 +200,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     } catch (_) { return []; }
   }
 
-  // ── Boss instance (premier boss: Golem Gardien)
+  // ── Boss instance (premier boss: Golem Guardian)
   let activeBoss = null; // instance de BossBase
   let activeBossId = "golemGuardian";
 

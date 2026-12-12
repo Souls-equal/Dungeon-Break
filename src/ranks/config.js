@@ -125,7 +125,7 @@ export const RANKS = [
     color: "#FF6B00",
     sort: 70,
     unlock: { type: "bossKills", count: 1 },
-    description: "Vaincre 1 boss",
+    description: "Defeat 1 boss",
   },
   {
     id: "boss_hunter",
@@ -134,7 +134,7 @@ export const RANKS = [
     color: "#E74C3C",
     sort: 71,
     unlock: { type: "bossKills", count: 5 },
-    description: "Vaincre 5 boss",
+    description: "Defeat 5 bosses",
   },
   {
     id: "titan_slayer",
@@ -143,7 +143,7 @@ export const RANKS = [
     color: "#9B59B6",
     sort: 72,
     unlock: { type: "bossKills", count: 10 },
-    description: "Vaincre 10 boss",
+    description: "Defeat 10 bosses",
   },
   {
     id: "god_slayer",
@@ -152,7 +152,7 @@ export const RANKS = [
     color: "#FFD700",
     sort: 73,
     unlock: { type: "bossKills", count: 25 },
-    description: "Vaincre 25 boss",
+    description: "Defeat 25 bosses",
   },
 
   // Sans prendre de dégâts (flawless)
@@ -163,7 +163,7 @@ export const RANKS = [
     color: "#FFFFFF",
     sort: 80,
     unlock: { type: "bossFlawless", count: 1 },
-    description: "Vaincre un boss sans prendre de dégâts",
+    description: "Defeat a boss without taking damage",
   },
   {
     id: "untouchable",
@@ -172,7 +172,7 @@ export const RANKS = [
     color: "#00FFFF",
     sort: 81,
     unlock: { type: "bossFlawless", count: 5 },
-    description: "Vaincre 5 boss sans prendre de dégâts",
+    description: "Defeat 5 bosses without taking damage",
   },
   {
     id: "perfect_dodger",
@@ -181,7 +181,7 @@ export const RANKS = [
     color: "#7DD3FC",
     sort: 82,
     unlock: { type: "bossFlawless", count: 10 },
-    description: "Vaincre 10 boss sans prendre de dégâts",
+    description: "Defeat 10 bosses without taking damage",
   },
 
   // Raid 5+ joueurs
@@ -192,7 +192,7 @@ export const RANKS = [
     color: "#2ECC71",
     sort: 83,
     unlock: { type: "bossMass", count: 1 },
-    description: "Vaincre un boss à 5+ joueurs en même temps",
+    description: "Defeat a boss with 5+ players together",
   },
   {
     id: "legion",
@@ -201,7 +201,7 @@ export const RANKS = [
     color: "#00FF88",
     sort: 84,
     unlock: { type: "bossMass", count: 5 },
-    description: "Vaincre 5 boss à 5+ joueurs",
+    description: "Defeat 5 bosses with 5+ players",
   },
 
   // Par type de boss
@@ -212,7 +212,7 @@ export const RANKS = [
     color: "#8B7355",
     sort: 85,
     unlock: { type: "bossTypeKills", bossId: "golemGuardian", count: 5 },
-    description: "Vaincre le Gardien Golem 5 fois",
+    description: "Defeat the Golem Guardian 5 times",
   },
   {
     id: "frost_bane",
@@ -221,7 +221,7 @@ export const RANKS = [
     color: "#7DD3FC",
     sort: 86,
     unlock: { type: "bossTypeKills", bossId: "iceShard", count: 5 },
-    description: "Vaincre l'Éclat Glacial 5 fois",
+    description: "Defeat the Ice Shard 5 times",
   },
 
   // Collection — tous les types
@@ -232,7 +232,7 @@ export const RANKS = [
     color: "#FF00FF",
     sort: 87,
     unlock: { type: "bossAllTypes", count: 2 },
-    description: "Vaincre tous les types de boss (2+)",
+    description: "Defeat all boss types (2+)",
   },
 ];
 

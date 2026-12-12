@@ -11,8 +11,8 @@
  * 2. Frontal Slam — corridor 12x4, 1s télégraph
  * Phases:
  *  P1 100–65% : rythme lisible (Stomp 10s, Slam 7s)
- *  P2 65–30%  : s'accélère (Stomp 7s, Slam 5s, +20% dégâts) + annonce
- *  P3 <30%    : frénésie (Stomp 5s, Slam 4s, +40% dégâts, vitesse max)
+ *  P2 65–30%  : accelerates (Stomp 7s, Slam 5s, +20% damage) + announcement
+ *  P3 <30%    : frenzy (Stomp 5s, Slam 4s, +40% damage, max speed)
  */
 
 import { BossBase } from "./base.js";
@@ -152,7 +152,7 @@ export class GolemGuardian extends BossBase {
           if (tp) ok = this._safeSetAi("runningToPosition", { pos: tp }, {});
         } catch(_){}
       }
-      // fallback ultime : marche vers le joueur même si chasing échoue
+      // ultimate fallback: walk toward player even if chasing fails
       if (!ok) {
         try {
           const tp = this.api.getPosition(target);
@@ -195,7 +195,7 @@ export class GolemGuardian extends BossBase {
 
   _updateHealthBar() {
     const t = this.fight.fightTick;
-    // Récupère joueurs d'abord pour détecter un nouvel entrant même si throttle
+    // Fetch players first to detect newcomer even if throttled
     let earlyPlayers = [];
     let earlyPlayersKey = "";
     try {
@@ -236,7 +236,7 @@ export class GolemGuardian extends BossBase {
       } catch(_){}
     }
     if (hpPct === null || !Number.isFinite(hpPct)) {
-      // Toujours log pour debug — si on arrive ici la barre ne s'affichera jamais
+      // Always log for debug — if we reach here bar will never show
 
       return;
     }
@@ -271,7 +271,7 @@ export class GolemGuardian extends BossBase {
       } catch(_){}
       // Fallback Upper si Top non supporté par cette version du jeu — garantit visibilité
       // On envoie aussi en Upper mais plus discret (sans spam) — si Top marche on aura double barre, sinon au moins Upper
-      // Pour éviter double affichage, on ne met Upper que si le joueur n'a pas déjà un message critique (roulette non active)
+      // To avoid double display, only set Upper if player doesn't already have a critical message (roulette inactive)
       // Ici on envoie quand même Upper comme fallback silencieux la première seconde
       if (t < this._nextBarTick + 2) {
         try {
@@ -495,7 +495,7 @@ export class GolemGuardian extends BossBase {
     return BOSS_CONFIG.arena.bossSpawn;
   }
 
-  // ── STOMP ── 2s télégraph, radius 8 — dégâts par phase: P1 160 / P2 200 / P3 260
+  // ── STOMP ── 2s telegraph, radius 8 — damage by phase: P1 160 / P2 200 / P3 260
   startStomp() {
     if (this.isCasting) return;
     this.isCasting = true;
@@ -593,7 +593,7 @@ export class GolemGuardian extends BossBase {
     } catch(_) { return null; }
   }
 
-  // ── SLAM ── 1s télégraph, corridor 12x4 — dégâts P1 140 / P2 175 / P3 220
+  // ── SLAM ── 1s telegraph, corridor 12x4 — damage P1 140 / P2 175 / P3 220
   startSlam() {
     if (this.isCasting) return;
     this.isCasting = true;

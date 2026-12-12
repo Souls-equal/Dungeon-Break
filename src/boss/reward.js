@@ -52,7 +52,7 @@ let cachedPool = null;
 
 /**
  * Construit le pool complet: boss specials + toutes les armes normales (moddées)
- * Chaque entrée: { name, setName, type, tier, baseDamage, color, isSpecial }
+ * Each entry: { name, setName, type, tier, baseDamage, color, isSpecial }
  */
 export function getBossRewardPool() {
   if (cachedPool) return cachedPool;

@@ -1,6 +1,6 @@
 /**
  * Boss base class — lifecycle commun pour tous les bosses
- * Chaque boss implémente: name, mobType, abilities, tick(), onDamage(), onDeath()
+ * Each boss implements: name, mobType, abilities, tick(), onDamage(), onDeath()
  */
 
 export class BossBase {
@@ -53,7 +53,7 @@ export class BossBase {
     return Math.max(1, Math.round(amount * m));
   }
 
-  /** Message d'entrée */
+  /** Intro message */
   getIntroMessage() {
     return `The ${this.name} awakens!`;
   }

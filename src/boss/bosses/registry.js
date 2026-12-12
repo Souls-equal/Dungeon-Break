@@ -1,6 +1,6 @@
 /**
  * Registre des bosses — ajoute ici tes nouveaux bosses
- * Chaque entrée: { id, name, BossClass, config }
+ * Each entry: { id, name, BossClass, config }
  */
 
 import { GolemGuardian } from "./golemGuardian.js";
@@ -11,7 +11,7 @@ export const BOSS_REGISTRY = {
   // Premier boss — solo, toujours la même salle
   golemGuardian: {
     id: "golemGuardian",
-    name: "Gardien Golem",
+    name: "Golem Guardian",
     BossClass: GolemGuardian,
     config: {
       mobType: "Cave Golem",
@@ -24,16 +24,16 @@ export const BOSS_REGISTRY = {
       arenaRadius: 50,
     },
     // Lore / description pour futur UI
-    description: "Ancien gardien de pierre, lent mais dévastateur. Apprends à esquiver ses écrasements.",
+    description: "Ancient stone guardian, slow but devastating. Learn to dodge its slams.",
     color: "#8B7355",
     icon: "🗿",
     difficulty: 1, // 1-5
   },
 
-  // Second boss — Éclat Glacial (Ice, proposition §3) — base jouable, dégâts complets en V2
+  // Second boss — Ice Shard (Ice) — playable base, full damage in V2
   iceShard: {
     id: "iceShard",
-    name: "Éclat Glacial",
+    name: "Ice Shard",
     BossClass: IceShard,
     config: {
       mobType: "Draugr Knight",
@@ -45,24 +45,24 @@ export const BOSS_REGISTRY = {
       maxHealth: 200000,
       arenaRadius: 50,
     },
-    description: "Golem de glace qui punit l'immobilité — traverse l'arène, gèle et écrase. Reste en mouvement et esquive.",
+    description: "Ice golem that punishes standing still — dashes across the arena, freezes and smashes. Keep moving and dodge.",
     color: "#7DD3FC",
     icon: "❄️",
     difficulty: 2,
   },
   voidTitan: {
     id: "voidTitan",
-    name: "Titan du Vide",
+    name: "Void Titan",
     BossClass: VoidTitan,
     config: { mobType: "Draugr Knight", baseMaxHealth: 160000, perPlayerHealth: 24000, baseDamage: 200, baseSpeed: 1.0, minHealth: 80000, maxHealth: 240000, arenaRadius: 50 },
-    description: "Titan du vide qui manipule l'espace — rifts, gravity pull et meteors. Le troisième défi.",
+    description: "Void titan that manipulates space — rifts, gravity pull and meteors. The third challenge.",
     color: "#7C3AED",
     icon: "🌌",
     difficulty: 3,
   },
   forestWarden: {
     id: "forestWarden",
-    name: "Gardien Sylvestre",
+    name: "Forest Warden",
     BossClass: null,
     config: { mobType: "Scorpion", baseMaxHealth: 1600, perPlayerHealth: 550 },
     description: "TODO",

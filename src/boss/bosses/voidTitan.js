@@ -1,17 +1,17 @@
 /**
- * Titan du Vide — Troisième Boss (Void)
+ * Void Titan — Third Boss (Void)
  * Setup initial — scaffold jouable, kit à compléter
  *
- * Fantasy: titan du vide qui manipule l'espace — téléporte, aspire, écrase.
+ * Fantasy: void titan that manipulates space — teleports, pulls, smashes.
  * Stats base solo:
  *  - HP: 160 000
- *  - Dégâts contact: 200
- *  - Vitesse: 1.0
+ *  - Contact damage: 200
+ *  - Speed: 1.0
  *
- * Kit prévu (scaffold):
- * 1. Void Rift — 10s — ouvre 2 rifts, explosion 5 blocs après 2s, 230 dmg
- * 2. Gravity Pull — 15s — attire tous les joueurs vers le centre 3s, puis implosion 4 blocs 280 dmg
- * 3. Void Meteor — 20s — meteor ciblé, AoE 3 blocs 250 dmg + slowness
+ * Kit planned (scaffold):
+ * 1. Void Rift — 10s — opens 2 rifts, explosion 5 blocks after 2s, 230 dmg
+ * 2. Gravity Pull — 15s — pulls all players toward center 3s, then implosion 4 blocks 280 dmg
+ * 3. Void Meteor — 20s — targeted meteor, AoE 3 blocks 250 dmg + slowness
  */
 
 import { BossBase } from "./base.js";
@@ -19,7 +19,7 @@ import { setTimeout as scheduleTimeout } from "../../utils/scheduler.js";
 import { BOSS_CONFIG } from "../config.js";
 
 export class VoidTitan extends BossBase {
-  get name() { return "Titan du Vide"; }
+  get name() { return "Void Titan"; }
   get mobType() { return "Draugr Knight"; }
   get maxHealth() { return 160000; }
   get introColor() { return "#7C3AED"; }
@@ -158,7 +158,7 @@ export class VoidTitan extends BossBase {
     const playersKey=players.slice().sort().join(",");
     if(key===this._lastBarStr && playersKey===this._lastBarPlayers) return;
     this._lastBarStr=key; this._lastBarPlayers=playersKey; this._nextBarTick=t+10;
-    const phaseLabel=this.phase===1?"":this.phase===2?" — Void Overload":" — SINGULARITÉ";
+    const phaseLabel=this.phase===1?"":this.phase===2?" — Void Overload":" — SINGULARITY";
     for(const pid of players){ try{ this.api.setClientOption(pid,"middleTextTop",[{str:`${this.name}${phaseLabel} `,style:{color:nameColor,fontWeight:"bold"}},{str:bar,style:{color:barColor,fontWeight:"bold"}},{str:` ${pctStr}${hpStr}`,style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){} }
   }
   clearForPlayer(playerId){ try{ this.api.setClientOption(playerId,"middleTextTop",[]);}catch(_){} try{ this.api.setClientOption(playerId,"middleTextUpper",[]);}catch(_){} try{ this.api.setClientOption(playerId,"middleTextLower",[]);}catch(_){} }
@@ -181,11 +181,11 @@ export class VoidTitan extends BossBase {
     } else if(this.phase===2 && hpPct < 0.30){
       this.phase=3;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, "💫 SINGULARITÉ — No Escape! 💫", "#4C1D95", 3000);
+      this._flying(players, "💫 SINGULARITY — No Escape! 💫", "#4C1D95", 3000);
       for(const pid of players){
         try{ this.api.sendMessage(pid, [{str:"💫 FINAL: ",style:{color:"#4C1D95",fontWeight:"bold"}},{str:"SINGULARITY — all cooldowns shortened! Survive the void!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
         try{ this.api.playSound(pid, "entity.ender_dragon.growl", 1, 0.6);}catch(_){}
-        try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"SINGULARITÉ",style:{color:"#4C1D95",fontWeight:"bold"}}]); }catch(_){}
+        try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"SINGULARITY",style:{color:"#4C1D95",fontWeight:"bold"}}]); }catch(_){}
         try{ this.api.setClientOption(pid,"middleTextLower",[{str:"THE VOID CONSUMES!",style:{color:"#FF00FF",fontWeight:"bold"}}]); }catch(_){}
         try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid,0,0.4,0);}catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 60); }catch(_){}
@@ -203,8 +203,8 @@ export class VoidTitan extends BossBase {
     this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr="";
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
-      try{ this._flying(pid, "🌌 Titan du Vide awakens! Void consumes all! 🌌", "#7C3AED", 3000); }catch(_){}
-      try{ this.api.sendMessage(pid, [{str:"BOSS FIGHT: ",style:{color:"#7C3AED",fontWeight:"bold"}},{str:"Titan du Vide warps reality! Avoid RIFTS (purple circles) — resist PULL (stay out of center) — dodge METEOR!",style:{color:"#FFFFFF"}}]); }catch(_){}
+      try{ this._flying(pid, "🌌 Void Titan awakens! Void consumes all! 🌌", "#7C3AED", 3000); }catch(_){}
+      try{ this.api.sendMessage(pid, [{str:"BOSS FIGHT: ",style:{color:"#7C3AED",fontWeight:"bold"}},{str:"Void Titan warps reality! Avoid RIFTS (purple circles) — resist PULL (stay out of center) — dodge METEOR!",style:{color:"#FFFFFF"}}]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"VOID FIGHT!",style:{color:"#7C3AED",fontWeight:"bold"}}]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextLower",[{str:"Reality bends!",style:{color:"#FFFFFF"}}]); }catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}
@@ -379,7 +379,7 @@ export class VoidTitan extends BossBase {
     try{ this.api.playSound(this.getBossPos(), "block.portal.travel", 1, 0.6);}catch(_){}
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
-      try{ this._flying(pid,"Titan du Vide dissipated!", "#7C3AED", 2000); }catch(_){}
+      try{ this._flying(pid,"Void Titan dissipated!", "#7C3AED", 2000); }catch(_){}
       try{ this.api.playSound(pid,"entity.wither.death",1,0.7);}catch(_){}
     }
   }
