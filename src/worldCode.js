@@ -2852,6 +2852,21 @@ onRespawnRequest = (playerId) => {
 onPlayerAttemptChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
   try {
     if (toBlock === "Air") return "preventChange";
+    // Prevent placing chests at spawn (spawn spam / storage bypass)
+    if (typeof toBlock === "string" && toBlock.includes("Chest")) {
+      let inSpawn = false;
+      try { inSpawn = isAtSpawn(playerId) || isInSpawnPosition(playerId); } catch(_){}
+      if (!inSpawn) {
+        try {
+          const dx = x - SPAWN_CENTER[0], dy = y - SPAWN_CENTER[1], dz = z - SPAWN_CENTER[2];
+          if (Math.sqrt(dx*dx+dy*dy+dz*dz) <= SPAWN_RADIUS) inSpawn = true;
+        } catch(_){}
+      }
+      if (inSpawn) {
+        try { api.sendMessage(playerId, [cStr("You cannot place chests at spawn.", MSG_COLORS.red)]); } catch(_){}
+        return "preventChange";
+      }
+    }
   } catch(_) {}
 };
 onPlayerChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
@@ -2873,6 +2888,78 @@ onPlayerAttemptOpenChest = (playerId, x, y, z, isMoonstoneChest, isIronChest) =>
       return "preventOpen";
     }
   } catch(e) { reportErrorToOwner(e); }
+};
+
+// ----------------------------------------------------------- chest protection — allow take, never put (all chests, especially spawn) --
+const CHEST_PROTECT_ENABLED = true;
+// Bloxd inventory: 0-46 = player (36 inv +5 armor + crafting/hand), 47+ = chest (36 slots). Source: r/bloxd moonstone 46 threshold + wiki 36 chest slots.
+const CHEST_INV_LAST = 46;
+function _isChestIdx(idx){ return Number.isFinite(idx) && idx > CHEST_INV_LAST; }
+function _isPlayerIdx(idx){ return Number.isFinite(idx) && idx >= 0 && idx <= CHEST_INV_LAST; }
+function _chestPutShouldBlock(playerId){
+  if (!CHEST_PROTECT_ENABLED) return false;
+  // Global per user request: never allow put into any chest, only take
+  return true;
+}
+function _notifyChestPutBlocked(playerId){
+  try { api.sendMessage(playerId, [cStr("You cannot put items into chests — you can only take.", MSG_COLORS.red)]); } catch(_){}
+}
+// General move: inventory -> chest = put (blocked)
+onPlayerMoveInvenItem = (playerId, fromIdx, toStartIdx, toEndIdx, amt) => {
+  try {
+    if (!_chestPutShouldBlock(playerId)) return;
+    if (_isPlayerIdx(fromIdx) && _isChestIdx(toStartIdx)) { _notifyChestPutBlocked(playerId); return "preventChange"; }
+    // also handle range end edge (shift-click splits)
+    if (_isPlayerIdx(fromIdx) && Number.isFinite(toEndIdx) && _isChestIdx(toEndIdx)) { _notifyChestPutBlocked(playerId); return "preventChange"; }
+  } catch(e){ reportErrorToOwner(e); }
+};
+onPlayerMoveInvenItemWithAmt = (playerId, i, j, amt) => {
+  try {
+    if (!_chestPutShouldBlock(playerId)) return;
+    if (_isPlayerIdx(i) && _isChestIdx(j)) { _notifyChestPutBlocked(playerId); return "preventChange"; }
+  } catch(e){ reportErrorToOwner(e); }
+};
+onPlayerMoveItemIntoIdxs = (playerId, start, end, moveIdx, itemAmount) => {
+  try {
+    if (!_chestPutShouldBlock(playerId)) return;
+    const destIsChest = _isChestIdx(start) || _isChestIdx(end);
+    if (destIsChest && _isPlayerIdx(moveIdx)) { _notifyChestPutBlocked(playerId); return "preventChange"; }
+  } catch(e){ reportErrorToOwner(e); }
+};
+onPlayerMoveItemOutOfInventory = (playerId, itemName, itemAmount, fromIdx, movementType) => {
+  try {
+    if (!_chestPutShouldBlock(playerId)) return;
+    // movementType can be "chest" when moving to chest; block player->chest outs
+    if (_isPlayerIdx(fromIdx) && typeof movementType === "string" && movementType.toLowerCase().includes("chest")) {
+      _notifyChestPutBlocked(playerId); return "preventChange";
+    }
+  } catch(e){ reportErrorToOwner(e); }
+};
+onPlayerSwapInvenSlots = (playerId, i, j) => {
+  try {
+    if (!_chestPutShouldBlock(playerId)) return;
+    const cross = (_isPlayerIdx(i) && _isChestIdx(j)) || (_isPlayerIdx(j) && _isChestIdx(i));
+    if (cross) { _notifyChestPutBlocked(playerId); return "preventChange"; }
+  } catch(e){ reportErrorToOwner(e); }
+};
+// Fallback: if a chest was updated by a player (bypass), log and at spawn try to revert spam
+onChestUpdated = (initiatorEId, isMoonstoneChest, x, y, z) => {
+  try {
+    if (!CHEST_PROTECT_ENABLED) return;
+    // Only care about standard chests at spawn — moonstone at spawn also blocked
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+      let inSpawn = false;
+      try { const dx=x-SPAWN_CENTER[0], dy=y-SPAWN_CENTER[1], dz=z-SPAWN_CENTER[2]; if (Math.sqrt(dx*dx+dy*dy+dz*dz) <= SPAWN_RADIUS) inSpawn = true; } catch(_){}
+      if (inSpawn) {
+        // spam log to owner only; do not auto-clear crate-owned chests (they have crateOwnerId)
+        try {
+          let d=null; try{ d=api.getBlockData(x,y,z);}catch(_){}
+          if (d && d.crateOwnerId) return; // crate system owns it
+          api.sendMessage(initiatorEId, [cStr("Chests at spawn cannot be used for storage.", MSG_COLORS.red)]);
+        } catch(_){}
+      }
+    }
+  } catch(e){ reportErrorToOwner(e); }
 };
 
 // ----------------------------------------------------------- crate — global arrow API for code blocks --
