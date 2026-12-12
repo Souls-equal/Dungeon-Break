@@ -19,6 +19,9 @@
 import { BossBase } from "./base.js";
 import { setTimeout as scheduleTimeout } from "../../utils/scheduler.js";
 import { BOSS_CONFIG } from "../config.js";
+const CI={ gold:"#FFD700", white:"#FFFFFF", gray:"#AAAAAA", dark:"#777777", red:"#FF3B30", aqua:"#55FFFF", ice:"#7DD3FC", ice2:"#38BDF8", iceDeep:"#0EA5E9", pale:"#E0F2FE", blue:"#3B82F6" };
+const seg=(str,col,extra={})=>({str, style:{color:col, ...extra}});
+const b=(str,col)=>seg(str,col,{fontWeight:"bold"});
 
 export class IceShard extends BossBase {
   get name() { return "Ice Shard"; }
@@ -47,14 +50,17 @@ export class IceShard extends BossBase {
 
   _flying(playerIds, text, color = "#FFFFFF", lifetimeMs = 1800) {
     const ids = Array.isArray(playerIds) ? playerIds : [playerIds];
+    const isArray = Array.isArray(text);
     for (const pid of ids) {
       try {
         if (typeof this.api.sendFlyingMiddleMessage === "function") {
-          this.api.sendFlyingMiddleMessage(pid, [{ str: text, style: { color, fontWeight: "bold" } }], 0, lifetimeMs);
+          const parts = isArray ? text : [{ str: text, style: { color, fontWeight: "bold" } }];
+          this.api.sendFlyingMiddleMessage(pid, parts, 0, lifetimeMs);
         } else if (typeof this.api.sendFlyingMessage === "function") {
-          this.api.sendFlyingMessage(pid, text);
+          this.api.sendFlyingMessage(pid, isArray ? text.map(t=>t.str).join("") : text);
         } else {
-          this.api.setClientOption(pid, "middleTextUpper", [{ str: text, style: { color, fontWeight: "bold" } }]);
+          const parts = isArray ? text : [{ str: text, style: { color, fontWeight: "bold" } }];
+          this.api.setClientOption(pid, "middleTextUpper", parts);
           scheduleTimeout(() => { try{ this.api.setClientOption(pid, "middleTextUpper", []);}catch(_){} }, Math.round(lifetimeMs/50));
         }
       } catch(_) {}
@@ -172,26 +178,26 @@ export class IceShard extends BossBase {
     if(this.phase===1 && hpPct < 0.60){
       this.phase=2;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, "❄️ FROST ENRAGED — Faster! ❄️", "#7DD3FC", 2600);
+      this._flying(players, [seg("❄ ",CI.ice), b("FROST",CI.ice), seg(" ENRAGED",CI.white), seg(" — ",CI.gray), b("Faster",CI.ice2), seg(" ! ❄",CI.pale)], 2600);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [{str:"▶ PHASE 2: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Ice hardens — dashes & shards accelerate! Keep moving!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
+        try{ this.api.sendMessage(pid, [b("▶ ",CI.ice), b("PHASE 2",CI.ice), seg(": ",CI.gray), b("Ice",CI.ice), seg(" hardens — ",CI.white), b("dashes",CI.ice2), seg(" & ",CI.white), b("shards",CI.pale), seg(" accelerate",CI.white), seg(" !",CI.gold), seg("  Keep ",CI.white), b("moving",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
         try{ this.api.playSound(pid, "block.glass.break", 1, 1.1);}catch(_){}
         try{ this.api.playSound(pid, "entity.ender_dragon.growl", 1, 0.6);}catch(_){}
-        try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"FROST ENRAGED",style:{color:"#7DD3FC",fontWeight:"bold"}}]); }catch(_){}
-        try{ this.api.setClientOption(pid,"middleTextLower",[{str:"Faster — watch ice!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
+        try{ this.api.setClientOption(pid,"middleTextUpper",[b("❄ ",CI.ice), b("FROST",CI.ice), seg(" ENRAGED",CI.white)]); }catch(_){}
+        try{ this.api.setClientOption(pid,"middleTextLower",[b("Faster",CI.ice2), seg(" — watch ",CI.white), b("ice",CI.pale), seg(" !",CI.gold)]); }catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 52); }catch(_){}
       }
       this._ensureCombatSpeed(); this._lastBarStr=""; this._updateHealthBar();
     } else if(this.phase===2 && hpPct < 0.30){
       this.phase=3;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, "🧊 ABSOLUTE ZERO — No Escape! 🧊", "#0EA5E9", 3000);
+      this._flying(players, [seg("🧊 ",CI.iceDeep), b("ABSOLUTE ZERO",CI.iceDeep), seg(" — ",CI.gray), b("No Escape",CI.red), seg(" ! 🧊",CI.gold)], 3000);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [{str:"🧊 FINAL: ",style:{color:"#0EA5E9",fontWeight:"bold"}},{str:"ABSOLUTE ZERO — all cooldowns shortened! Dodge or freeze!",style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){}
+        try{ this.api.sendMessage(pid, [b("🧊 ",CI.iceDeep), b("FINAL",CI.iceDeep), seg(": ",CI.gray), b("ABSOLUTE ZERO",CI.iceDeep), seg(" — ",CI.gray), seg("all ",CI.white), b("cooldowns",CI.ice), seg(" shortened",CI.white), seg(" !",CI.gold), seg("  Dodge or ",CI.white), b("freeze",CI.pale), seg(" !",CI.gold)]); }catch(_){}
         try{ this.api.playSound(pid, "entity.wither.spawn", 1, 0.7);}catch(_){}
         try{ this.api.playSound(pid, "block.glass.break", 1, 0.8);}catch(_){}
-        try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"ABSOLUTE ZERO",style:{color:"#0EA5E9",fontWeight:"bold"}}]); }catch(_){}
-        try{ this.api.setClientOption(pid,"middleTextLower",[{str:"SURVIVE THE BLIZZARD!",style:{color:"#FF0000",fontWeight:"bold"}}]); }catch(_){}
+        try{ this.api.setClientOption(pid,"middleTextUpper",[b("🧊 ",CI.iceDeep), b("ABSOLUTE ZERO",CI.iceDeep)]); }catch(_){}
+        try{ this.api.setClientOption(pid,"middleTextLower",[b("SURVIVE",CI.red), seg(" the ",CI.white), b("BLIZZARD",CI.ice), seg(" !",CI.gold)]); }catch(_){}
         try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid,0,0.4,0);}catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 60); }catch(_){}
       }
@@ -209,10 +215,10 @@ export class IceShard extends BossBase {
     this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr="";
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
-      try{ this._flying(pid, "❄️ Ice Shard awakens! DODGE ice — keep moving! ❄️", "#7DD3FC", 3000); }catch(_){}
-      try{ this.api.sendMessage(pid, [{str:"BOSS FIGHT: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Ice Shard hunts the strongest! Dodge DASH (blue trail) — dodge ICEBALL (freeze) — flee SMASH (white ring)!",style:{color:"#FFFFFF"}}]); }catch(_){}
-      try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"FROST FIGHT!",style:{color:"#7DD3FC",fontWeight:"bold"}}]); }catch(_){}
-      try{ this.api.setClientOption(pid,"middleTextLower",[{str:"Move & Hide!",style:{color:"#FFFFFF"}}]); }catch(_){}
+      try{ this._flying(pid, [b("❄ ",CI.ice), b("Ice Shard",CI.ice), seg(" awakens",CI.white), seg(" !  ",CI.gold), seg("DODGE ",CI.white), b("ice",CI.pale), seg(" — keep ",CI.white), b("moving",CI.aqua), seg(" ! ❄",CI.gold)], 3000); }catch(_){}
+      try{ this.api.sendMessage(pid, [b("⚔ ",CI.gold), b("BOSS FIGHT",CI.gold), seg(": ",CI.gray), b("Ice Shard",CI.ice), seg(" hunts the ",CI.white), b("strongest",CI.ice2), seg(" !  Dodge ",CI.white), b("DASH",CI.ice2), seg(" (",CI.gray), b("blue trail",CI.blue), seg(") — dodge ",CI.white), b("ICEBALL",CI.pale), seg(" (",CI.gray), b("freeze",CI.ice), seg(") — flee ",CI.white), b("SMASH",CI.white), seg(" (",CI.gray), b("white ring",CI.pale), seg(") !",CI.gold)]); }catch(_){}
+      try{ this.api.setClientOption(pid,"middleTextUpper",[b("❄ ",CI.ice), b("ICE SHARD",CI.ice), seg("  FIGHT",CI.white), seg(" !",CI.gold)]); }catch(_){}
+      try{ this.api.setClientOption(pid,"middleTextLower",[b("Move",CI.ice2), seg(" & ",CI.white), b("Hide",CI.pale), seg(" !",CI.gold)]); }catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}
       try{ this.api.playSound(pid,"block.glass.place",1,0.9);}catch(_){}
       try{ this.api.playSound(pid,"entity.iron_golem.hurt",1,0.6);}catch(_){}
@@ -261,8 +267,8 @@ export class IceShard extends BossBase {
     if(this.isCasting) return;
     this.isCasting=true; this.castType="dash"; this.castEndTick=this.fight.fightTick + 18; // 0.9s telegraph
     const players=this.fight.getArenaPlayerIds();
-    this._flying(players, "❄️ ICE DASH! ❄️", "#38BDF8", 1400);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [{str:"⚠ DASH: ",style:{color:"#38BDF8",fontWeight:"bold"}},{str:"Blue trail incoming — sidestep!",style:{color:"#FFFFFF"}}]); }catch(_){}
+    this._flying(players, [b("❄ ",CI.ice2), b("ICE DASH",CI.ice2), seg(" ! ❄",CI.pale)], 1400);
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [b("⚠ ",CI.ice2), b("DASH",CI.ice2), seg(": ",CI.gray), b("Blue trail",CI.blue), seg(" incoming — ",CI.white), b("sidestep",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.glass.break",0.9,1.3);}catch(_){} try{ this.api.playSound(pid,"entity.ender_dragon.growl",0.8,0.8);}catch(_){} }
     this._rootBoss();
     // TODO V2: dash vers top DPS (20 blocs), 220 dmg + slow. Pour l'instant: telegraph visuel seul.
@@ -271,8 +277,8 @@ export class IceShard extends BossBase {
     if(this.isCasting) return;
     this.isCasting=true; this.castType="iceball"; this.castEndTick=this.fight.fightTick + 20; // 1s
     const players=this.fight.getArenaPlayerIds();
-    this._flying(players, "🧊 ICEBALL! Dodge or freeze! 🧊", "#7DD3FC", 1400);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [{str:"⚠ ICEBALL: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Incoming freeze — dodge!",style:{color:"#FFFFFF"}}]); }catch(_){}
+    this._flying(players, [seg("🧊 ",CI.ice), b("ICEBALL",CI.ice), seg(" !  Dodge or ",CI.white), b("freeze",CI.pale), seg(" ! 🧊",CI.gold)], 1400);
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [b("⚠ ",CI.ice), b("ICEBALL",CI.ice), seg(": ",CI.gray), seg("Incoming ",CI.white), b("freeze",CI.pale), seg(" — ",CI.gray), b("dodge",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.snow.break",1,1.0);}catch(_){} try{ this.api.playSound(pid,"entity.snow_golem.shoot",1,0.9);}catch(_){} }
     this._rootBoss();
   }
@@ -280,8 +286,8 @@ export class IceShard extends BossBase {
     if(this.isCasting) return;
     this.isCasting=true; this.castType="smash"; this.castEndTick=this.fight.fightTick + 24; // 1.2s (shadow)
     const players=this.fight.getArenaPlayerIds();
-    this._flying(players, "💥 ICE SMASH! LEAVE WHITE RING! 💥", "#E0F2FE", 1500);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [{str:"⚠ SMASH: ",style:{color:"#E0F2FE",fontWeight:"bold"}},{str:"White ring closing — run out!",style:{color:"#FFFFFF"}}]); }catch(_){}
+    this._flying(players, [seg("💥 ",CI.pale), b("ICE SMASH",CI.pale), seg(" !  Leave ",CI.white), b("WHITE",CI.white), seg(" ring",CI.white), seg(" ! 💥",CI.gold)], 1500);
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [b("⚠ ",CI.pale), b("SMASH",CI.pale), seg(": ",CI.gray), b("White ring",CI.white), seg(" closing — ",CI.white), b("run out",CI.ice2), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.anvil.land",0.8,1.2);}catch(_){} try{ this.api.playSound(pid,"entity.iron_golem.attack",0.8,0.7);}catch(_){} }
     this._rootBoss();
   }

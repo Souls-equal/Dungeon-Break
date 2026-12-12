@@ -233,9 +233,13 @@ function scheduleRouletteTicks(api, playerId, state, onFinished) {
       // Message chat
       try {
         api.sendMessage(playerId, [
-          { str: "Boss defeated! You won: ", style: { color: "#55ff55", fontWeight: "bold" } },
+          { str: "🏆 ", style: { color: "#FFD700" } },
+          { str: "Boss defeated", style: { color: "#FFD700", fontWeight: "bold" } },
+          { str: " !  You won: ", style: { color: "#FFFFFF" } },
           { str: finalReward.name, style: { color: rewardColor(finalReward), fontWeight: "bold" } },
-          { str: ` [${finalLower.text}]`, style: { color: finalLower.color } },
+          { str: "  • ", style: { color: "#777777" } },
+          { str: finalLower.text, style: { color: finalLower.color, fontStyle: "italic" } },
+          { str: " !", style: { color: "#FFD700" } },
         ]);
       } catch (_) {}
 
