@@ -31,8 +31,9 @@ export const BASE_CLIENT_OPTIONS = Object.freeze({
   runningSpeed: 7,
   walkingSpeed: 4,
   healthRegenAmount: 0.05,
-  luck: 0,
 });
+/** Luck is NOT a Bloxd client option (https://bloxd.io/docs/client-options has no `luck`).\n *  Tracked separately for loot rolls; never sent via setClientOptions. */
+export const BASE_LUCK = 0;
 
 /**
  * The owner's cap: **-40 % damage taken at most**, so a stack of `Scarred Skin` can never
@@ -187,6 +188,16 @@ const SWITCH_OPTIONS = ["canClimbWalls"];
 
 /** Every **numeric** client option this module owns, and therefore always sends. */
 const MANAGED_OPTIONS = Object.keys(BASE_CLIENT_OPTIONS);
+
+/** Luck is not a client option — compute it separately for loot. */
+export function luckOf(bonuses) {
+  const add = bonuses && bonuses.add ? bonuses.add.luck : undefined;
+  return roundOption(BASE_LUCK + (Number.isFinite(add) ? add : 0));
+}
+export function luckFrom(permanentCounts, runBlessings = []) {
+  const categories = [...permanentList(permanentCounts), ...(runBlessings || [])];
+  return luckOf(bonusesOf(categories));
+}
 
 /**
  * Reads a save into a list of **permanent** blessings, stacking preserved.

@@ -1459,6 +1459,16 @@ try {
   };
 } catch(_){}
 
+function stripInvalidClientOptions(opts) {
+  if (!opts || typeof opts !== "object") return opts;
+  // `luck` is NOT a Bloxd client option (https://bloxd.io/docs/client-options) — sending it
+  // makes the whole setClientOptions call fail with ApiError #2 (seen onPlayerJoin).
+  if ("luck" in opts) {
+    const { luck, ...rest } = opts;
+    return rest;
+  }
+  return opts;
+}
 function applyBlessingOptions(playerId, base = {}) {
   const key = accountKeyOf(playerId);
   if (spawnMode.get(String(playerId)) === true) {
@@ -1466,12 +1476,14 @@ function applyBlessingOptions(playerId, base = {}) {
     const baseSpeed = 1;
     const clampSpeed = Math.max(baseSpeed, spawnOpts.speedMultiplier ?? baseSpeed);
     spawnOpts = { ...spawnOpts, speedMultiplier: clampSpeed, runningSpeed: Math.max(7, spawnOpts.runningSpeed ?? 7), walkingSpeed: Math.max(4, spawnOpts.walkingSpeed ?? 4) };
+    spawnOpts = stripInvalidClientOptions(spawnOpts);
     api.setClientOptions(playerId, spawnOpts);
     refreshDamageCache(playerId, spawnOpts);
     refreshWeaponStats(api, playerId, spawnOpts.dealingDamageMultiplier ?? 1);
     return spawnOpts;
   }
-  const options = effects.optionsFrom(blessings().permanentOf(key), blessings().runOf(key), base);
+  const rawOptions = effects.optionsFrom(blessings().permanentOf(key), blessings().runOf(key), base);
+  const options = stripInvalidClientOptions(rawOptions);
   api.setClientOptions(playerId, options);
   refreshDamageCache(playerId, options);
   refreshWeaponStats(api, playerId, options.dealingDamageMultiplier ?? 1);
