@@ -1,5 +1,5 @@
 /**
- * Boss — roulette middleText (satisfaisante: bruit + couleurs + très grand icône)
+ * Boss - roulette middleText (satisfaisante: bruit + couleurs + très grand icône)
  *
  * Un seul fichier responsable de l'animation. Pas de dépendance worldCode.
  * Utilise api.setClientOption("middleTextUpper"/"Lower"/"middleTextUpperIcon"?)
@@ -25,7 +25,7 @@ const rseg=(str,col,extra={})=>({str, style:{color:col, ...extra}});
 const rb=(str,col)=>rseg(str,col,{fontWeight:"bold"});
 const ric=(icon,col)=>({icon, style:{color:col}});
 
-// Sons — on tente plusieurs noms Bloxd, fallback silencieux
+// Sons - on tente plusieurs noms Bloxd, fallback silencieux
 const TICK_SOUNDS = [
   "note.pling",
   "random.click",
@@ -79,10 +79,10 @@ function clearMiddleText(api, playerId) {
   try { api.setClientOption(playerId, "middleTextLower", []); } catch (_) {}
 }
 
-// Very big icon/text helper — on met un nom énorme + un icon.
+// Very big icon/text helper - on met un nom énorme + un icon.
 // Si l'API supporte fontSize, on l'utilise; sinon bold + couleur + texte large suffit.
 // On envoie: [{ icon: rewardIcon, style:{color} }, { str: "  NAME", style:{color, fontWeight:"bold"}}]
-// Mais spec veut juste icône très grand — on fait un str énorme avec emoji arme + nom.
+// Mais spec veut juste icône très grand - on fait un str énorme avec emoji arme + nom.
 const RARITY_GLOW = {
   Common: "#AAAAAA", Uncommon: "#5DADE2", Rare: "#3498DB", Epic: "#A569BD", Legendary: "#FFD700",
 };
@@ -192,7 +192,7 @@ function scheduleRouletteTicks(api, playerId, state, onFinished) {
     const lower = buildLowerParts(displayReward);
     setMiddleText(api, playerId, upper, lower.text, lower.color);
 
-    // Son tick — pitch qui monte légèrement avec le temps puis retombe
+    // Son tick - pitch qui monte légèrement avec le temps puis retombe
     const progress = Math.min(1, (stepCount * 2) / totalAnimTicks);
     const pitch = 0.7 + progress * 0.9 + (Math.random() * 0.08 - 0.04);
     const tickSound = TICK_SOUNDS[0];
@@ -214,7 +214,7 @@ function scheduleRouletteTicks(api, playerId, state, onFinished) {
       const timer = scheduleTimeout(doStep, iv);
       state.timerIds.push(timer);
     } else {
-      // Animation finie — flash final + son final + hold
+      // Animation finie - flash final + son final + hold
       // On force affichage final exact
       const finalUpper = buildUpperParts(finalReward);
       const finalLower = buildLowerParts(finalReward);

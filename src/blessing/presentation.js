@@ -9,7 +9,7 @@
  * - the **chat line** takes `CustomTextStyling` too, and the rarity name goes in colour
  * followed by the blessing's own name;
  * - the **card** is `sendTopRightHelper`, which takes an icon, plain text and an `rgb()`
- * background — no markup, no hex — so it is built from the colour table rather than
+ * background - no markup, no hex - so it is built from the colour table rather than
  * from a string a player could break.
  *
  * A function that returns styling never throws and never returns `undefined`: an empty
@@ -24,7 +24,7 @@ export function rarityText(rarity) {
   return [{ str: rarity.label, style: { color: rarity.textColour, fontWeight: "bold" } }];
 }
 
-/** `Toughened Hide` — the blessing's name, in its rarity's colour. */
+/** `Toughened Hide` - the blessing's name, in its rarity's colour. */
 export function nameText(blessing, rarity) {
   return [{ str: blessing.name, style: { color: rarity.textColour, fontWeight: "bold" } }];
 }
@@ -62,7 +62,7 @@ export function rollMessage(blessing, rarity) {
     "Blessing: ",
     ...nameText(blessing, rarity),
     ...multPart,
-    " — ",
+    " - ",
     ...tagText(blessing, rarity),
   ];
 }
@@ -78,8 +78,8 @@ export function oddsOfTable() {
  * The card shown when a choice lands: `sendTopRightHelper(playerId, icon, text, opts)`.
  *
  * `duration` is in **seconds** for this call (the API's default is 8), and the colour is
- * `rgb()` because the docs say hex is refused there. The text is plain — the card has no
- * markup — so it carries the name, the rarity, the scope and the family on separate lines.
+ * `rgb()` because the docs say hex is refused there. The text is plain - the card has no
+ * markup - so it carries the name, the rarity, the scope and the family on separate lines.
  */
 export function cardFor(blessing, rarity) {
   const category = categoryOf(blessing.category);
@@ -87,7 +87,7 @@ export function cardFor(blessing, rarity) {
   const effDesc = effectDescription(blessing);
   const multNote = hasMult(mult) ? ` (×${fmtMult(mult)})` : "";
   // Keep original description for test compatibility, plus scaled effect
-  const descLine = hasMult(mult) ? `${blessing.description}${multNote} — ${effDesc}` : blessing.description;
+  const descLine = hasMult(mult) ? `${blessing.description}${multNote} - ${effDesc}` : blessing.description;
   return {
     icon: blessing.cardIcon,
     text: `${blessing.name}\n[${(() => { const s = scopeShortOf(blessing); return s === "TIMED" ? "TEMP" : s; })()}] ${rarity.label} · ${scopeLabelOf(blessing)} · ${category ? category.label : "Unknown"}${multNote}\n${descLine}`,
@@ -100,7 +100,7 @@ export function cardFor(blessing, rarity) {
 }
 
 /**
- * The picture of a family — now per spec:
+ * The picture of a family - now per spec:
  * - Equipment → Chestplates of different materials per rarity
  * - Physical  → Block of materials per rarity (like equipment)
  * - Potion    → Icon related to the potion effect (IngameIconName from docs)
@@ -128,7 +128,7 @@ export function imageForBlessing(blessing, rarity) {
   if (cat === "equipment") return EQUIPMENT_IMAGES_BY_RARITY[rid] || "Iron Chestplate";
   if (cat === "physical") return PHYSICAL_IMAGES_BY_RARITY[rid] || "Block of Iron";
   if (cat === "potion") {
-    // Use icon related to the effect — IngameIconName from docs (e.g. Speed, Damage, Haste)
+    // Use icon related to the effect - IngameIconName from docs (e.g. Speed, Damage, Haste)
     if (blessing.icon) return blessing.icon;
     return "Potion Table";
   }
@@ -241,8 +241,8 @@ export function effectDescription(blessing) {
  * The tile of one offered blessing: the shop's three choices, each a shop item.
  *
  * A shop tile is the only "card" a player can click, so an offer is three tiles whose
- * titles are the blessing's name **and its scope** — a permanent and a timed blessing can
- * both say "+damage", and only the scope tells a player what they are buying — and whose
+ * titles are the blessing's name **and its scope** - a permanent and a timed blessing can
+ * both say "+damage", and only the scope tells a player what they are buying - and whose
  * button is `Choose`.
  *
  * The rarity is **named** rather than colour-coded: a tile's description is a single
@@ -278,15 +278,15 @@ export function choiceTile(draw, position) {
     onBoughtMessage: `${blessing.name} chosen.`,
   };
 }
-/** `1. Iron Hide — Common · Physical`, for a line that has to list the offer. */
+/** `1. Iron Hide - Common · Physical`, for a line that has to list the offer. */
 export function offerLine(draw, position) {
   const category = categoryOf(draw.blessing.category);
-  return `${position + 1}. ${draw.blessing.name} (${scopeShortOf(draw.blessing)}) — ${draw.rarity.label} · ${category ? category.label : "Unknown"}`;
+  return `${position + 1}. ${draw.blessing.name} (${scopeShortOf(draw.blessing)}) - ${draw.rarity.label} · ${category ? category.label : "Unknown"}`;
 }
 
 /** The one line the middle of the screen shows, kept short enough to read at a glance. */
 export function announcementOf(blessing, rarity) {
-  return `${blessing.name} — ${rarity.label}`;
+  return `${blessing.name} - ${rarity.label}`;
 }
 
 /** `+20 % damage dealt for this run`: the description without its flavour, for the chat. */

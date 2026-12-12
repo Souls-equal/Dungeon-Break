@@ -29,8 +29,8 @@ const TEST_TEMPLATES = [
 /**
  * Points the bundle at the test templates.
  *
- * The shipped table is empty — the coordinates are the one thing that has to be
- * filled in by hand — so the tests override `ROOM_TEMPLATES` in the context the
+ * The shipped table is empty - the coordinates are the one thing that has to be
+ * filled in by hand - so the tests override `ROOM_TEMPLATES` in the context the
  * bundle runs in, which is the same object the loader reads. Nothing in the
  * bundle is rewritten: the code under test is the code that ships.
  */
@@ -45,7 +45,7 @@ const TEST_TABLE = { rooms: TEST_TEMPLATES };
  * its destination has not been sent either;
  * - `getBlock` returns `null` outside a loaded chunk, never "Air".
  *
- * A room carries its own record — a Bedrock floor and ceiling — so the fake builds
+ * A room carries its own record - a Bedrock floor and ceiling - so the fake builds
  * one, and the world code only ever reads it.
  */
 function createWorld(onlinePlayerIds, options = {}) {
@@ -114,7 +114,7 @@ function createWorld(onlinePlayerIds, options = {}) {
   // A room: floor at local y 2, four walls, and a ceiling.
   //
   // `TEST_TEMPLATES` gives a `src` in block coordinates, which the engine floors to
-  // the chunk it copies — so every template in the test table gets a room built at
+  // the chunk it copies - so every template in the test table gets a room built at
   // that same block origin. The engine picks one of them at random for a room, and a
   // table whose other entries are empty is a table of rooms with no floor.
   const floorY = 2;
@@ -179,7 +179,7 @@ function createWorld(onlinePlayerIds, options = {}) {
         categories.get(categoryKey).set(itemKey, item);
       },
       // **How a tile is actually removed**, per the documented API: it deletes this player's
-      // override for the key, and does nothing if there is none — it never throws. The fake
+      // override for the key, and does nothing if there is none - it never throws. The fake
       // removes it for real, so a tile the code forgets to reset stays visible in the tests.
       // The potion effects: what was applied to a player, and what was taken off them.
       applyEffect: (playerId, effectName, duration, info) => {
@@ -319,7 +319,7 @@ function createWorld(onlinePlayerIds, options = {}) {
         if (!mob || mob.pending) return;
         mob.settings.set(setting, value);
       },
-      // Solid, and solid for an unloaded chunk — the documented trap.
+      // Solid, and solid for an unloaded chunk - the documented trap.
       getBlockSolidity: (x, y, z) => {
         if (!near(x, y, z)) return true;
         const name = context.api.getBlock(x, y, z);
@@ -545,7 +545,7 @@ test("a level is one chunk copy, and the player lands on its floor", () => {
     tickUntil(world, () => saidText(world, "p1").includes("Level: Very Easy"), 400);
 
     // The rooms around the entrance follow within a few ticks; what matters is that
-    // the first copy, the one the player lands on, is the entrance's chunk — which is
+    // the first copy, the one the player lands on, is the entrance's chunk - which is
     // at the place this entry drew.
     assert.ok(world.copies.length >= 1, "nothing was copied");
     const origin = originOf(world);
@@ -566,7 +566,7 @@ test("a level is one chunk copy, and the player lands on its floor", () => {
       `the player lands in the wall at z ${localZ}`);
     // And the floor is really there, read from the world and not from a tally. The
     // landing is read in the room that was copied into the entrance chunk, so this is
-    // the block the player stands on — the bug report that started this check was a
+    // the block the player stands on - the bug report that started this check was a
     // player inside the ground with no message.
 
     assert.equal(world.blockAt(Math.floor(landing[0]), landing[1] - DUNGEON_CONFIG.spawnAboveFloor, Math.floor(landing[2])),
@@ -712,15 +712,15 @@ test("a player who drops out of the world is put back on a floor", () => {
   const landing = world.positions.at(-1).position;
 
   // Far below the level: the one failure that survives the design, so it is
-  // handled rather than denied. The rescue draws a fresh landing — a player put back
-  // where they last were is a player put back where they fell — so what matters is
+  // handled rather than denied. The rescue draws a fresh landing - a player put back
+  // where they last were is a player put back where they fell - so what matters is
   // that it is on a floor of this level and away from the walls.
   world.movePlayer("p1", [landing[0], landing[1] - 100, landing[2]]);
   world.tick(2);
   const rescued = world.positions.at(-1).position;
   assert.equal(rescued[1], landing[1], "the player was left falling");
   // The rescue happens inside the room, so its local column is what has to be away
-  // from the walls — a random place in the world is no reason to skip that.
+  // from the walls - a random place in the world is no reason to skip that.
   const origin = originOf(world);
   const localX = Math.floor(rescued[0]) - origin.x * SIZE;
   const localZ = Math.floor(rescued[2]) - origin.z * SIZE;
@@ -790,7 +790,7 @@ test("/dbg templates says whether each template can actually be read", () => {
   const lines = world.messages.slice(before).map((entry) => entry.message);
   assert.ok(lines.length >= TEST_TEMPLATES.length, `no template was listed: ${JSON.stringify(lines)}`);
   // The chunk coordinate the player built against, then the block the engine
-  // copies — both, because the first is what a builder recognises and the second
+  // copies - both, because the first is what a builder recognises and the second
   // is what the API takes.
   assert.ok(lines.some((line) => /chunk 0,-1,0 → block 0,-32,0 · loaded/.test(line)),
     `no readable room was reported: ${lines.join(" | ")}`);
@@ -947,7 +947,7 @@ test("killing the last mob of a room records the room", () => {
     world.mobs.delete(mobId);
   }
   assert.ok(world.blockDataWrites.length > before, "the rooms cleared by the last kill were not recorded");
-  // Quest completion may add a chat message — allow at most 1 extra
+  // Quest completion may add a chat message - allow at most 1 extra
   assert.ok(saidText(world, "p1").length >= chatBefore && saidText(world, "p1").length <= chatBefore+1, "clearing a room should not send a chat message");
 });
 
@@ -957,7 +957,7 @@ test("going back to spawn despawns the mobs of the dungeon", () => {
   world.tick(80);
   assert.ok(world.mobs.size > 0, "no mob was spawned, so there is nothing to clean up");
   world.context.onPlayerBoughtShopItem("p1", "Utilities", "Teleport to spawn");
-  // NPC quest giver at [5.5,21,4.5] never despawns — filter it out
+  // NPC quest giver at [5.5,21,4.5] never despawns - filter it out
   assert.equal(Array.from(world.mobs.values()).filter(m=>m.type!=="NPC").length, 0, "a mob of the dungeon survived the way back to spawn");
   assert.equal(world.context.DUNGEON_LEVELS.length, 9);
 });
@@ -973,7 +973,7 @@ test("dying sends the player to spawn and stops the dungeon, like the shop butto
 
   const spot = world.context.onRespawnRequest("p1");
   // A **position**, never `true`: `true` means "I teleport myself", and nothing moved the
-  // player in that case — they would come back where they died.
+  // player in that case - they would come back where they died.
   // `Array.from`: the bundle runs in a `vm`, so its arrays have another prototype.
   assert.deepEqual(Array.from(spot), LOBBY_POSITION, "the respawn did not answer the lobby position");
   assert.deepEqual(Array.from(world.positions.filter(p=>p.playerId==="p1").at(-1).position), LOBBY_POSITION,
@@ -992,7 +992,7 @@ test("dying outside a dungeon is left to the game", () => {
   const world = createWorld(["p1"]);
   world.context.onPlayerJoin("p1");
   // The game's own respawn is used: no message, no dungeon, and the callback does not take over.
-  // Must return nothing/true/[x,y,z] — never false (engine error: Bad return value)
+  // Must return nothing/true/[x,y,z] - never false (engine error: Bad return value)
   const said_before = saidText(world, "p1").length;
   const spot = world.context.onRespawnRequest("p1");
   assert.ok(spot === undefined || spot === null || spot === true || (Array.isArray(spot) && spot.length===3), "the code must not return false for outside dungeon");
@@ -1145,7 +1145,7 @@ test("a room whose chunk is not readable is not discovered", () => {
 //
 // The mechanic the owner asked for: an aura level pays a point, a point buys a roll in the
 // shop, and a roll is a rarity first and a blessing second. What is tested here is the
-// wiring — the tiles, the level read from the game, the persistence — because the tables
+// wiring - the tiles, the level read from the game, the persistence - because the tables
 // and the odds have their own file.
 
 /** The blessing tiles this player was offered. */
@@ -1162,7 +1162,7 @@ function blessingTiles(world, playerId = "p1") {
  */
 function joinAtLevel(world, level, playerId = "p1") {
   world.context.onPlayerJoin(playerId);
-  // Blessings disabled at spawn — enter a dungeon before rolling (new spawn guard)
+  // Blessings disabled at spawn - enter a dungeon before rolling (new spawn guard)
   try { startDungeon(world, playerId); } catch (_) {}
   world.setAuraLevel(playerId, level);
   // Opening the shop is what redraws the tiles with the new count.
@@ -1192,7 +1192,7 @@ test("a join offers the roll, and a fresh player has nothing to spend", () => {
   assert.ok(tiles, "the Blessings category was not created");
   const roll = tiles.get("Roll a Blessing");
   assert.ok(roll, "the roll tile was not offered");
-  // At spawn Blessings are disabled — tile shows disabled state, still 0 points
+  // At spawn Blessings are disabled - tile shows disabled state, still 0 points
   assert.equal(roll.canBuy, false, "a level-1 player was offered a free roll");
   assert.match(roll.description, /Aura level 1 · 0 points|disabled at spawn/i);
   // **Two numbers, one line**: the owner had the odds taken off the tile, which is the only
@@ -1214,8 +1214,8 @@ test("a roll offers three blessings and reserves the point; the choice spends it
   assert.match(tiles.get("Roll a Blessing").description, /Aura level 7 · 3 points/);
 
   world.context.onPlayerBoughtShopItem("p1", "Blessings", "Roll a Blessing", {}, "");
-  // **The roll replaces the category's tiles with three choices.** Nothing is deleted —
-  // the same keys are rewritten — so the roll tile is *replaced* by a title that says the
+  // **The roll replaces the category's tiles with three choices.** Nothing is deleted -
+  // the same keys are rewritten - so the roll tile is *replaced* by a title that says the
   // offer is waiting, and the three choices are the only buyable tiles.
   const offered = blessingTiles(world);
   assert.equal(offered.get("Roll a Blessing").canBuy, false, "the roll button survived the roll");
@@ -1226,7 +1226,7 @@ test("a roll offers three blessings and reserves the point; the choice spends it
   for (const { tile, name } of offerTiles(world)) {
     assert.equal(tile.canBuy, true, "an offered blessing cannot be picked");
     assert.equal(tile.buyButtonText, "Choose");
-    assert.equal(tile.cost, 0, "choice must not auto-spend currency — spent via service only");
+    assert.equal(tile.cost, 0, "choice must not auto-spend currency - spent via service only");
     assert.ok(!tile.currency, "choice must not carry currency to avoid double spend on roll+choose");
     // customTitle is now just the name (per user snippet)
     assert.equal(tile.customTitle, name);
@@ -1248,7 +1248,7 @@ test("a roll offers three blessings and reserves the point; the choice spends it
     else if (b.category === "physical") assert.match(tile.image, /Block of/);
     else if (b.category === "potion") assert.ok(tile.image.length > 0);
   }
-  // Chat is not visible while the shop is open — the offer is in the tiles,
+  // Chat is not visible while the shop is open - the offer is in the tiles,
   // not in the chat, and the roll must not spam the chat.
   assert.equal(world.helperCards.length, 0, "a roll drew a card before a choice");
   assert.equal(world.middleTexts.length, 0);
@@ -1256,7 +1256,7 @@ test("a roll offers three blessings and reserves the point; the choice spends it
   assert.equal(said(world, "p1").filter((line) => typeof line === "string" && /Three Blessings are offered/.test(line)).length, 0);
   assert.equal(said(world, "p1").filter((line) => typeof line === "string" && /^\d\. /.test(line)).length, 0);
 
-  // The pick: one point, one message, one card, one banner — and the shop closes.
+  // The pick: one point, one message, one card, one banner - and the shop closes.
   const picked = offerTiles(world)[1];
   world.shopOpen.add("p1");
   world.context.onPlayerBoughtShopItem("p1", "Blessings", picked.key, {}, "");
@@ -1265,7 +1265,7 @@ test("a roll offers three blessings and reserves the point; the choice spends it
   assert.ok(styled[0].some(p => p === "Blessing: "), "Blessing: not in announcement");
   assert.ok(styled[0].some(p => typeof p === "object" && p.str && /\[(PERM|RUN|TEMP|TIMED)\]/.test(p.str)), "scope prefix missing in roll announcement");
   // The announced name is the blessing's own name: the scope is on the tile, not in the chat.
-  // With new prefix, styled is [scopeObj, "Blessing: ", nameObj, ...] — name at index 2
+  // With new prefix, styled is [scopeObj, "Blessing: ", nameObj, ...] - name at index 2
   const namePart = styled[0].find(p => typeof p === "object" && p.str && p.str === picked.name) || styled[0].find(p => typeof p === "object" && p.str && picked.name.includes(p.str)) || styled[0][2];
   assert.ok(namePart && namePart.str, "name part missing");
   assert.equal(namePart.str, picked.name.replace(/ \((PERM|RUN|TIMED)\)$/, ""),
@@ -1277,14 +1277,14 @@ test("a roll offers three blessings and reserves the point; the choice spends it
     "the card is not the blessing that was picked");
   assert.match(card.icon, /^fa-solid fa-/);
   assert.match(card.opts.color, /^rgb\(/, "the card background was not an rgb() colour");
-  // card text includes effect — description is now styled array, check effect string inside
+  // card text includes effect - description is now styled array, check effect string inside
   assert.ok(typeof picked.tile.description[3].str === "string" && picked.tile.description[3].str.length > 0 || card.text.length > 0);
   assert.equal(world.middleTexts.length, 1, "no banner was queued");
   assert.equal(world.shopCalls.length, 1, "the shop was not closed after the choice");
   assert.equal(world.shopOpen.has("p1"), false, "the shop stayed open");
 
   // And the category is back to what it was: the roll tile alone. The three choices are
-  // **removed**, not hidden — `resetShopItemForPlayer`, which is the API's way to delete a
+  // **removed**, not hidden - `resetShopItemForPlayer`, which is the API's way to delete a
   // player's tile; `hidden` left them on screen, which is what the owner kept seeing.
   const after = blessingTiles(world);
   assert.ok(after.has("Roll a Blessing"), "roll missing after pick");
@@ -1368,7 +1368,7 @@ test("nothing is saved: a reconnection starts from zero", () => {
 
 test("a choice is removed for real, and the roll tile never is", () => {
   // The owner's two halves of the same bug report: the three choices must **go away**
-  // (`hidden` did not do it), and the roll must **never** go away — a category that loses all
+  // (`hidden` did not do it), and the roll must **never** go away - a category that loses all
   // its tiles is the "buttons disappear" side of it.
   const world = joinAtLevel(createWorld(["p1"]), 4);
   // The refreshes before the roll reset keys nobody has: the call does nothing then, which is
@@ -1457,7 +1457,7 @@ test("the bundle names only blessings that exist, and no rarity twice", () => {
   // Every card carries a rarity from the six, spelled the way the table spells it.
   const rarities = new Set(world.helperCards.map((card) => {
     const raw = card.text.split("\n")[1].split(" · ")[0];
-    // raw is "[PERM] Common" — strip prefix
+    // raw is "[PERM] Common" - strip prefix
     const m = raw.match(/\] (.+)$/);
     return m ? m[1] : raw;
   }));
@@ -1500,8 +1500,8 @@ test("/dbg blessings reports the level, the points and the odds, outside a dunge
  *
  * Returns the name, **the options the player had just before the choice** (so a test can say
  * "a run adds this much and no more"), and everything the choice itself did. A roll that does
- * not contain the wanted scope is spent on a timed blessing when there is one — a timed
- * blessing changes no client option — so the wandering never pollutes the baseline it is
+ * not contain the wanted scope is spent on a timed blessing when there is one - a timed
+ * blessing changes no client option - so the wandering never pollutes the baseline it is
  * measuring against.
  */
 function takeBlessing(world, pattern, playerId = "p1") {
@@ -1524,7 +1524,7 @@ function takeBlessing(world, pattern, playerId = "p1") {
     world.context.onPlayerBoughtShopItem(playerId, "Blessings", "Roll a Blessing", {}, "");
     let entries = offerTiles(world, playerId);
     if (entries.length === 0) {
-      // Roll blocked at spawn — enter dungeon and retry
+      // Roll blocked at spawn - enter dungeon and retry
       try { startDungeon(world, playerId); world.setAuraLevel(playerId, 40); world.context.onPlayerToggledShopMenu(playerId, true); world.context.onPlayerBoughtShopItem(playerId, "Blessings", "Roll a Blessing", {}, ""); entries = offerTiles(world, playerId); } catch(_) {}
     }
     const match = entries.find((entry) => matchesScope(entry, pattern));
@@ -1546,7 +1546,7 @@ function takeBlessing(world, pattern, playerId = "p1") {
       return b && b.scope === "permanent";
     }) || entries[0];
     if (!harmless) {
-      // No offer (e.g. at spawn where roll is blocked) — ensure in dungeon and retry
+      // No offer (e.g. at spawn where roll is blocked) - ensure in dungeon and retry
       try { startDungeon(world, playerId); } catch(_) {}
       continue;
     }
@@ -1650,7 +1650,7 @@ test("a run blessing is dropped by death, leave and teleport, and the permanent 
     const options = optionsOf(world);
     assert.equal(options.dealingDamageMultiplier, taken.before.dealingDamageMultiplier,
       `the ${ending} left a damage bonus`);
-    // At spawn, speed is clamped to >=1 (no slowdown annoyance) — permanent slows are visible in dungeon but not at spawn/after teleport
+    // At spawn, speed is clamped to >=1 (no slowdown annoyance) - permanent slows are visible in dungeon but not at spawn/after teleport
     const expectedSpeed = (ending === 'teleport' || ending === 'leave' || ending === 'death') ? Math.max(1, taken.before.speedMultiplier) : taken.before.speedMultiplier;
     assert.equal(options.speedMultiplier, expectedSpeed, `the ${ending} left a speed bonus`);
     assert.equal(options.maxHealth, taken.before.maxHealth, `the ${ending} left extra health`);
@@ -1679,7 +1679,7 @@ test("a timed blessing applies one potion effect of 30 s to 2 min, and nothing e
   assert.ok(applied[0].duration >= 30000 && applied[0].duration <= 120000,
     `the effect lasts ${applied[0].duration} ms, outside the owner's window`);
   // A timed blessing is a potion effect and nothing else: no client option, no save. The save
-  // may hold **permanent** things from earlier choices in this test — what must never be in it
+  // may hold **permanent** things from earlier choices in this test - what must never be in it
   // is a timed or a run blessing.
   assert.deepEqual(optionsOf(world), taken.before, "a timed blessing changed a client option");
   const saved = world.dbValues.get("db-p1");
@@ -1715,10 +1715,10 @@ test("the blessing tile names the rarity and type with cool hexa colors", () => 
 test("spawn puts player in survivalAdventure and fixes speed (no slowdown)", () => {
   const world = createWorld(["p1"]);
   world.context.onPlayerJoin("p1");
-  // Check gamemode via stored map, not messages — always survivalAdventure (no per-tick forcing)
+  // Check gamemode via stored map, not messages - always survivalAdventure (no per-tick forcing)
   assert.equal(world.context._gamemodes.get("p1"), "survivaladventure", "spawn gamemode not set");
   const after = optionsOf(world);
-  // Spawn keeps permanent but not run, so speed should be 1 (no permanent yet) — set on join, not every tick
+  // Spawn keeps permanent but not run, so speed should be 1 (no permanent yet) - set on join, not every tick
   assert.equal(after.speedMultiplier, 1, "spawn did not reset speedMultiplier");
   assert.equal(after.runningSpeed, 7, "spawn did not reset runningSpeed");
   assert.equal(after.walkingSpeed, 4, "spawn did not reset walkingSpeed");
@@ -1758,7 +1758,7 @@ test("crate barrier: only opener can open, via api.setBlockData storing opener n
   assert.ok(afterData && afterData.crateOwnerId === "p1", "ownership should persist after lock expiry");
   // lock timer may remain if not tracked via activeCrates (manual setBlockData), but ownership must stay and open must still be blocked
   res = world.context.onPlayerAttemptOpenChest("p2", pos[0], pos[1], pos[2], false, false);
-  assert.equal(res, "preventOpen", "other still prevented after time/distance — must pay to re-roll");
+  assert.equal(res, "preventOpen", "other still prevented after time/distance - must pay to re-roll");
 });
 
 test("crate rollback protection: 16s lock prevents other rolling same crate", () => {

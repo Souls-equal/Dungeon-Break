@@ -1,11 +1,11 @@
 /**
- * Crate system — logic (api-free core + api helpers)
+ * Crate system - logic (api-free core + api helpers)
  * Mirrors the example given by the user exactly.
  */
 
 import { CRATE_KEYS, AIR_CHANCE, LOOT_TABLE, CRATE_LOCK_MS, CRATE_CLEAR_DISTANCE } from "./config.js";
 
-// Registry for 16s roll protection — tested every second per spec
+// Registry for 16s roll protection - tested every second per spec
 const activeCrates = new Map(); // key "x|y|z" -> { x, y, z, ownerId, lockUntil }
 
 // Bloxd chests have 36 slots, not 27 (field guide §9.5 CONFIRMED). Keep in sync everywhere.
@@ -35,7 +35,7 @@ function safeSetBlockData(api, x, y, z, data) {
   try {
     const s = JSON.stringify(data);
     if (s && s.length > 800) {
-      // Force sanitize — discard everything but allowed keys
+      // Force sanitize - discard everything but allowed keys
       data = sanitizeCrateData(data);
     }
   } catch (_) {
@@ -257,7 +257,7 @@ export function tickCrateLocks(api) {
   }
 }
 
-// Only roller can open — no exceptions (new barrier)
+// Only roller can open - no exceptions (new barrier)
 export function isChestOwnedByOther(api, chestPos, playerId) {
   const p = normalizeChestPos(chestPos);
   if (!p) return false;
@@ -321,7 +321,7 @@ export function clearChestInventory(api, chestPos) {
     try { data = api.getBlockData(p.x, p.y, p.z); } catch (_) { data = null; }
     if (data && typeof data === "object") {
       const sanitized = sanitizeCrateData(data);
-      // If original had extra keys beyond allowed, it likely contained inventory — replace with sanitized small version
+      // If original had extra keys beyond allowed, it likely contained inventory - replace with sanitized small version
       const extraKeys = Object.keys(data).filter(k => !ALLOWED_CRATE_KEYS.includes(k));
       if (extraKeys.length > 0) {
         safeSetBlockData(api, p.x, p.y, p.z, sanitized);
@@ -329,7 +329,7 @@ export function clearChestInventory(api, chestPos) {
     }
   } catch (_) {}
 
-  // 2) Try atomic clear (best for full chests — single call, no per-slot serialization of full inventory)
+  // 2) Try atomic clear (best for full chests - single call, no per-slot serialization of full inventory)
   let clearedByAtomic = false;
   try {
     if (typeof api.clearStandardChest === "function") {
@@ -347,14 +347,14 @@ export function clearChestInventory(api, chestPos) {
     } catch (_) {}
   }
 
-  // 3) Fallback: brute force Air on all 36 slots — 3 args only (Air ignores amount), no undefined playerId
+  // 3) Fallback: brute force Air on all 36 slots - 3 args only (Air ignores amount), no undefined playerId
   // Use minimal args to avoid large argument serialization. Each slot cleared individually.
   for (let i = 0; i < CHEST_SLOT_COUNT; i++) {
     try { api.setStandardChestItemSlot(posArr, i, "Air"); } catch (_) {}
   }
 
   // 4) Last resort: if still not empty (some engines need explicit Air with player context), try with correct arity
-  // We do not pass undefined — we omit optional args entirely.
+  // We do not pass undefined - we omit optional args entirely.
 }
 
 // Queue for tick-striped safe clearing of extremely full chests (Argument too large guard, field guide §1.3)
@@ -395,14 +395,14 @@ export function isChestClearQueueBusy() {
 export function clearChestInventoryChunked(api, chestPos, onDone) {
   if (isCrateInUse(api, chestPos)) {
     if (onDone) try { onDone(false); } catch(_){}
-    try { const pp = normalizeChestPos(chestPos); if (pp) { const n = (()=>{try{return api.getBlockData(pp.x,pp.y,pp.z)||{}}catch(_){return{}}})().crateOwnerName; if (n) api.sendMessage(n, [{str:"Crate in use — cannot clear", style:{color:"#ff5555"}}]); } } catch(_){}
+    try { const pp = normalizeChestPos(chestPos); if (pp) { const n = (()=>{try{return api.getBlockData(pp.x,pp.y,pp.z)||{}}catch(_){return{}}})().crateOwnerName; if (n) api.sendMessage(n, [{str:"Crate in use - cannot clear", style:{color:"#ff5555"}}]); } } catch(_){}
     return false;
   }
   const p = normalizeChestPos(chestPos);
   if (!p) { if (onDone) try { onDone(); } catch(_){} return true; }
   const posArr = [p.x, p.y, p.z];
 
-  // Try atomic first — if it works, we're done sync (best for Argument too large)
+  // Try atomic first - if it works, we're done sync (best for Argument too large)
   try {
     if (typeof api.clearStandardChest === "function") { api.clearStandardChest(posArr); if (onDone) onDone(true); return true; }
   } catch (_) {}
@@ -420,7 +420,7 @@ export function clearChestInventoryChunked(api, chestPos, onDone) {
   enqueueChestClear(posArr, CHEST_SLOT_COUNT);
   // Also try to sanitize blockData immediately (small write)
   // Caller can listen for completion via queue empty; we invoke onDone async after ~ (36/6)=6 ticks = 300ms
-  // For now, don't poll — worldCode tick will drain queue; we notify immediate that async started
+  // For now, don't poll - worldCode tick will drain queue; we notify immediate that async started
   if (onDone) {
     // Defer callback to avoid blocking; worldCode will handle message
     try { onDone(false); } catch(_){}
@@ -432,7 +432,7 @@ export function clearChestInventoryChunked(api, chestPos, onDone) {
 export function _clearQueueForTest() { chestClearQueue.length = 0; }
 
 function playerIdFallback(api, chestPos) {
-  // helper to keep signature compatible when playerId non dispo — on tente sans
+  // helper to keep signature compatible when playerId non dispo - on tente sans
   return undefined;
 }
 
@@ -445,7 +445,7 @@ export function generateChest(api, playerId, chestPos, rarity, random = Math.ran
     if (data && data.crateOwnerId) {
       try { const n = api.getEntityName ? api.getEntityName(data.crateOwnerId) : null; if (n) ownerDisplay = n; } catch (_) {}
     }
-    try { api.sendMessage(playerId, [{str:"Busy — wait ", style:{color:"#ff5555"}}, {str:`${remaining}s`, style:{color:"#ffd700"}}]); } catch(_) { try { api.sendMessage(playerId, "This crate is being used by " + ownerDisplay + " - please wait " + remaining + "s"); } catch(_){} }
+    try { api.sendMessage(playerId, [{str:"Busy - wait ", style:{color:"#ff5555"}}, {str:`${remaining}s`, style:{color:"#ffd700"}}]); } catch(_) { try { api.sendMessage(playerId, "This crate is being used by " + ownerDisplay + " - please wait " + remaining + "s"); } catch(_){} }
     return false;
   }
   // Anti double-open par le proprio pendant qu'il fouille (5-15s): isChestLocked laisse passer le proprio, on bloque ici explicitement
@@ -456,7 +456,7 @@ export function generateChest(api, playerId, chestPos, rarity, random = Math.ran
       if (now < data.crateLockUntil) {
         // même proprio mais lock encore actif (= il est encore dedans ou vient d'ouvrir) → on bloque le re-roll qui ferait un clear forcé mid-view
         const remaining = Math.ceil((data.crateLockUntil - now) / 1000);
-        try { api.sendMessage(playerId, [{str:"Already opened — wait ", style:{color:"#ff5555"}}, {str:`${remaining}s`, style:{color:"#ffd700"}}, {str:" or move 6 blocks", style:{color:"#aaaaaa"}}]); } catch(_) {}
+        try { api.sendMessage(playerId, [{str:"Already opened - wait ", style:{color:"#ff5555"}}, {str:`${remaining}s`, style:{color:"#ffd700"}}, {str:" or move 6 blocks", style:{color:"#aaaaaa"}}]); } catch(_) {}
         return false;
       }
     }
@@ -466,7 +466,7 @@ export function generateChest(api, playerId, chestPos, rarity, random = Math.ran
       const data2 = (()=>{ try{ return api.getBlockData(altPos[0],altPos[1],altPos[2])||{} }catch(_){return {}} })();
       if (data2 && data2.crateOwnerId === playerId && data2.crateLockUntil && nowMs(api) < data2.crateLockUntil) {
         const remaining = Math.ceil((data2.crateLockUntil - nowMs(api)) / 1000);
-        try { api.sendMessage(playerId, [{str:"Already opened — wait ", style:{color:"#ff5555"}}, {str:`${remaining}s`, style:{color:"#ffd700"}}]); } catch(_) {}
+        try { api.sendMessage(playerId, [{str:"Already opened - wait ", style:{color:"#ff5555"}}, {str:`${remaining}s`, style:{color:"#ffd700"}}]); } catch(_) {}
         return false;
       }
     }

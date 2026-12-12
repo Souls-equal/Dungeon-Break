@@ -4,12 +4,12 @@
  * Everything this file does is a consequence of three facts:
  *
  * 1. `api.copyChunk(fromPos, toPos)` copies a whole 32x32x32 chunk in one call,
- * and its documentation names the use case — "storing 'template' chunks that
+ * and its documentation names the use case - "storing 'template' chunks that
  * can be continuously copied to a new position". Measured in game: the copy
  * itself is done within a tick.
  *
  * 2. "NOTE: Does nothing if the source chunk is not loaded." A copy from an
- * unloaded chunk is not an error, it is silence — so both ends are checked
+ * unloaded chunk is not an error, it is silence - so both ends are checked
  * rather than assumed.
  *
  * 3. A `getBlock` in a chunk the server has not sent *is* the request for it, and
@@ -48,8 +48,8 @@ export function createLoader({ api, log }) {
    *
    * A dungeon is built at a place drawn for the player who enters it, so two players
    * in the same difficulty are in two different dungeons: their plans, their queues
-   * and their copies are separate. The key is the entry id — a player id, or
-   * `"-" + difficulty.id` for a level driven without players — and `claimOrigin`
+   * and their copies are separate. The key is the entry id - a player id, or
+   * `"-" + difficulty.id` for a level driven without players - and `claimOrigin`
    * prefers the player's own previous state when it draws.
    *
    * What is shared by all entries of a difficulty: the templates (one list) and the
@@ -121,7 +121,7 @@ export function createLoader({ api, log }) {
    *
    * With an entry id it is **that entry's** dungeon, created on demand. Without one
    * the callers that predate per-entry dungeons get the most recent entry of the
-   * difficulty — which is what a report, a rescue or a manual entry mean.
+   * difficulty - which is what a report, a rescue or a manual entry mean.
    */
   function levelState(difficulty, entryId) {
     const id = entryOf(entryId === undefined ? null : entryId);
@@ -189,12 +189,12 @@ export function createLoader({ api, log }) {
    *
    * **Every entry draws a new place.** That is what makes two players certain not to
    * meet: the square is 200 000 blocks across and a view is 96 blocks wide, so the
-   * only way to meet is to draw the same spot twice — which is checked, not hoped.
+   * only way to meet is to draw the same spot twice - which is checked, not hoped.
    *
    * The check is against the origins of every dungeon that exists right now, and the
-   * distance is measured between chunk coordinates, in **all three directions** —
+   * distance is measured between chunk coordinates, in **all three directions** -
    * x, y and z. Height counts like the rest: a room fills its chunk, so two dungeons
-   * 20 000 blocks apart vertically are as far as two 20 000 blocks apart on the map. A dungeon that already has a place keeps it — calling this twice
+   * 20 000 blocks apart vertically are as far as two 20 000 blocks apart on the map. A dungeon that already has a place keeps it - calling this twice
    * must not move a player's rooms. A fresh place is asked for by `newOrigin`.
    *
    * `spawnSeparation` is a floor, not a theorem: past a few hundred simultaneous
@@ -209,7 +209,7 @@ export function createLoader({ api, log }) {
 
     const separationChunks = Math.ceil(DUNGEON_CONFIG.spawnSeparation / SIZE);
     // Every dungeon that exists right now. A dungeon whose player left was released
-    // and is not in this list, so its place may be drawn again — which is what keeps
+    // and is not in this list, so its place may be drawn again - which is what keeps
     // the square usable after a few hundred entries.
     const others = [];
     for (const other of states.values()) {
@@ -251,7 +251,7 @@ export function createLoader({ api, log }) {
   /**
    * Gives a dungeon a new place on request.
    *
-   * Used by an entry that wants a fresh dungeon for the same player — the pad to the
+   * Used by an entry that wants a fresh dungeon for the same player - the pad to the
    * same difficulty, or a re-entry after leaving. Nothing is deleted: the old rooms
    * stay where they are and are never visited again.
    */
@@ -275,7 +275,7 @@ export function createLoader({ api, log }) {
   /**
    * What one cell of a chunk says: a block name, or `null` when it says nothing.
    *
-   * `null` is the server telling us the chunk is not here **yet** — and the read
+   * `null` is the server telling us the chunk is not here **yet** - and the read
    * itself is what asks for it. That is the whole loading mechanism: one read, then
    * `chunkLoadTicks` later the chunk exists.
    */
@@ -287,19 +287,19 @@ export function createLoader({ api, log }) {
   /**
    * What a chunk says about itself, from one cell on each of its two Bedrock layers.
    *
-   * The cell is the middle of the chunk — the same cell a player lands next to and
+   * The cell is the middle of the chunk - the same cell a player lands next to and
    * the same one a room's Concrete pad occupies. Three answers, and they are the
    * whole state machine of this engine:
    *
-   * - `loaded: false` — the read returned `null`, so the chunk has not been sent.
+   * - `loaded: false` - the read returned `null`, so the chunk has not been sent.
    * The read itself is the request: the server creates it, and it is ready
    * `chunkLoadTicks` later;
-   * - `occupied: true` — the cell reads **Bedrock**, the shell every room has on
+   * - `occupied: true` - the cell reads **Bedrock**, the shell every room has on
    * its floor and its ceiling. A room is there. This is the owner's rule, and it
    * is deliberately *only* Bedrock: any other block at that depth is terrain the
    * world already had, not a room, and counting it as one would make the engine
    * skip a copy and leave a player with nothing to land on;
-   * - `occupied: false` — the chunk is here and the cell is not Bedrock. If it is
+   * - `occupied: false` - the chunk is here and the cell is not Bedrock. If it is
    * Air, the slot is free; if it is anything else, it is ground, and a room is
    * copied over it.
    *
@@ -344,7 +344,7 @@ export function createLoader({ api, log }) {
    * Is this room already cleared?
    *
    * The record is **in the room**, in the corner block of its bottom layer, written with
-   * `setBlockData` — so it survives a restart, a relog and a walk away, and it is the
+   * `setBlockData` - so it survives a restart, a relog and a walk away, and it is the
    * world that answers instead of our memory. `setBlockData` stores data about a block;
    * it does not write a block, which is why it is allowed at all.
    *
@@ -380,7 +380,7 @@ export function createLoader({ api, log }) {
   /**
    * Kills every mob of a dungeon: on leaving, on a new entry, and on a death.
    *
-   * `respawning` keeps the rooms **known** — a room whose mobs were killed by the game's
+   * `respawning` keeps the rooms **known** - a room whose mobs were killed by the game's
    * respawn must be able to fill again, or the player comes back to a dungeon that can
    * never have another fight. Leaving a dungeon forgets them instead: nothing is waiting
    * for a player who is gone.
@@ -428,7 +428,7 @@ export function createLoader({ api, log }) {
    * Records the mobs a room got, so a copy of this room can kill them later.
    *
    * `null` entries are kept on purpose: `attemptSpawnMob` returns before the mob exists,
-   * so a spawn that answers nothing yet is not a failed spawn — it is a mob we cannot
+   * so a spawn that answers nothing yet is not a failed spawn - it is a mob we cannot
    * name, and it is dropped when the room is cleared.
    */
   function trackRoomMobs(level, chunkX, chunkZ, mobIds) {
@@ -451,7 +451,7 @@ export function createLoader({ api, log }) {
   /**
    * Has this chunk of this level been dealt with?
    *
-   * `planned` is the session's short memory — queued, being copied, placed — and it
+   * `planned` is the session's short memory - queued, being copied, placed - and it
    * is what keeps a scan every four ticks from queueing the same chunk twice. It is
    * **not** what decides whether a room is built: the world decides that, with the
    * Bedrock probe, so this can forget without cost.
@@ -464,14 +464,14 @@ export function createLoader({ api, log }) {
    * The **world Y** of the first block a player can stand on, in one column.
    *
    * Walked from the bottom of the chunk upward, taking the first cell that is
-   * neither Air nor Bedrock — the room's own floor, and not the shell under it.
+   * neither Air nor Bedrock - the room's own floor, and not the shell under it.
    * `null` means the column is not readable, or has nothing to stand on.
    *
    * It returns an absolute coordinate rather than a cell count, and that difference
    * is the bug this function used to carry: the landing was built as
    * `layerBottom + cellCount`, which is the copy's Y only while the template sits on
    * the grid the table claims. Measuring from the block that was actually read cannot
-   * drift — the copy moves that block by `toY - sourceY`, and nothing else.
+   * drift - the copy moves that block by `toY - sourceY`, and nothing else.
    */
   function floorBlockYAt(baseX, baseY, baseZ, localX, localZ) {
     for (let cell = 0; cell < DUNGEON_CONFIG.floorProbeMaxCells; cell += 1) {
@@ -495,7 +495,7 @@ export function createLoader({ api, log }) {
    * Where a player lands in the entrance room, **tested where the player will be**.
    *
    * The height is no longer inferred from the floor. The previous versions computed a
-   * number from the template and then trusted it — measured, corrected, recomputed from
+   * number from the template and then trusted it - measured, corrected, recomputed from
    * the copy, and the player still came out inside the block. What this does instead is
    * the one thing that needs no theory: it asks the world whether the cell the player
    * would occupy is free, and moves the landing until it is.
@@ -504,7 +504,7 @@ export function createLoader({ api, log }) {
    *
    * 1. the landing is drawn inside `landingMargin`, on the floor of the room that was
    * copied, `spawnAboveFloor` cells above it;
-   * 2. the middle cell is tested, then the ring of cells around it — the two cells a
+   * 2. the middle cell is tested, then the ring of cells around it - the two cells a
    * standing player occupies (this one and the one above) must both be Air;
    * 3. if nothing in that ring works, the whole landing is lifted one block and the
    * test runs again, `landingSearchLift` times;
@@ -529,8 +529,8 @@ export function createLoader({ api, log }) {
     const [centreX, centreZ] = DUNGEON_CONFIG.probeLocalXZ;
     const margin = DUNGEON_CONFIG.landingMargin;
     const span = SIZE - margin * 2;
-    // A level that has handed out every column it draws from — hundreds of entries, or a
-    // player who keeps falling out of the world — starts over rather than repeating one
+    // A level that has handed out every column it draws from - hundreds of entries, or a
+    // player who keeps falling out of the world - starts over rather than repeating one
     // cell for ever.
     if (level.landings.size >= span * span) level.landings.clear();
 
@@ -545,7 +545,7 @@ export function createLoader({ api, log }) {
     /**
      * The first free cell of a ring around `(localX, localZ)`, at `y`.
      *
-     * The middle first, then the eight cells around it — the owner's order, and it means
+     * The middle first, then the eight cells around it - the owner's order, and it means
      * a working landing is never moved for the fun of it. A cell outside the margin is
      * skipped: those are the room's own walls, and a cell there is a cell inside a wall.
      */
@@ -570,7 +570,7 @@ export function createLoader({ api, log }) {
       const localZ = margin + Math.floor(Math.random() * span);
       // The pads live at the centre: never land on one, or the player is sent to the next
       // difficulty before they have seen the room. One step aside is enough, and it costs
-      // no attempt — a draw spent to be thrown away is a chance the player does not get.
+      // no attempt - a draw spent to be thrown away is a chance the player does not get.
       if (localX === centreX && localZ === centreZ) {
         localX = localX === margin ? margin + 1 : localX - 1;
       }
@@ -602,7 +602,7 @@ export function createLoader({ api, log }) {
    * The cells are found exactly like the player's landing, and for the same reason: a
    * cell is only usable when **its own block and the one above are not solid**.
    *
-   * Solid, not air — and that is the owner's correction: the dungeon has plants, and a
+   * Solid, not air - and that is the owner's correction: the dungeon has plants, and a
    * player (or a mob) walks through them. `getBlockSolidity` is the question to ask, and
    * it answers `true` for a chunk that has not been sent, which errs on the side of
    * "not a place to stand" rather than spawning a mob in the void.
@@ -641,7 +641,7 @@ export function createLoader({ api, log }) {
       const z = baseZ + localZ;
       // The pads live at the centre of a room: a mob standing there would send the player
       // to the next level the moment they touch it. Never spawn on the pads, and not on
-      // the cell beside them either — a mob paces.
+      // the cell beside them either - a mob paces.
       const [centreX, centreZ] = DUNGEON_CONFIG.probeLocalXZ;
       if (Math.abs(localX - centreX) <= 1 && Math.abs(localZ - centreZ) <= 1) continue;
       if (!bodyFits(x, spawnY, z)) continue;
@@ -659,7 +659,7 @@ export function createLoader({ api, log }) {
     // **The comparison is against the count this room started with**, not against the
     // count left by the previous room. The old form moved its high-water mark forward on
     // every pass, so a refusal seen *after* the mark was carried into the next room as
-    // "before" and never counted again — and a type drawn in the last attempts of the last
+    // "before" and never counted again - and a type drawn in the last attempts of the last
     // room was never seen at all. A refusal is a refusal: it is filed for every type whose
     // count grew in this room, whatever the draw did, and the room cannot be filled again
     // afterwards anyway (`populated` remembers it).
@@ -674,7 +674,7 @@ export function createLoader({ api, log }) {
         const key = refusalKey(level, mob.type);
         const refusals = level.mobRefusals.get(key) || 0;
         const before = level.mobRefusalsAtRoomStart.get(key) || 0;
-        // Only ban after repeated nulls, not a single cap hiccup — otherwise a busy
+        // Only ban after repeated nulls, not a single cap hiccup - otherwise a busy
         // hell room (8 mobs) that hits the global mob cap would ban half the bestiary.
         if (refusals > before + 2) {
           level.refusedMobs.set(key, "attemptSpawnMob answered null in a room that worked");
@@ -717,7 +717,7 @@ export function createLoader({ api, log }) {
    * Spawns one mob, **at random** among the types this level can still use.
    *
    * The rotation starts at a drawn type and walks the rest, so an unlucky type never
-   * blocks a slot and a level never becomes a room of one breed — the bestiary is meant to
+   * blocks a slot and a level never becomes a room of one breed - the bestiary is meant to
    * be mixed.
    *
    * Stats are queued, not applied: `attemptSpawnMob` is asynchronous, and a `setMobSetting`
@@ -765,8 +765,8 @@ export function createLoader({ api, log }) {
    * Applies the queued stats of mobs that have just been spawned.
    *
    * One tick after the spawn, the mob exists and `setMobSetting` sticks. A mob whose
-   * settings cannot be read — one the game refused after all, or one that died in the
-   * meantime — is dropped silently: there is nothing to fix and nothing to report.
+   * settings cannot be read - one the game refused after all, or one that died in the
+   * meantime - is dropped silently: there is nothing to fix and nothing to report.
    */
   function flushMobTuning(level) {
     if (level.pendingTuning.length === 0) return 0;
@@ -789,7 +789,7 @@ export function createLoader({ api, log }) {
       // mob on its old health, and scaling only `initialHealth` would leave it capped.
       // Two decimals, not one: 5 × (1.75 × 3) is 26.25 damage, and a tenth of that is a
       // balance change nobody asked for.
-      // Health must be an integer — the game rejects fractional HP.
+      // Health must be an integer - the game rejects fractional HP.
       const isHealth = setting === "maxHealth" || setting === "initialHealth";
       const value = isHealth
         ? Math.round(base * factor)
@@ -808,7 +808,7 @@ export function createLoader({ api, log }) {
    *
    * The answer is recorded as it is given: asking twice is asking about one room twice, and
    * the caller pays once. The set lives on the level and dies with `release`, so a new entry
-   * — a new place — discovers everything again, which is what a new run means.
+   * - a new place - discovers everything again, which is what a new run means.
    */
   function discoverRoom(level, chunkX, chunkZ) {
     const key = chunkKey(chunkX, chunkZ);
@@ -823,7 +823,7 @@ export function createLoader({ api, log }) {
    * This is the owner's rule, and it is also the only memory-safe version of it: mobs
    * exist only for the rooms next to the player, so a dungeon can never accumulate them.
    *
-   * The room the player is in keeps its mobs — that is the room they are fighting in —
+   * The room the player is in keeps its mobs - that is the room they are fighting in -
    * and every other room of the dungeon loses them. **Nothing is marked clear here**: a
    * room is clear when its last mob dies, and the entrance is marked clear by the caller,
    * which is the one room the owner wants clear from the start.
@@ -841,7 +841,7 @@ export function createLoader({ api, log }) {
     const key = chunkKey(chunkX, chunkZ);
     // The room the player is in is wanted **with its mobs**: walking into a room full of
     // zombies is the fight, and killing the mobs of the other rooms is what the owner
-    // asked for — not killing the ones in front of the player.
+    // asked for - not killing the ones in front of the player.
     const wanted = new Set([key]);
 
     for (const [dx, dz] of DUNGEON_CONFIG.mobRoomsAround) {
@@ -858,8 +858,8 @@ export function createLoader({ api, log }) {
       // still gets its mobs.
       if (level.populated.has(roomKey)) continue;
       // **A room, not just a chunk.** `placed` is the loader's own probe answering "a room
-      // is there", so a neighbouring chunk that is merely loaded — an empty chunk of the
-      // undeveloped dungeon — never gets mobs floating in the void. A read cannot say
+      // is there", so a neighbouring chunk that is merely loaded - an empty chunk of the
+      // undeveloped dungeon - never gets mobs floating in the void. A read cannot say
       // this: an empty chunk answers "Air", exactly like a room's air.
       if (level.planned.get(roomKey) !== "placed") continue;
       const spawnedIds = spawnRoomMobs(level, x, z, spawnY);
@@ -880,8 +880,8 @@ export function createLoader({ api, log }) {
   /**
    * A mob vanished without being killed. It is forgotten, and the room is **not** cleared.
    *
-   * The game despawns mobs for its own reasons — too far from a player, too many mobs for
-   * the number of players online — and reading any of those as "the player won this room"
+   * The game despawns mobs for its own reasons - too far from a player, too many mobs for
+   * the number of players online - and reading any of those as "the player won this room"
    * would hand out a cleared room for free.
    */
   function mobGone(level, mobId) {
@@ -938,7 +938,7 @@ export function createLoader({ api, log }) {
    * Drops memory of chunks that are no longer near the player.
    *
    * `planned` is what stops a scan from re-reading and re-queueing the same room
-   * every four ticks, so it has to be kept — but only for the view, or it grows
+   * every four ticks, so it has to be kept - but only for the view, or it grows
    * by twenty-five entries per chunk the player crosses, for ever.
    */
   function forgetFarChunks(level, playerChunkX, playerChunkZ) {
@@ -946,7 +946,7 @@ export function createLoader({ api, log }) {
     //
     //   - a chunk **placed** counts as done for a wider ring than the one we build
     //     in, so a player who walks back does not ask the server for its record
-    //     again — the room cannot un-build itself;
+    //     again - the room cannot un-build itself;
     //   - a chunk in **flight** is forgotten as soon as it leaves the ring we build
     //     in, so the plan follows the player instead of growing behind them.
     const doneReach = DUNGEON_CONFIG.viewChunks * 2;
@@ -1014,7 +1014,7 @@ export function createLoader({ api, log }) {
         continue;
       }
       if (probe.occupied) {
-        // A room is already there — from this session or from a previous one. This
+        // A room is already there - from this session or from a previous one. This
         // is the whole benefit of the Bedrock record: a level no longer rebuilds
         // what it finds, and no marker has to be written to know it.
         level.planned.set(key, "placed");
@@ -1033,7 +1033,7 @@ export function createLoader({ api, log }) {
    * One read per template chunk, once. The read is the request: a cell in an unsent
    * chunk returns `null` and makes the server send it, ready `chunkLoadTicks` later.
    * Doing it when a level starts gives the first copies something to read, which is
-   * the only reason this exists — the loading itself is not special-cased anywhere.
+   * the only reason this exists - the loading itself is not special-cased anywhere.
    */
   function warmTemplates(difficulty, entryId) {
     const level = levelState(difficulty, entryId);
@@ -1063,8 +1063,8 @@ export function createLoader({ api, log }) {
     const level = levelState(difficulty, entryId);
     const origin = level.origin;
     if (!origin) return null;
-    // The fallback only exists for the case where `templateAt` cannot answer — an
-    // empty usable list is handled by the caller — and it is recorded like any other,
+    // The fallback only exists for the case where `templateAt` cannot answer - an
+    // empty usable list is handled by the caller - and it is recorded like any other,
     // so `landingPosition` reads the room that is really in the chunk.
     const template = templateAt(level, origin.x, origin.z)
       || level.entrance
@@ -1078,7 +1078,7 @@ export function createLoader({ api, log }) {
     const key = chunkKey(originX, originZ);
     // A player who dies, leaves and comes back must not trigger a second copy of the
     // same room, and neither must a restart: the room's own Bedrock answers for it.
-    // Only a chunk whose room is really absent is queued — and if it has not been
+    // Only a chunk whose room is really absent is queued - and if it has not been
     // sent yet, the probe that asks is the same one, so the copy simply waits a
     // couple of ticks.
     if (isPlaced(level, originX, originZ) || roomInChunk(level, originX, originZ)) {
@@ -1122,12 +1122,12 @@ export function createLoader({ api, log }) {
    * Three things can be true of a queued chunk, and none of them is retried in a
    * loop:
    *
-   * - **its destination is not ready** — the server was asked for the chunk by a
+   * - **its destination is not ready** - the server was asked for the chunk by a
    * probe, and it answers `chunkLoadTicks` later. The entry goes back to the end
    * of the queue, and the level keeps building elsewhere meanwhile;
-   * - **its template cannot be read** — `copyChunk` would do nothing, silently.
+   * - **its template cannot be read** - `copyChunk` would do nothing, silently.
    * Read, count, and after `templateReadAttempts`, disable it and say so;
-   * - **both ends answer** — one `copyChunk`, done within the tick.
+   * - **both ends answer** - one `copyChunk`, done within the tick.
    *
    * What a copy cannot do is confirm itself. Nothing is written that could be read
    * back, so a copied room is counted as **in flight** until a probe sees its
@@ -1140,8 +1140,8 @@ export function createLoader({ api, log }) {
     if (!item) return false;
 
     const key = chunkKey(item.chunkX, item.chunkZ);
-    // One chunk may be queued twice — by two scans, or by the entrance ahead of the
-    // queue — and `copyChunk` is the one call in this file whose cost lives on the
+    // One chunk may be queued twice - by two scans, or by the entrance ahead of the
+    // queue - and `copyChunk` is the one call in this file whose cost lives on the
     // server.
     if (level.planned.get(key) === "placing" || level.planned.get(key) === "placed") return true;
     // A template that has been disabled is dropped, not retried: the whole point
@@ -1164,7 +1164,7 @@ export function createLoader({ api, log }) {
 
     // The copy reads the template at its own corner, in its own chunk: `copyChunk`
     // takes any cell inside a chunk, so the source coordinate only has to be
-    // inside the template — and the corner keeps the arithmetic obvious.
+    // inside the template - and the corner keeps the arithmetic obvious.
     const from = item.template.src;
     const to = [
       item.chunkX * SIZE,
@@ -1227,13 +1227,13 @@ export function createLoader({ api, log }) {
    * Reads the rooms this level copied and has not seen yet.
    *
    * A copy is done within a tick, but what the world shows is only what the server
-   * has applied — so the check happens on the **next** tick, never in the tick of
+   * has applied - so the check happens on the **next** tick, never in the tick of
    * the copy. That is the whole difference between counting a request and counting
    * a room.
    *
    * A room still unseen after `chunkLoadTicks` is truly missing: the entry is
    * dropped and the next scan queues it again, one copy away. This is not a retry
-   * loop — the scan is the retry, and it is the same scan that builds everything
+   * loop - the scan is the retry, and it is the same scan that builds everything
    * else.
    */
   function verifyCopied(level) {
@@ -1265,7 +1265,7 @@ export function createLoader({ api, log }) {
    *
    * `chunksByLevel` is a list of `{ difficulty, chunks: [{x, z}] }`: the chunk of
    * every player standing in that level. A level nobody is in is not in the list
-   * at all, and costs nothing — no scan, no copy, no read.
+   * at all, and costs nothing - no scan, no copy, no read.
    */
   function tick(chunksByLevel) {
     for (const { difficulty, entryId, chunks } of chunksByLevel) {
@@ -1298,7 +1298,7 @@ export function createLoader({ api, log }) {
    *
    * A copy that never lands has a small number of causes, and a screenshot of the
    * error message says none of them. This reads the entrance chunk exactly as the
-   * engine does and names the case — it is a diagnostic, so it reads and writes
+   * engine does and names the case - it is a diagnostic, so it reads and writes
    * nothing beyond the probe.
    */
   function explainEntrance(difficulty, entryId) {

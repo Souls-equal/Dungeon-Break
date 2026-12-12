@@ -1,5 +1,5 @@
 /**
- * Analytics wrapper — Bloxd internal only (no external call).
+ * Analytics wrapper - Bloxd internal only (no external call).
  * Uses api.registerAnalyticsEvent when available (custom games), silent otherwise.
  * Respects Bloxd limits: 20 events/min/player, 20 categories, 20 types/cat, 50 values/type.
  *
@@ -59,11 +59,11 @@ export function track(playerId, eventType, eventValue = null, opts = {}) {
     }
     // silently ignore if analytics not available (no api.log fallback)
   } catch(_e) {
-    // Never break game for analytics — silent
+    // Never break game for analytics - silent
   }
 }
 
-// Heatmap position — call ~1/sec per player max (limit 120/min)
+// Heatmap position - call ~1/sec per player max (limit 120/min)
 export function trackPos(playerId, gameCategoryId = null) {
   try {
     if (typeof api === "undefined" || typeof api.registerAnalyticsPlayerPosition !== "function") return;

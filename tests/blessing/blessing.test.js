@@ -60,7 +60,7 @@ test("the six rarities are the owner's, in his order and his colours", () => {
   assert.deepEqual(RARITIES.map((entry) => entry.label), [
     "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic",
   ]);
-  // Cool hexa palette per user request — updated from owner's old palette
+  // Cool hexa palette per user request - updated from owner's old palette
   assert.deepEqual(RARITIES.map((entry) => entry.colour), [
     "#95A5A6", "#2ECC71", "#3498DB", "#9B59B6", "#F1C40F", "#E74C3C",
   ]);
@@ -334,14 +334,14 @@ test("a roll is shown in its rarity's colour, on every surface", () => {
   assert.ok(card.icon.startsWith("fa-solid fa-"));
   assert.ok(card.opts.duration > 0);
 
-  assert.equal(announcementOf(blessing, rarity), `${blessing.name} — ${rarity.label}`);
+  assert.equal(announcementOf(blessing, rarity), `${blessing.name} - ${rarity.label}`);
   assert.ok(nameText(blessing, rarity)[0].style.color);
 });
 
 test("the odds are one function, and the tile does not use them", () => {
   // The owner removed the odds from the roll tile: it was the busiest thing on a tile that
-  // has to fit a level and a point count. The table is still readable — through the chat
-  // report — so `oddsOfTable` keeps its own tests and the tile is simply shorter.
+  // has to fit a level and a point count. The table is still readable - through the chat
+  // report - so `oddsOfTable` keeps its own tests and the tile is simply shorter.
   const table = oddsOfTable();
   assert.match(table, /^Common \d+(\.\d+)?%/);
   assert.equal(table.split(" · ").length, 6, "the report no longer lists six rarities");
@@ -440,7 +440,7 @@ test("a timed blessing is a potion effect of 30 s to 2 min, and nothing else", (
 
 test("every managed option is re-sent, so a removed bonus really goes back to its baseline", () => {
   // The bug this pins: a client option is state the game keeps. Dropping a run blessing and
-  // simply *not mentioning* the option left the old value in place for ever — a run that
+  // simply *not mentioning* the option left the old value in place for ever - a run that
   // never ended. Every option this module owns is therefore always in the payload.
   const bare = optionsFrom({}, []);
   for (const option of ["maxHealth", "receivingDamageMultiplier", "dealingDamageMultiplier", "speedMultiplier"]) {

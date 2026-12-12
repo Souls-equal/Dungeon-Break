@@ -1,5 +1,5 @@
 /**
- * Ranks service — tracks stats, unlocks, selection.
+ * Ranks service - tracks stats, unlocks, selection.
  * Pure logic + db persistence via injected api.
  */
 
@@ -178,7 +178,7 @@ export function createRanksService(options = {}) {
     const hardIds = ["hard", "insane", "nightmare", "hell"];
     if (hardIds.includes(difficultyId)) data.stats.timeHardTicks = (data.stats.timeHardTicks || 0) + ticks;
     if (difficultyId === "hell") data.stats.timeHellTicks = (data.stats.timeHellTicks || 0) + ticks;
-    // don't save every tick — caller saves periodically
+    // don't save every tick - caller saves periodically
   }
 
   function saveTime(playerId) {

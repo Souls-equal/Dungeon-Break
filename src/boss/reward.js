@@ -1,5 +1,5 @@
 /**
- * Boss — rewards / roulette pool
+ * Boss - rewards / roulette pool
  *
  * Spec: roulement montre "toutes les armes spéciales du boss mais aussi des armes
  * normales mais moddées. On ne peut avoir qu'une arme donc c'est pas grave."
@@ -17,7 +17,7 @@ import { WEAPON_BASE_DAMAGE, WEAPON_SET_TIER, weaponMeta } from "../weapons/conf
 import { WEAPON_SET_COLOR } from "../particles/config.js";
 import { CRATE_COLOR } from "../particles/config.js";
 
-// ── Raretés — alignées crates pour cohérence visuelle ───────────────────
+// ── Raretés - alignées crates pour cohérence visuelle ───────────────────
 export const BOSS_RARITIES = [
   { id: "Common",    label: "Common",    color: CRATE_COLOR.Common,    weight: 40, dmgMult: 1.0,  icon: "Stone Key" },
   { id: "Uncommon",  label: "Uncommon",  color: CRATE_COLOR.Uncommon,  weight: 28, dmgMult: 1.08, icon: "Iron Key" },
@@ -28,7 +28,7 @@ export const BOSS_RARITIES = [
 
 const RARITY_BY_ID = Object.fromEntries(BOSS_RARITIES.map((r) => [r.id, r]));
 
-// ── Boss specials — only craftable weapons (see crafting/config.js WEAPON_CRAFTS)
+// ── Boss specials - only craftable weapons (see crafting/config.js WEAPON_CRAFTS)
 // Previous Cursemetal/Voltplate/Kingly weapons had no recipe -> giveItem silently failed -> no physical drop
 export const BOSS_SPECIALS = [
   { name: "Sanguine Sword",  setName: "Sanguine", type: "Sword", tier: 3, baseDamage: 42, color: "#8B0000" },
@@ -63,7 +63,7 @@ export function getBossRewardPool() {
     pool.push({ ...s, isSpecial: true, isModded: false });
   }
 
-  // 2. Normales — depuis WEAPON_BASE_DAMAGE (74 entrées)
+  // 2. Normales - depuis WEAPON_BASE_DAMAGE (74 entrées)
   for (const [name, baseDamage] of Object.entries(WEAPON_BASE_DAMAGE)) {
     // Évite doublon si déjà dans specials
     if (BOSS_SPECIAL_NAMES.has(name)) continue;
@@ -112,7 +112,7 @@ export function pickBossReward(rng = Math.random) {
   return { ...entry, rarity, effectiveDamage };
 }
 
-/** Helper pour UI: texte lower "Tier X • Rarity — Set Type" */
+/** Helper pour UI: texte lower "Tier X • Rarity - Set Type" */
 export function rewardLowerText(reward) {
   if (!reward) return "";
   const tierStr = `Tier ${reward.tier ?? "?"}`;

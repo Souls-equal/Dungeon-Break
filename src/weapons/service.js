@@ -1,5 +1,5 @@
 /**
- * weapons/service.js — dynamic damage + real elemental abilities (PvE only)
+ * weapons/service.js - dynamic damage + real elemental abilities (PvE only)
  * - refreshWeaponStats: update damage stat + description with effective damage
  * - handleHit: per-hit effect per set (DOT, heal, invis, shield, etc.)
  * - onMobKilled: on-kill effect per set (regen stack, vacuum, mines, glowing)
@@ -63,7 +63,7 @@ function flyingMsg(api, playerId, parts, iconName) {
     api.sendFlyingMiddleMessage(playerId, msg, 50, 700);
   } catch (_) {}
 }
-// Particle helpers — use shared spawn wrapper when possible, fallback to direct api call
+// Particle helpers - use shared spawn wrapper when possible, fallback to direct api call
 function spawnPreset(api, pos, presetFn) {
   if (!api || !pos || typeof api.playParticleEffect !== "function") return;
   try {
@@ -231,7 +231,7 @@ function mobsOnBeam(api, start, end, radius) {
       if (deletedEntities.has(String(id))) continue;
       const p = api.getPosition(id);
       if (!p) continue;
-      // Hauteur extrême: on ignore Y (colonne infinie) — demande utilisateur
+      // Hauteur extrême: on ignore Y (colonne infinie) - demande utilisateur
       const d2 = segDistSq2D(p, start, end);
       if (d2 <= r2+4) out.push({ id, pos: p });
     } catch(_) {}
@@ -326,7 +326,7 @@ function damageMob(api, mobId, amount, attackerId) {
   // attackerId est un PlayerId = LifeformId directement, pas {lifeformId: ...}
   try {
     if (typeof api.applyHealthChange === "function") {
-      // 1. essai forme la plus simple (LifeformId direct) — doc officielle
+      // 1. essai forme la plus simple (LifeformId direct) - doc officielle
       try { const r = api.applyHealthChange(mobId, -dmg, attackerId || undefined, true); if (r) return r; } catch(_) {}
       // 2. fallback objet {lifeformId}
       try { const r = api.applyHealthChange(mobId, -dmg, attackerId ? { lifeformId: attackerId } : undefined, true); if (r) return r; } catch(_) {}
@@ -381,7 +381,7 @@ function shieldAdd(api, playerId, add, cap) {
   } catch (_) {}
 }
 // ── Nova helpers ────────────────────────────────────────────────────
-// Ported from Block Pirate v3 — src/blocks/010-spring.js (windBlade, Lime Quick)
+// Ported from Block Pirate v3 - src/blocks/010-spring.js (windBlade, Lime Quick)
 // and src/blocks/020-flame.js (laser, LEN 18). Originals use api.getPlayerFacingInfo.dir
 // normalized + frame(f.dir) + eye offset + hitSeg/hitArea. We adapt to Dungeon Break
 // api (nearbyMobs/damageMob/particles). Green crescent chosen per user request.
@@ -754,7 +754,7 @@ export function handleHit(api, playerId, setName, opts = {}) {
   try {
     if (Number.isFinite(scaled) && scaled > 0) {
       const col = ability.color || "#FFFFFF";
-      // On évite de spammer quand la cible meurt dans la même tick — on affiche quand même
+      // On évite de spammer quand la cible meurt dans la même tick - on affiche quand même
       flyingMsg(api, playerId, [{ str: `${Math.round(scaled)}`, style:{color: col} }]);
     }
   } catch {}
@@ -762,7 +762,7 @@ export function handleHit(api, playerId, setName, opts = {}) {
   // Remember weapon set for kill handler
   try { lastWeaponSet.set(k, setName); } catch(_){}
 
-  // ── Amethite: 4th hit violet zone — every 4th hit, no time cooldown (count-gated)
+  // ── Amethite: 4th hit violet zone - every 4th hit, no time cooldown (count-gated)
   if (setName === "Amethite") {
     const prev = amethiteHits.get(k) || 0;
     const next = prev + 1;
@@ -784,7 +784,7 @@ export function handleHit(api, playerId, setName, opts = {}) {
       return { triggered:false, ability, count: next };
     }
   }
-  // ── Magmasteel: burn 20%/s for 5s — apply DOT and immediate extra damage
+  // ── Magmasteel: burn 20%/s for 5s - apply DOT and immediate extra damage
   else if (setName === "Magmasteel") {
     if (opts.mobId) {
       const burnDmg = Math.max(1, Math.round((scaled||base) * (ability.burnFrac ?? 0.20)));
@@ -836,7 +836,7 @@ export function handleHit(api, playerId, setName, opts = {}) {
     flyingMsg(api, playerId, [{ str: `+${healAmt} `, style:{color:ability.color} }, { str:"HP" }], ability.icon || "Lifesteal");
     triggered = true;
   }
-  // ── Spectral: 3s invisibility — Bloxd retire Invisible quand on attaque, donc on pose avec délai 1 tick
+  // ── Spectral: 3s invisibility - Bloxd retire Invisible quand on attaque, donc on pose avec délai 1 tick
   else if (setName === "Spectral") {
     const invisDur = ability.invisMs ?? 3000;
     // apply immédiat + report
@@ -1196,7 +1196,7 @@ export function tickWeapons(api) {
 }
 
 // ── forget / reset ─────────────────────────────────────────────────────
-// ── throwable callbacks — Boomerang ne passe pas par onPlayerDamagingMob (melee), on le catch ici
+// ── throwable callbacks - Boomerang ne passe pas par onPlayerDamagingMob (melee), on le catch ici
 export function onThrowableUsed(api, playerId, throwableName, thrownEntityId) {
   if (!throwableName || !thrownEntityId) return;
   const name = String(throwableName);

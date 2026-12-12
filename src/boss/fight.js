@@ -1,5 +1,5 @@
 /**
- * Boss — fight basique (spawn mob + HP + mort)
+ * Boss - fight basique (spawn mob + HP + mort)
  *
  * For V1: single tanky mob at insidePos, no phases.
  * - spawn via api.attemptSpawnMob
@@ -32,10 +32,10 @@ import { getFirstBoss, getBossEntry, createBossInstance, getEnabledBosses } from
 
 export const FIGHT_CONFIG = {
   mobType: "Cave Golem",
-  // End-game stats per proposition-boss-endgame.md: 50k–200k HP solo, 400k final. Golem = ~80k base, +15% per player (markdown scalabilité)
+  // End-game stats per proposition-boss-endgame.md: 50k-200k HP solo, 400k final. Golem = ~80k base, +15% per player (markdown scalabilité)
   baseMaxHealth: 80000,
   perPlayerHealth: 12000, // 15% of base
-  baseDamage: 180, // 100–300 per markdown (4% of 4500 HP → ~180)
+  baseDamage: 180, // 100-300 per markdown (4% of 4500 HP → ~180)
   baseSpeed: 1.35,
   minHealth: 50000,
   maxHealth: 200000,
@@ -54,7 +54,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   let emptyTicks = 0;
   let fightTick = 0;
 
-  // suivi HP pour stats (plus de punition — l'arène est déjà murée)
+  // suivi HP pour stats (plus de punition - l'arène est déjà murée)
   let bossConfiguredMaxHp = null;
 
   // ── Scaling dynamique (1/3 + buff par joueur selon puissance) ────────
@@ -65,7 +65,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
   let scalingCurrentDmgMult = 1;
 
   function computeHealth() {
-    // Legacy fallback — now scaling handles it, but keep for tests
+    // Legacy fallback - now scaling handles it, but keep for tests
     const n = Math.max(1, countPlayersInArena() || 1);
     const raw = FIGHT_CONFIG.baseMaxHealth + (n - 1) * FIGHT_CONFIG.perPlayerHealth;
     return Math.max(FIGHT_CONFIG.minHealth, Math.min(FIGHT_CONFIG.maxHealth, raw));
@@ -113,7 +113,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
           try { api.playSound(pid, "entity.ender_dragon.growl", 0.6, 0.9); } catch(_){}
         }
       } catch(_){}
-      // Max+Health together — ensure max adapts equally (fix 220k/160k solo)
+      // Max+Health together - ensure max adapts equally (fix 220k/160k solo)
       try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
       // Robust fallback: even if apply partially failed, force max+health directly
       try { const t=Math.round(newHp); try{ api.setMobSetting(bossMobId,"maxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"initialHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"MaxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"health",t);}catch(_){} try{ api.setMobSetting(bossMobId,"Health",t);}catch(_){} try{ if(typeof api.setHealth==="function") api.setHealth(bossMobId,t);}catch(_){} } catch(_){}
@@ -164,7 +164,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
           }
         }
       } catch(_){}
-      // Max+Health together — ensure max adapts equally (fix 220k/160k solo)
+      // Max+Health together - ensure max adapts equally (fix 220k/160k solo)
       try { applyBossHealthUpdate(api, bossMobId, newHp); } catch(_){}
       try { const t=Math.round(newHp); try{ api.setMobSetting(bossMobId,"maxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"MaxHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"initialHealth",t);}catch(_){} try{ api.setMobSetting(bossMobId,"health",t);}catch(_){} try{ api.setMobSetting(bossMobId,"Health",t);}catch(_){} try{ if(typeof api.setHealth==="function") api.setHealth(bossMobId,t);}catch(_){} } catch(_){}
       try { bossConfiguredMaxHp = newHp; } catch(_){}
@@ -269,14 +269,14 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     emptyTicks = 0;
     activeBossId = bossEntry ? bossEntry.id : "golemGuardian";
 
-    // Enlarge boss x2 minimum — visible threat
+    // Enlarge boss x2 minimum - visible threat
     try {
       const scale = 2.5;
       if (typeof api.setLifeformScale === "function") api.setLifeformScale(bossMobId, scale);
       else if (typeof api.setMobSetting === "function") { try{ api.setMobSetting(bossMobId, "scale", scale); }catch(_){} try{ api.setMobSetting(bossMobId, "size", scale); }catch(_){} }
     } catch(_){}
 
-    // Health depuis config boss — SCALING 1/3 + buff par joueur selon puissance
+    // Health depuis config boss - SCALING 1/3 + buff par joueur selon puissance
     const cfg = bossEntry ? bossEntry.config : FIGHT_CONFIG;
     scalingBossEntry = bossEntry || scalingBossEntry;
     scalingCounted = new Set();
@@ -328,7 +328,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       const col = (bossEntry && bossEntry.color) || "#FF3B30";
       for (const pid of ids) {
         try {
-          api.sendMessage(pid, [_ic("Damage",CC.gold), _cb(" ",CC.gold), _cb(displayName,col), _cs(" has ",CC.white), _cb("spawned",CC.gold), _cs(" !",CC.gold), _cs(`  HP `,CC.gray), _cb(`${Math.round(health).toLocaleString()}`,CC.yellow), _cs("  — good luck",CC.gray)]);
+          api.sendMessage(pid, [_ic("Damage",CC.gold), _cb(" ",CC.gold), _cb(displayName,col), _cs(" has ",CC.white), _cb("spawned",CC.gold), _cs(" !",CC.gold), _cs(`  HP `,CC.gray), _cb(`${Math.round(health).toLocaleString()}`,CC.yellow), _cs("  - good luck",CC.gray)]);
           api.setClientOption(pid, "middleTextUpper", [_ic("Damage",CC.gold), _cb(" ",CC.gold), _cb(displayName,col), _cs("  SPAWNED",CC.white)]);
           api.setClientOption(pid, "middleTextLower", [_cs("HP ",CC.gray), _cb(`${Math.round(health).toLocaleString()}`,CC.yellow), _cs("  • ",CC.dark), _cs("Fight!",CC.white)]);
           scheduleTimeout(() => {
@@ -371,7 +371,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       const doSet = (k, v) => { try { api.setMobSetting(mobId, k, v); } catch (_) {} };
       if (Number.isFinite(curMax) && curMax > 0) {
         const target = Math.round(health);
-        // Max must adapt equally — try all known keys (fix 220k/160k)
+        // Max must adapt equally - try all known keys (fix 220k/160k)
         doSet("maxHealth", target);
         doSet("MaxHealth", target);
         doSet("maxhealth", target);
@@ -379,7 +379,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         doSet("InitialHealth", target);
         try { if (typeof api.setMaxHealth === "function") api.setMaxHealth(mobId, target); } catch(_){}
         try { if (typeof api.setMobMaxHealth === "function") api.setMobMaxHealth(mobId, target); } catch(_){}
-        // maxHealth seul ne heal pas — il faut soigner explicitement le mob
+        // maxHealth seul ne heal pas - il faut soigner explicitement le mob
         // On tente toutes les APIs dispo : setHealth, setMobSetting health/Health, applyHealthChange
         let curHp = null;
         try { curHp = api.getMobSetting(mobId, "health", false); } catch(_){}
@@ -430,7 +430,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
             } catch(_){}
           }, 2);
         } catch(_){}
-        // damage & speed tuning — toujours
+        // damage & speed tuning - toujours
         try {
           const curDmg = api.getMobSetting(mobId, "attackDamage", true);
           if (Number.isFinite(curDmg)) doSet("attackDamage", Math.round(curDmg * 1.2 * 100) / 100);
@@ -452,7 +452,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
         } catch (_) {}
       } else {
         const target = Math.round(health);
-        // Max must adapt equally — try all known keys
+        // Max must adapt equally - try all known keys
         doSet("maxHealth", target);
         doSet("MaxHealth", target);
         doSet("maxhealth", target);
@@ -568,7 +568,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     // flush pending if needed (rare double)
     if (pendingTuning && fightTick % 5 === 0) applyTuning();
 
-    // Live scaling check every 20 ticks (1s) — buff live si nouveau joueur en arène
+    // Live scaling check every 20 ticks (1s) - buff live si nouveau joueur en arène
     if (bossMobId && scalingBossEntry && fightTick % 20 === 0) {
       try { ensureScalingForArenaPlayers(); } catch(_){}
     }
@@ -586,7 +586,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       // Mort non détectée via onMobKilled (ex: despawn natif, ou kill sans hook)
       // On considère victoire si despawn par mort (pas par timeout vide)
       // On évite faux positif: si emptyTicks a déclenché despawn, on ne trigger pas victoire
-      // Ici c'est un poll — on check empty vs kill
+      // Ici c'est un poll - on check empty vs kill
       // Simple: si plus de mob mais on n'a pas clear via empty, c'est une victoire
       const wasEmptyDespawn = emptyTicks >= FIGHT_CONFIG.despawnIfEmptyTicks;
       if (!wasEmptyDespawn) {
@@ -604,7 +604,7 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
       return;
     }
 
-    // Empty arena check — disabled: boss must not despawn when arena empty (persist until killed).
+    // Empty arena check - disabled: boss must not despawn when arena empty (persist until killed).
     // Keep emptyTicks at 0 so wasEmptyDespawn guard never triggers false victory.
     emptyTicks = 0;
   }

@@ -1,25 +1,25 @@
 /**
- * Mesh telegraphs for Golem Guardian — generated via Arena MCP (bloxd-mcp v5.1.0)
+ * Mesh telegraphs for Golem Guardian - generated via Arena MCP (bloxd-mcp v5.1.0)
  * Flat Box decals at y ~ 35.1 (slightly above boss arena floor y=35)
  * Uses attemptCreateMeshEntity("Box", {pos, size, color, emissive, glow})
  * All meshes are non-physics, bottom-center anchored via api.setPosition(e, x, centerY - h/2, z)
  * Cleanup via deleteMeshEntity after cast.
  */
 
-// Stomp ring: 51 parts — outer danger segments + inner dashed + chevrons + core rune
-// Original MCP scene "stomp_ring" — 51 Box parts, baked from particle-studio telegraph logic
+// Stomp ring: 51 parts - outer danger segments + inner dashed + chevrons + core rune
+// Original MCP scene "stomp_ring" - 51 Box parts, baked from particle-studio telegraph logic
 const STOMP_NODES = [
-  // outer ring 24 segs radius 8 — RED
+  // outer ring 24 segs radius 8 - RED
   ...Array.from({length:24}, (_,i)=>{
     const ang=(i/24)*Math.PI*2; const x=Math.cos(ang)*8, z=Math.sin(ang)*8;
     return { pos:[x,0, z], rot:[0,-ang*180/Math.PI,0], size:[1.6,0.12,0.8], color:i%2?[255,0,0]:[255,25,25], emissive:i%2?[140,0,0]:[120,0,0] };
   }),
-  // inner dashed 16 — RED lighter
+  // inner dashed 16 - RED lighter
   ...Array.from({length:16}, (_,i)=>{
     const ang=(i/16)*Math.PI*2+0.15; const x=Math.cos(ang)*7.2, z=Math.sin(ang)*7.2;
     return { pos:[x,0, z], rot:[0,-ang*180/Math.PI,0], size:[0.9,0.10,0.45], color:[255,30,30], emissive:[120,10,10] };
   }),
-  // 4 chevrons inward (2 boxes each) — RED
+  // 4 chevrons inward (2 boxes each) - RED
   ...Array.from({length:4}, (_,i)=>{
     const ang=(i/4)*Math.PI*2; const x=Math.cos(ang)*5.5, z=Math.sin(ang)*5.5;
     return [
@@ -27,13 +27,13 @@ const STOMP_NODES = [
       { pos:[x+Math.cos(ang)*0.7,0, z+Math.sin(ang)*0.7], rot:[0,-ang*180/Math.PI+90,0], size:[0.7,0.10,0.35], color:[255,50,50], emissive:[120,10,10] },
     ];
   }).flat(),
-  // core rune 3 layers — RED
+  // core rune 3 layers - RED
   { pos:[0,0,0], rot:[0,0,0], size:[2.0,0.14,2.0], color:[180,0,0], emissive:[80,0,0] },
   { pos:[0,0.06,0], rot:[0,45,0], size:[1.4,0.10,1.4], color:[255,0,0], emissive:[120,0,0] },
   { pos:[0,0.12,0], rot:[0,0,0], size:[0.55,0.14,0.55], color:[255,100,100], emissive:[160,40,40] },
 ];
 
-// Slam corridor: 12*3 + chevrons + terminator — 44 parts oriented +Z — ORANGE
+// Slam corridor: 12*3 + chevrons + terminator - 44 parts oriented +Z - ORANGE
 const SLAM_NODES_LOCAL = (() => {
   const nodes=[];
   for(let d=0; d<12; d++){
@@ -111,7 +111,7 @@ export function spawnTelegraphMeshes(api, origin, nodes, yawRad=0) {
         }catch(_){}
       }
     }catch(e){
-      // mesh creation failed — fallback to block highlight later
+      // mesh creation failed - fallback to block highlight later
 
     }
   }
@@ -132,7 +132,7 @@ export function spawnStompTelegraph(api, bossPos){
 }
 
 export function spawnSlamTelegraph(api, bossPos, dir){
-  // dir is [dx,0,dz] normalized — we need yaw
+  // dir is [dx,0,dz] normalized - we need yaw
   let yaw=0;
   if(dir && dir.length>=3){
     yaw = Math.atan2(dir[0], dir[2]); // yaw 0 = +Z, 90deg = +X
@@ -142,7 +142,7 @@ export function spawnSlamTelegraph(api, bossPos, dir){
   return spawnTelegraphMeshes(api, bossPos, SLAM_NODES_LOCAL, yaw);
 }
 
-// ── Eclat Glacial (ice) — MCP ice palette #7DD3FC / #0EA5E9 — Box decals flat on floor ──
+// ── Eclat Glacial (ice) - MCP ice palette #7DD3FC / #0EA5E9 - Box decals flat on floor ──
 export const ICE_DASH_CORRIDOR_LOCAL = (() => {
   const nodes=[]; const colorMid=[110,205,255], emissiveMid=[20,60,120];
   const colorEdge=[180,235,255], emissiveEdge=[40,90,150];
@@ -183,10 +183,10 @@ export function spawnIceSmashTelegraph(api, bossPos){
   return spawnTelegraphMeshes(api, bossPos, ICE_SMASH_RING_NODES, 0);
 }
 
-// ── Void Titan — palette #7C3AED / #A78BFA / #4C1D95 ──
+// ── Void Titan - palette #7C3AED / #A78BFA / #4C1D95 ──
 export const VOID_RIFT_CIRCLE_NODES = (() => {
   const nodes=[];
-  // outer danger ring radius 6 (damage radius 6) — 20 segments
+  // outer danger ring radius 6 (damage radius 6) - 20 segments
   for(let i=0;i<20;i++){
     const ang=i/20*Math.PI*2, x=Math.cos(ang)*6, z=Math.sin(ang)*6;
     nodes.push({ pos:[x,0,z], rot:[0,-ang*180/Math.PI,0], size:[1.15,0.13,0.55], color:[124,58,237], emissive:[60,20,110] });
@@ -205,7 +205,7 @@ export const VOID_RIFT_CIRCLE_NODES = (() => {
 })();
 export const VOID_PULL_RING_NODES = (() => {
   const nodes=[];
-  // implosion radius 5 — double ring outer 5 inner 3
+  // implosion radius 5 - double ring outer 5 inner 3
   for(let i=0;i<18;i++){
     const ang=i/18*Math.PI*2, x=Math.cos(ang)*5, z=Math.sin(ang)*5;
     nodes.push({ pos:[x,0,z], rot:[0,-ang*180/Math.PI,0], size:[1.2,0.12,0.55], color:[167,139,250], emissive:[50,30,100] });
@@ -225,7 +225,7 @@ export const VOID_PULL_RING_NODES = (() => {
 })();
 export const VOID_METEOR_CIRCLE_NODES = (() => {
   const nodes=[];
-  // radius 4 — meteor impact
+  // radius 4 - meteor impact
   for(let i=0;i<16;i++){
     const ang=i/16*Math.PI*2, x=Math.cos(ang)*4, z=Math.sin(ang)*4;
     nodes.push({ pos:[x,0,z], rot:[0,-ang*180/Math.PI,0], size:[1.05,0.13,0.50], color:[76,29,149], emissive:[40,15,85] });

@@ -1,5 +1,5 @@
 /**
- * Crafting service — hides all non-modded crafts, then re-exposes
+ * Crafting service - hides all non-modded crafts, then re-exposes
  * only modded crafts + essential vanilla crafts (armors/weapons).
  * Called from onPlayerJoin for each player (per-player recipes).
  */
@@ -40,7 +40,7 @@ export function registerCraftingRecipes(api, playerId) {
     });
   }
   const entries = [...byResult.entries()];
-  // Bloxd limits calls per tick — batch over ticks to avoid "invalid item recipes" spam on rejoin
+  // Bloxd limits calls per tick - batch over ticks to avoid "invalid item recipes" spam on rejoin
   let index = 0;
   const BATCH = 20;
   function flushBatch() {
@@ -78,7 +78,7 @@ export function registerCraftingRecipes(api, playerId) {
       }
     }
     if (index < entries.length) {
-      try { scheduleTimeout(flushBatch, 1); } catch (_) { /* scheduler not ready — flush synchronously */ while (index < entries.length) { const [r, rec] = entries[index++]; try { api.editItemCraftingRecipes(playerId, r, rec); ok+=1; } catch(_){} } }
+      try { scheduleTimeout(flushBatch, 1); } catch (_) { /* scheduler not ready - flush synchronously */ while (index < entries.length) { const [r, rec] = entries[index++]; try { api.editItemCraftingRecipes(playerId, r, rec); ok+=1; } catch(_){} } }
     }
   }
   flushBatch();

@@ -1,5 +1,5 @@
 /**
- * armor/service.js — centralized armor ability system (13 sets × 5 levels)
+ * armor/service.js - centralized armor ability system (13 sets × 5 levels)
  * Integrates with combat: onDamaged, onDealingDamage, onMobKilled, tick
  */
 
@@ -111,7 +111,7 @@ const EXTRA_SLOTS = [46,52];
 export function getArmorCounts(api, playerId){
   const counts=new Map();
   if(!api||!playerId||typeof api.getItemSlot!=="function") return counts;
-  const seenNames=new Set(); // dedupe by full item name, not slot — prevents double-counting same piece in primary+fallback
+  const seenNames=new Set(); // dedupe by full item name, not slot - prevents double-counting same piece in primary+fallback
   const allSlots=[...ARMOR_SLOTS, ...FALLBACK_SLOTS, ...EXTRA_SLOTS];
   for(const slot of allSlots){
     try{

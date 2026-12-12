@@ -1,5 +1,5 @@
 /**
- * Boss base class — lifecycle commun pour tous les bosses
+ * Boss base class - lifecycle commun pour tous les bosses
  * Each boss implements: name, mobType, abilities, tick(), onDamage(), onDeath()
  */
 
@@ -20,14 +20,14 @@ export class BossBase {
   get arenaCenter() { return [67.25, 35.5, -172.75]; }
   get arenaRadius() { return 50; }
 
-  /** Appelé au spawn — peut placer des blocks, annoncer, etc. */
+  /** Appelé au spawn - peut placer des blocks, annoncer, etc. */
   onSpawn(mobId) {
     this.mobId = mobId;
     this.startTick = this.fight ? this.fight.fightTick : 0;
     this.tickCount = 0;
   }
 
-  /** Tick 20/s — abilities, checks, particules */
+  /** Tick 20/s - abilities, checks, particules */
   tick() {
     this.tickCount++;
   }

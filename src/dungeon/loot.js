@@ -3,12 +3,12 @@
  *
  * A chest is a **block of the room's build**, so the code never looks for one and never
  * predicts where one is: the game says which block was clicked, and the answer is either
- * `Chest` or it is not. That is the owner's rule, and it is also the only rule that works —
+ * `Chest` or it is not. That is the owner's rule, and it is also the only rule that works -
  * a hand-built room can put a chest anywhere, and a list of guesses would miss it.
  *
  * Opening a chest is **one write**: the chest becomes `Air`, and the key drops at the middle
  * of the block it was in. Nothing has to remember that the chest was opened, because there
- * is no chest left to open — a room copied again gets its chest back, which is the only
+ * is no chest left to open - a room copied again gets its chest back, which is the only
  * reset wanted.
  */
 
@@ -51,7 +51,7 @@ export function drawChestKey(difficulty, random = Math.random) {
  *
  * `x + 0.5, y, z + 0.5` is the centre of the block's **column**, with `y` left as the
  * chest's own height: a key dropped at `y` sits in the cell the chest occupied, which is
- * where a player's hand is — half a block up would be inside the chest's own lid.
+ * where a player's hand is - half a block up would be inside the chest's own lid.
  *
  * The block is removed **before** the key is dropped: if the drop fails there is no chest
  * to try again with, so the order is the one that cannot duplicate a key. The caller
@@ -66,7 +66,7 @@ export function openChest(api, chest) {
  * The chest a player just clicked, if they are in a dungeon.
  *
  * **Nothing is looked for and nothing is predicted**: a room's chests live in the build, and
- * the game hands over the block the player clicked. So the test is one thing — the block is
+ * the game hands over the block the player clicked. So the test is one thing - the block is
  * `Chest`, and the player's dungeon can say where the chest is (`level.origin`, which a
  * level always has once it is being played).
  *

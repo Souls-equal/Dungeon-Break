@@ -114,7 +114,7 @@ function createServer(options = {}) {
       calls.copy.push({ from: [...from], to: [...to] });
       const sourceKey = chunkKeyOf(from[0], from[1], from[2]);
       const destinationKey = chunkKeyOf(to[0], to[1], to[2]);
-      // Documented behaviour: silence, not an error — at either end.
+      // Documented behaviour: silence, not an error - at either end.
       if (!loadedChunks.has(sourceKey) || !loadedChunks.has(destinationKey)) return;
       const sourceChunk = [Math.floor(from[0] / SIZE), Math.floor(from[1] / SIZE), Math.floor(from[2] / SIZE)];
       const destChunk = [Math.floor(to[0] / SIZE), Math.floor(to[1] / SIZE), Math.floor(to[2])];
@@ -162,7 +162,7 @@ function createServer(options = {}) {
       mob.settings.set(setting, value);
     },
     /**
-     * Solid, and **solid when the chunk is unloaded** — the trap documented in the API
+     * Solid, and **solid when the chunk is unloaded** - the trap documented in the API
      * reference, kept in the fake so a spawn in the void cannot pass a test.
      */
     getBlockSolidity(x, y, z) {
@@ -259,7 +259,7 @@ function createTestLoader(server, templates, difficulty = VERY_EASY, entryId = "
 
 /**
  * Wipes what the loader remembers about the entrance chunk, so `placeEntrance` copies
- * again — the state a fresh level is in, and the state a test needs when it swaps the
+ * again - the state a fresh level is in, and the state a test needs when it swaps the
  * room under the entrance between two runs.
  */
 function forgetEntrance(level) {
@@ -572,7 +572,7 @@ test("the queue and the plan stay bounded as a player walks away", () => {
 
 test("the landing height comes from the room that is really in the entrance chunk", () => {
   // Two rooms of different heights. The landing must stand on the floor of whichever one
-  // was copied into the entrance chunk — never on the catalogue's first entry, which is
+  // was copied into the entrance chunk - never on the catalogue's first entry, which is
   // the bug that put a player five cells inside a room. One world per run, because a
   // second room in the same entrance chunk would be found there and not copied.
   for (const [index, floorY, src] of [[0, 2, TEMPLATE_A], [1, 5, TEMPLATE_B]]) {
@@ -632,7 +632,7 @@ test("a landing is drawn inside the room, away from the walls", () => {
 });
 
 test("the landing is read in the entrance chunk, not in the template's own chunk", () => {
-  // A table that names a chunk which does not hold the room — the one thing a hand-made
+  // A table that names a chunk which does not hold the room - the one thing a hand-made
   // coordinate can get wrong. The landing follows **the copy**: the block that lands in
   // the entrance chunk is the one the player stands on, so the read happens there. The
   // old code read the template's chunk and then wrote the height it guessed, and the
@@ -648,7 +648,7 @@ test("the landing is read in the entrance chunk, not in the template's own chunk
   for (let tick = 0; tick < 5; tick += 1) server.advance();
   loader.placeEntrance(VERY_EASY, entryId);
 
-  // The entrance chunk is empty, so there is no floor to land on — and the engine says
+  // The entrance chunk is empty, so there is no floor to land on - and the engine says
   // so instead of inventing a height from a room that is not there.
   assert.equal(level.entrance.index, 0);
   assert.equal(loader.landingPosition(VERY_EASY, entryId), null,
@@ -854,7 +854,7 @@ test("two players in the same difficulty get two dungeons, not one shared", () =
 
 test("the rooms around an entry are copied on the layer the entry drew", () => {
   // Regression: the layer used to be a constant of the difficulty, so a dungeon
-  // drawn at another height would have been copied onto the old one — a player
+  // drawn at another height would have been copied onto the old one - a player
   // landing in one room and seeing the rest of the level a hundred chunks below.
   const server = createServer();
   server.addTemplate(TEMPLATE_A, { floorY: 2 });
@@ -916,7 +916,7 @@ function withEntranceRoom(server, options = {}) {
     loader.tick([{ difficulty, entryId, chunks: [{ x, z }] }]);
     // The world now shows the room: that is what `placed` records, and what a room must
     // be before it can hold mobs. Confirmed through the loader's own probe where the
-    // template allows it, and stated here otherwise — the copy *did* happen, and the
+    // template allows it, and stated here otherwise - the copy *did* happen, and the
     // test server is a whole room.
     if (level.planned.get(`${x}|${z}`) !== "placed") level.planned.set(`${x}|${z}`, "placed");
   }
@@ -953,7 +953,7 @@ test("the mobs stand at the player's height, and never inside a plant or a wall"
   for (const spawn of spawned) {
     // The height is the player's, unchanged: nothing is searched again.
     assert.equal(spawn.y, STAND_Y, "a mob was spawned at a height the player does not stand at");
-    // And the cell is a cell a body fits in, read with `getBlockSolidity` — not with "Air".
+    // And the cell is a cell a body fits in, read with `getBlockSolidity` - not with "Air".
     assert.equal(server.api.getBlockSolidity(Math.floor(spawn.x), spawn.y, Math.floor(spawn.z)), false,
       "a mob was spawned in a solid block");
     assert.equal(server.api.getBlockSolidity(Math.floor(spawn.x), spawn.y + 1, Math.floor(spawn.z)), false,
@@ -1060,7 +1060,7 @@ test("a mob type the game refuses is dropped, and the others still spawn", () =>
   assert.ok(!Array.from(server.mobs.values()).some((mob) => mob.type === "Zombie"),
     "a refused type was still used");
   // Drawn, not guaranteed: a room draws at random, so the count is what it is and the
-  // test asserts the part that must hold — the room is not left emptier than a room that
+  // test asserts the part that must hold - the room is not left emptier than a room that
   // refuses nothing, which is the failure a fixed fallback would hide.
   assert.ok(level.mobs.get("1|0").length >= MOB_TUNING.hard.count - 1,
     "the room did not get its count from the working types");
@@ -1089,7 +1089,7 @@ test("the difficulty multiplies the stats of the mobs it spawns", () => {
     // same health as a Zombie's 1.0 in Hell, and both are harder than in Very Easy.
     const type = MOB_ROSTER.find((entry) => entry.type === mob.type);
     assert.ok(type, `a mob of a type not in the roster was spawned: ${mob.type}`);
-    // Health is an integer — the game rejects fractional HP — while damage stays
+    // Health is an integer - the game rejects fractional HP - while damage stays
     // readable at two decimals (1.15 × 5 is not exact in binary).
     const health = (type.health === undefined ? 1 : type.health) * hell.health;
     assert.ok(mob.settings.get("maxHealth") === Math.round(150 * health),
@@ -1155,7 +1155,7 @@ test("a type that never answers in a room where the other worked is dropped for 
   // The ban is decided at the end of a room, and needs the type to have been **drawn**:
   // which types a room asks for is a draw, so this test pins the draw instead of hoping
   // for it. `Math.random = () => 0` makes every spawn start at the top of the roster,
-  // which is where `Zombie` sits in Hell — the type the fake server refuses. Without it
+  // which is where `Zombie` sits in Hell - the type the fake server refuses. Without it
   // the test failed about once in forty runs, which is a coin toss, not a rule.
   const realRandom = Math.random;
   Math.random = () => 0;
@@ -1216,7 +1216,7 @@ test("leaving a dungeon forgets its rooms for good", () => {
   loader.forgetMobsForGood(level);
   assert.equal(level.mobs.size, 0);
   // Nothing is spawned again: the tick before `release` must not fill a dungeon nobody
-  // owns — `populated` keeps the rooms known until the record is dropped.
+  // owns - `populated` keeps the rooms known until the record is dropped.
   const spawned = server.calls.spawnMob.length;
   loader.enterRoom(level, 0, 0, STAND_Y);
   assert.equal(server.calls.spawnMob.length, spawned, "a dungeon being left was restocked");

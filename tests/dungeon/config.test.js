@@ -161,7 +161,7 @@ test("the hash is stable across runs", () => {
 // ------------------------------------------------------- chunk coordinates --
 //
 // The rooms are written in chunk coordinates, and a chunk coordinate of `-2` is
-// not `-64 / 32` in the arithmetic a player expects — it is the chunk that
+// not `-64 / 32` in the arithmetic a player expects - it is the chunk that
 // *contains* block −64, whose first block is −64 itself. Getting that boundary
 // wrong shifts a room by one block and the player lands through a wall, so the
 // edge cases are asserted rather than reasoned about.

@@ -1,5 +1,5 @@
 /*
- * Points, offers, and what a player currently holds — **for this session only**.
+ * Points, offers, and what a player currently holds - **for this session only**.
  *
  * The owner's rule: a blessing point is a **custom currency**, and nothing about it has to
  * survive a reconnection. The aura is reset on join, the points are derived from it, and the
@@ -8,7 +8,7 @@
  * A player's account is four things:
  *
  * - **spent**: points already spent on a chosen blessing;
- * - **reserved**: points promised to an offer that is still on the table — an offer costs
+ * - **reserved**: points promised to an offer that is still on the table - an offer costs
  * its point when it is drawn, not when it is picked, or three offers could be rolled
  * from one level's worth of points;
  * - **offer**: the three blessings laid out right now, waiting for a choice;
@@ -21,7 +21,7 @@
  * scopes describe: `permanent` counts, the `run` list, and the `timed` effects still running.
  * The world code reads and writes those; this module only keeps them in order, so a test can
  * assert lifetimes without a fake server. The permanent counts are the one part that *is*
- * saved — by the world, in a player database value — and this module never touches `api`.
+ * saved - by the world, in a player database value - and this module never touches `api`.
  */
 
 import { BLESSINGS, drawChoices, pointsLeft, rarityOf } from "./config.js";
@@ -105,8 +105,8 @@ export function createBlessingService(options = {}) {
   /**
    * Chooses one: **this is the point being spent.**
    *
-   * `index` is a position in the current offer, and anything else — a stale shop, a click on
-   * a card that has been redrawn, a pick made after the offer was consumed — returns `null`
+   * `index` is a position in the current offer, and anything else - a stale shop, a click on
+   * a card that has been redrawn, a pick made after the offer was consumed - returns `null`
    * and costs nothing.
    */
   function choose(playerKey, level, index) {
@@ -247,7 +247,7 @@ export function createBlessingService(options = {}) {
    * Forgets a player: what a join and a leave both do.
    *
    * **A join forgets too**: the game's aura is reset to 0, the account goes with it, and the
-   * permanent stack is rebuilt from the save — never from what was in memory.
+   * permanent stack is rebuilt from the save - never from what was in memory.
    */
   function forget(playerKey) {
     accounts.delete(playerKey);

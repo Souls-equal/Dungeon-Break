@@ -1,5 +1,5 @@
 /**
- * Weapons config — base damages + elemental abilities per set
+ * Weapons config - base damages + elemental abilities per set
  * Used for dynamic damage display (base * dealingMultiplier) and special procs.
  */
 
@@ -18,17 +18,17 @@ export const WEAPON_SET_TIER = {
 
 // Flavor per weapon type (short lore, no dmg numbers)
 export const TYPE_FLAVOR = {
-  Sword: "Balanced blade — high damage, crit 1.35x.",
-  Dagger: "Fast dagger — low damage, double from behind, combo scaling.",
-  Spear: "Dash spear — lunges 7 blocks on hit.",
-  Club: "Heavy club — sword damage + massive knockback.",
-  Mace: "Crushing mace — damage scales with fall/speed.",
-  Whip: "Whip — pulls enemies to you.",
-  Bow: "Chargeable bow — hold to charge, scales with draw.",
-  Crossbow: "Crossbow — slower, higher burst.",
-  Boomerang: "Throwing boomerang — returns, hits twice.",
-  Staff: "Magic staff — channels elemental power.",
-  Blade: "Energy blade — slash + speed + laser.",
+  Sword: "Balanced blade - high damage, crit 1.35x.",
+  Dagger: "Fast dagger - low damage, double from behind, combo scaling.",
+  Spear: "Dash spear - lunges 7 blocks on hit.",
+  Club: "Heavy club - sword damage + massive knockback.",
+  Mace: "Crushing mace - damage scales with fall/speed.",
+  Whip: "Whip - pulls enemies to you.",
+  Bow: "Chargeable bow - hold to charge, scales with draw.",
+  Crossbow: "Crossbow - slower, higher burst.",
+  Boomerang: "Throwing boomerang - returns, hits twice.",
+  Staff: "Magic staff - channels elemental power.",
+  Blade: "Energy blade - slash + speed + laser.",
 };
 
 // Base damages extracted from itemStats.js (72 weapons) + Moonstone + Nova
@@ -45,13 +45,13 @@ export const WEAPON_BASE_DAMAGE = {
   "Nova Blade": 68,
 };
 
-// Elemental ability per set — real gameplay, PvE only
+// Elemental ability per set - real gameplay, PvE only
 // short = tooltip (1 line), desc = longer for docs, icon = valid IngameIconName for flyingMsg
 export const SET_ABILITIES = {
   Amethite: {
     name: "Violet Zone",
     short: "Every 4th hit: violet zone +60%",
-    desc: "Amethite — every 4th hit creates a violet zone dealing +60% damage in an area",
+    desc: "Amethite - every 4th hit creates a violet zone dealing +60% damage in an area",
     color: "#9B59B6",
     icon: "Damage",
     every: 4,
@@ -60,7 +60,7 @@ export const SET_ABILITIES = {
   Magmasteel: {
     name: "Burn",
     short: "Burn 20%/s for 5s (fire)",
-    desc: "Magmasteel — burn for 20% dmg/s over 5s",
+    desc: "Magmasteel - burn for 20% dmg/s over 5s",
     color: "#E74C3C",
     icon: "Damage",
     burnTicks: 5 * 20,
@@ -70,7 +70,7 @@ export const SET_ABILITIES = {
   Rubellite: {
     name: "Ruby Heart",
     short: "Kill: Regen 15s (stack 10/9/8s)",
-    desc: "Rubellite — on kill: Health Regen 15s, stacks if kill within 10/9/8s",
+    desc: "Rubellite - on kill: Health Regen 15s, stacks if kill within 10/9/8s",
     color: "#E91E63",
     icon: "Health Regen",
     regenMs: 15000,
@@ -79,7 +79,7 @@ export const SET_ABILITIES = {
   Serpentite: {
     name: "Venom",
     short: "Poison 10%/s for 8s",
-    desc: "Serpentite — poison deals 10% dmg/s for 8s (weaker, longer)",
+    desc: "Serpentite - poison deals 10% dmg/s for 8s (weaker, longer)",
     color: "#2ECC71",
     icon: "Poisoned",
     poisonTicks: 8 * 20,
@@ -89,7 +89,7 @@ export const SET_ABILITIES = {
   Sanguine: {
     name: "Siphon",
     short: "Heal 5% of damage dealt",
-    desc: "Sanguine — heals 5% of damage as health",
+    desc: "Sanguine - heals 5% of damage as health",
     color: "#8B0000",
     icon: "Lifesteal",
     healFrac: 0.05,
@@ -97,7 +97,7 @@ export const SET_ABILITIES = {
   Spectral: {
     name: "Spectral Veil",
     short: "Invis 3s + vacuum & explosion on kill",
-    desc: "Spectral — 3s invisibility per hit; on kill: vacuum + zone explosion",
+    desc: "Spectral - 3s invisibility per hit; on kill: vacuum + zone explosion",
     color: "#00D4C8",
     icon: "Invisible",
     invisMs: 3000,
@@ -107,7 +107,7 @@ export const SET_ABILITIES = {
   Geo: {
     name: "Stone Skin",
     short: "Shield per hit + mines (3s delay)",
-    desc: "Geo — shield on each hit + mines on nearby mobs on kill (3s delay, avoidable)",
+    desc: "Geo - shield on each hit + mines on nearby mobs on kill (3s delay, avoidable)",
     color: "#D4A574",
     icon: "HealthShield",
     shieldPerHit: 2,
@@ -119,7 +119,7 @@ export const SET_ABILITIES = {
   Astral: {
     name: "Astral Nova",
     short: "Kill: Glowing 15b + tornado + slow aura",
-    desc: "Astral — on kill Glowing 15 blocks (+dmg), tornado on hit, slow aura while held",
+    desc: "Astral - on kill Glowing 15 blocks (+dmg), tornado on hit, slow aura while held",
     color: "#8A2BE2",
     icon: "Glowing",
     glowingMs: 10000,
@@ -131,15 +131,15 @@ export const SET_ABILITIES = {
   },
   Moonstone: {
     name: "Moonlit Edge",
-    short: "No proc — pure damage after Diamond",
-    desc: "Moonstone — juste plus de dégâts que Diamond, pas d'effet",
+    short: "No proc - pure damage after Diamond",
+    desc: "Moonstone - juste plus de dégâts que Diamond, pas d'effet",
     color: "#B0E0E6",
     icon: "Damage",
   },
   Nova: {
     name: "Nova Overdrive",
     short: "Crescent every click · Slash on hit · Speed when held · 20 charges laser",
-    desc: "Nova — Crescent projectile every click, slash on hit, Speed when held, charge per kill (max 20), crouch+attack = long laser 1s/charge",
+    desc: "Nova - Crescent projectile every click, slash on hit, Speed when held, charge per kill (max 20), crouch+attack = long laser 1s/charge",
     color: "#00FFFF",
     icon: "Damage",
     maxCharges: 20,
@@ -188,7 +188,7 @@ export function weaponMeta(weaponName) {
 export function buildDescription(weaponName, effectiveDmg) {
   const meta = weaponMeta(weaponName);
   if (!meta) return null;
-  return `Tier ${meta.tier} ${meta.type.toLowerCase()} — ${meta.flavor} ${effectiveDmg} dmg. ${abilityForSet(meta.setName).short}.`;
+  return `Tier ${meta.tier} ${meta.type.toLowerCase()} - ${meta.flavor} ${effectiveDmg} dmg. ${abilityForSet(meta.setName).short}.`;
 }
 
 export function allWeaponNames() {

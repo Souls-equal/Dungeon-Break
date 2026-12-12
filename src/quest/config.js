@@ -1,5 +1,5 @@
 /**
- * Daily Quests — configuration
+ * Daily Quests - configuration
  *
  * - NPC positioned at [5.5,21,4.5] (lobby, never moves)
  * - One quest per day, daily rotation (UTC)
@@ -12,7 +12,7 @@
  * To add a new quest:
  * 1. Add an entry to QUEST_TEMPLATES with a new `id` and `type`
  * 2. If new type, add a handler in quest/service.js (onProgress(type))
- * 3. Done — daily selection picks automatically from the array
+ * 3. Done - daily selection picks automatically from the array
  */
 
 export const QUEST_NPC_POS = [5.5, 21, 4.5];
@@ -23,7 +23,7 @@ export const QUEST_NPC_LOOK_INTERVAL_TICKS = 100; // 5s @ 20 TPS
 export const QUEST_SIDEBAR_REFRESH_TICKS = 40; // 2s
 
 /**
- * Extensible templates — each entry is an example of a possible quest.
+ * Extensible templates - each entry is an example of a possible quest.
  *
  * `type` determines which event advances the quest:
  * kill            -> onPlayerKilledMob
@@ -365,11 +365,11 @@ export const QUEST_TEMPLATES = [
 /**
  * Compute player power score to scale quest difficulty.
  * Based on real strength: gold (wealth), aura (level), optional equipment.
- * Returns 0..8 — 0 = beginner, 8 = geared veteran.
+ * Returns 0..8 - 0 = beginner, 8 = geared veteran.
  */
 export function powerScore(api, playerId, auraLevelFn, getGoldFn) {
   let score = 0;
-  // Gold — log10 scale
+  // Gold - log10 scale
   try {
     const gold = getGoldFn ? getGoldFn(playerId) : 0;
     if (Number.isFinite(gold) && gold > 0) {
@@ -388,7 +388,7 @@ export function powerScore(api, playerId, auraLevelFn, getGoldFn) {
       else if (lvl >= 6) score += 1;
     }
   } catch (_) {}
-  // Optional equipment scan — 0..60 slots
+  // Optional equipment scan - 0..60 slots
   try {
     if (typeof api.getItemSlot === "function") {
       let bestTier = 0;
@@ -429,7 +429,7 @@ function tierOfItem(name) {
 
 /**
  * Scaled target based on power.
- * Base + 25% per power point — gentle, doesn't punish new players.
+ * Base + 25% per power point - gentle, doesn't punish new players.
  */
 export function scaledTarget(base, power) {
   const mult = 1 + power * 0.25;

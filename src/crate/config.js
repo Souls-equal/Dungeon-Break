@@ -1,11 +1,11 @@
 /**
- * Crate system — config
+ * Crate system - config
  * Keys, air chances and loot tables per rarity.
  * Data only, no api.
  * Amount supports either fixed `amount` or `min`/`max` for inclusive random roll.
  *
  * Règle "au minimum leur crate" (2026-11-23) :
- * - Common (Wooden Key) : bois uniquement — armes/armures bois, Maple, Stick + consommables de base
+ * - Common (Wooden Key) : bois uniquement - armes/armures bois, Maple, Stick + consommables de base
  * - Uncommon (Stone Key) : stone + premiers fragments (Amethite/Magmasteel/Rubellite/Serpentite)
  * - Rare (Iron Key) : fer + fragments Sanguine/Spectral/Geo et + rares
  * - Epic (Gold Key) : or + fragments Astral/Comet/Voltite/Moonstone + tout ce qui est + rare
@@ -34,7 +34,7 @@ export const CRATE_CLEAR_DISTANCE = 6;
 export const CRATE_TICK_MS = 1000;
 
 export const LOOT_TABLE = {
-  // Common — Wood Key : bois, armes/armures bois, bois + basiques
+  // Common - Wood Key : bois, armes/armures bois, bois + basiques
   Common: [
     { name: "Apple", min: 1, max: 5, weight: 55 },
     { name: "Bread", min: 1, max: 4, weight: 40 },
@@ -62,7 +62,7 @@ export const LOOT_TABLE = {
     { name: "Cotton", min: 3, max: 6, weight: 35 },
   ],
 
-  // Uncommon — Stone Key : stone, armes pierre, premiers fragments
+  // Uncommon - Stone Key : stone, armes pierre, premiers fragments
   Uncommon: [
     { name: "Apple", min: 3, max: 8, weight: 55 },
     { name: "Bread", min: 1, max: 7, weight: 40 },
@@ -74,14 +74,14 @@ export const LOOT_TABLE = {
     { name: "Stone Club", amount: 1, weight: 7 },
     { name: "Stone Bow", amount: 1, weight: 7 },
 
-    // Premiers fragments — Serpentite avec les 3 précédents
+    // Premiers fragments - Serpentite avec les 3 précédents
     { name: "Amethite Fragment", min: 1, max: 3, weight: 22 },
     { name: "Magmasteel Fragment", min: 1, max: 3, weight: 16 },
     { name: "Rubellite Fragment", min: 1, max: 3, weight: 14 },
     { name: "Serpentite Fragment", min: 1, max: 2, weight: 10 },
   ],
 
-  // Rare — Iron Key : fer, armes/armures fer, fragments et + rares
+  // Rare - Iron Key : fer, armes/armures fer, fragments et + rares
   Rare: [
     { name: "Apple", min: 3, max: 8, weight: 40 },
     { name: "Bread", min: 1, max: 6, weight: 35 },
@@ -102,7 +102,7 @@ export const LOOT_TABLE = {
     { name: "Iron Leggings", amount: 1, weight: 3 },
     { name: "Iron Boots", amount: 1, weight: 4 },
 
-    // Fragments — tier Iron et + rares (au minimum Rare)
+    // Fragments - tier Iron et + rares (au minimum Rare)
     { name: "Sanguine Shard", min: 1, max: 2, weight: 10 },
     { name: "Spectral Shard", min: 1, max: 2, weight: 10 },
     { name: "Geo Shard", min: 1, max: 2, weight: 10 },
@@ -111,7 +111,7 @@ export const LOOT_TABLE = {
     { name: "Copper Wire", min: 1, max: 2, weight: 6 },
   ],
 
-  // Epic — Gold Key : or, armes/armures or, fragments + rares
+  // Epic - Gold Key : or, armes/armures or, fragments + rares
   Epic: [
     { name: "Apple", min: 3, max: 8, weight: 35 },
     { name: "Bread", min: 1, max: 6, weight: 30 },
@@ -136,7 +136,7 @@ export const LOOT_TABLE = {
     { name: "Moonstone Dust", min: 1, max: 3, weight: 10 },
     { name: "Copper Wire", min: 1, max: 3, weight: 10 },
 
-    // Shards — tier Epic et + rares
+    // Shards - tier Epic et + rares
     { name: "Sanguine Shard", min: 1, max: 3, weight: 10 },
     { name: "Spectral Shard", min: 1, max: 3, weight: 10 },
     { name: "Geo Shard", min: 1, max: 3, weight: 10 },
@@ -146,7 +146,7 @@ export const LOOT_TABLE = {
     { name: "Raw Voltite", min: 1, max: 2, weight: 4 },
   ],
 
-  // Legendary — Diamond Key : diamant, armes diamant, endgame
+  // Legendary - Diamond Key : diamant, armes diamant, endgame
   Legendary: [
     { name: "Apple", min: 3, max: 8, weight: 30 },
     { name: "Bread", min: 1, max: 6, weight: 25 },
@@ -168,7 +168,7 @@ export const LOOT_TABLE = {
     { name: "Diamond Leggings", amount: 1, weight: 3 },
     { name: "Diamond Boots", amount: 1, weight: 4 },
 
-    // Shards — endgame, au minimum Legendary
+    // Shards - endgame, au minimum Legendary
     { name: "Sanguine Shard", min: 1, max: 3, weight: 8 },
     { name: "Spectral Shard", min: 1, max: 3, weight: 8 },
     { name: "Geo Shard", min: 1, max: 3, weight: 10 },

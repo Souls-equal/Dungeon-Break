@@ -1,5 +1,5 @@
 /**
- * Ice Shard — Second Boss (Ice, per proposition-boss-endgame.md §3)
+ * Ice Shard - Second Boss (Ice, per proposition-boss-endgame.md §3)
  *
  * Fantasy: ice golem that punishes standing still. Crosses the arena.
  * Stats base solo:
@@ -8,9 +8,9 @@
  * - Speed: 1.0 (catchable by sprinting)
  *
  * Kit:
- * 1. Ice Dash — 12s — charges 20 blocks toward top DPS, 220 dmg + slow 30% 2s
- * 2. Iceball — 8s — projectile 10 blocks/s, freeze 5s (attacks still possible)
- * 3. Ice Smash — 18s if <6 blocks — jump AoE 4 blocks, 250 center / 120 edge, frozen ground 4s
+ * 1. Ice Dash - 12s - charges 20 blocks toward top DPS, 220 dmg + slow 30% 2s
+ * 2. Iceball - 8s - projectile 10 blocks/s, freeze 5s (attacks still possible)
+ * 3. Ice Smash - 18s if <6 blocks - jump AoE 4 blocks, 250 center / 120 edge, frozen ground 4s
  *
  * Visuals: mesh telegraphs (ice corridor/circle/ring) + ice particles + impact/damage.
  */
@@ -54,7 +54,7 @@ function isBlockedAt(api, x, y, z) {
           const solid = api.getBlockSolidity(Math.floor(x), by, Math.floor(z));
           if (solid) {
             // Check if this is floor vs wall: wall columns are solid for 2+ high
-            // If both dy=0 and dy=1 are solid, it's a wall column; if only dy=0 is solid, it could be a low slab/floor — treat as not blocked to allow walking
+            // If both dy=0 and dy=1 are solid, it's a wall column; if only dy=0 is solid, it could be a low slab/floor - treat as not blocked to allow walking
             // Simpler: require at least dy=1 solid to be wall
             continue;
           }
@@ -68,7 +68,7 @@ function isBlockedAt(api, x, y, z) {
         // Air-like floor check: dy=0 solid could be floor under feet, not wall. We consider dy=1+ solid as wall.
         if (dy >= 1) return true;
         // For dy=0, if block at feet is solid wall that extends up, dy=1 will also be solid and we will have returned.
-        // If only feet is solid but head is air, it's likely floor / slab — ignore.
+        // If only feet is solid but head is air, it's likely floor / slab - ignore.
       }
     } catch(_){}
   }
@@ -306,7 +306,7 @@ export class IceShard extends BossBase {
     const playersKey=players.slice().sort().join(",");
     if(key===this._lastBarStr && playersKey===this._lastBarPlayers) return;
     this._lastBarStr=key; this._lastBarPlayers=playersKey; this._nextBarTick=t+10;
-    const phaseLabel=this.phase===1?"":this.phase===2?" — Frost Enraged":" — ABSOLUTE ZERO";
+    const phaseLabel=this.phase===1?"":this.phase===2?" - Frost Enraged":" - ABSOLUTE ZERO";
     for(const pid of players){ try{ this.api.setClientOption(pid,"middleTextTop",[{str:`${this.name}${phaseLabel} `,style:{color:nameColor,fontWeight:"bold"}},{str:bar,style:{color:barColor,fontWeight:"bold"}},{str:` ${pctStr}${hpStr}`,style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){} }
   }
   clearForPlayer(playerId){ try{ this.api.setClientOption(playerId,"middleTextTop",[]);}catch(_){} try{ this.api.setClientOption(playerId,"middleTextUpper",[]);}catch(_){} try{ this.api.setClientOption(playerId,"middleTextLower",[]);}catch(_){} }
@@ -318,22 +318,22 @@ export class IceShard extends BossBase {
     if(this.phase===1 && hpPct < 0.60){
       this.phase=2;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, [ic("fa-solid fa-snowflake",CI.ice), seg(" ",CI.ice), b("FROST",CI.ice), seg(" ENRAGED",CI.white), seg(" — ",CI.gray), b("Faster",CI.ice2), seg(" ! ",CI.pale), ic("fa-solid fa-snowflake",CI.pale)], 2600);
+      this._flying(players, [ic("fa-solid fa-snowflake",CI.ice), seg(" ",CI.ice), b("FROST",CI.ice), seg(" ENRAGED",CI.white), seg(" - ",CI.gray), b("Faster",CI.ice2), seg(" ! ",CI.pale), ic("fa-solid fa-snowflake",CI.pale)], 2600);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [ic("fa-solid fa-caret-right",CI.ice), b(" ",CI.ice), b("PHASE 2",CI.ice), seg(": ",CI.gray), b("Ice",CI.ice), seg(" hardens — ",CI.white), b("dashes",CI.ice2), seg(" & ",CI.white), b("shards",CI.pale), seg(" accelerate",CI.white), seg(" !",CI.gold), seg("  Keep ",CI.white), b("moving",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("fa-solid fa-caret-right",CI.ice), b(" ",CI.ice), b("PHASE 2",CI.ice), seg(": ",CI.gray), b("Ice",CI.ice), seg(" hardens - ",CI.white), b("dashes",CI.ice2), seg(" & ",CI.white), b("shards",CI.pale), seg(" accelerate",CI.white), seg(" !",CI.gold), seg("  Keep ",CI.white), b("moving",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
         try{ this.api.playSound(pid, "block.glass.break", 1, 1.1);}catch(_){}
         try{ this.api.playSound(pid, "entity.ender_dragon.growl", 1, 0.6);}catch(_){}
         try{ this.api.setClientOption(pid,"middleTextUpper",[ic("fa-solid fa-snowflake",CI.ice), b(" ",CI.ice), b("FROST",CI.ice), seg(" ENRAGED",CI.white)]); }catch(_){}
-        try{ this.api.setClientOption(pid,"middleTextLower",[b("Faster",CI.ice2), seg(" — watch ",CI.white), b("ice",CI.pale), seg(" !",CI.gold)]); }catch(_){}
+        try{ this.api.setClientOption(pid,"middleTextLower",[b("Faster",CI.ice2), seg(" - watch ",CI.white), b("ice",CI.pale), seg(" !",CI.gold)]); }catch(_){}
         try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 52); }catch(_){}
       }
       this._ensureCombatSpeed(); this._lastBarStr=""; this._updateHealthBar();
     } else if(this.phase===2 && hpPct < 0.30){
       this.phase=3;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, [ic("Frozen",CI.iceDeep), seg(" ",CI.iceDeep), b("ABSOLUTE ZERO",CI.iceDeep), seg(" — ",CI.gray), b("No Escape",CI.red), seg(" ! ",CI.gold), ic("Frozen",CI.gold)], 3000);
+      this._flying(players, [ic("Frozen",CI.iceDeep), seg(" ",CI.iceDeep), b("ABSOLUTE ZERO",CI.iceDeep), seg(" - ",CI.gray), b("No Escape",CI.red), seg(" ! ",CI.gold), ic("Frozen",CI.gold)], 3000);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [ic("Frozen",CI.iceDeep), b(" ",CI.iceDeep), b("FINAL",CI.iceDeep), seg(": ",CI.gray), b("ABSOLUTE ZERO",CI.iceDeep), seg(" — ",CI.gray), seg("all ",CI.white), b("cooldowns",CI.ice), seg(" shortened",CI.white), seg(" !",CI.gold), seg("  Dodge or ",CI.white), b("freeze",CI.pale), seg(" !",CI.gold)]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("Frozen",CI.iceDeep), b(" ",CI.iceDeep), b("FINAL",CI.iceDeep), seg(": ",CI.gray), b("ABSOLUTE ZERO",CI.iceDeep), seg(" - ",CI.gray), seg("all ",CI.white), b("cooldowns",CI.ice), seg(" shortened",CI.white), seg(" !",CI.gold), seg("  Dodge or ",CI.white), b("freeze",CI.pale), seg(" !",CI.gold)]); }catch(_){}
         try{ this.api.playSound(pid, "entity.wither.spawn", 1, 0.7);}catch(_){}
         try{ this.api.playSound(pid, "block.glass.break", 1, 0.8);}catch(_){}
         try{ this.api.setClientOption(pid,"middleTextUpper",[ic("Frozen",CI.iceDeep), b(" ",CI.iceDeep), b("ABSOLUTE ZERO",CI.iceDeep)]); }catch(_){}
@@ -356,7 +356,7 @@ export class IceShard extends BossBase {
     this._pulse=0; this._dashDir=null; this._dashTargetId=null; this._iceballPos=null; this._smashPos=null;
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
-      try{ this._flying(pid, [ic("fa-solid fa-snowflake",CI.ice), b(" ",CI.ice), b("Ice Shard",CI.ice), seg(" awakens",CI.white), seg(" !  ",CI.gold), seg("DODGE ",CI.white), b("ice",CI.pale), seg(" — keep ",CI.white), b("moving",CI.aqua), seg(" ! ",CI.gold), ic("fa-solid fa-snowflake",CI.gold)], 3000); }catch(_){}
+      try{ this._flying(pid, [ic("fa-solid fa-snowflake",CI.ice), b(" ",CI.ice), b("Ice Shard",CI.ice), seg(" awakens",CI.white), seg(" !  ",CI.gold), seg("DODGE ",CI.white), b("ice",CI.pale), seg(" - keep ",CI.white), b("moving",CI.aqua), seg(" ! ",CI.gold), ic("fa-solid fa-snowflake",CI.gold)], 3000); }catch(_){}
       // BOSS FIGHT message retiré
       try{ this.api.setClientOption(pid,"middleTextUpper",[ic("fa-solid fa-snowflake",CI.ice), b(" ",CI.ice), b("ICE SHARD",CI.ice), seg("  FIGHT",CI.white), seg(" !",CI.gold)]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextLower",[b("Move",CI.ice2), seg(" & ",CI.white), b("Hide",CI.pale), seg(" !",CI.gold)]); }catch(_){}
@@ -431,7 +431,7 @@ export class IceShard extends BossBase {
     try { this._iceballPos = getSafeDashEnd(this.api, bossPos, dir, 18); } catch(_){ this._iceballPos = clampToArena([bossPos[0]+dir[0]*18, bossPos[1], bossPos[2]+dir[2]*18]); }
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-snowflake",CI.ice2), b(" ",CI.ice2), b("ICE DASH",CI.ice2), seg(" ! ",CI.pale), ic("fa-solid fa-snowflake",CI.pale)], 1400);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.ice2), b(" ",CI.ice2), b("DASH",CI.ice2), seg(": ",CI.gray), b("Blue trail",CI.blue), seg(" incoming — ",CI.white), b("sidestep",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.ice2), b(" ",CI.ice2), b("DASH",CI.ice2), seg(": ",CI.gray), b("Blue trail",CI.blue), seg(" incoming - ",CI.white), b("sidestep",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.glass.break",0.9,1.3);}catch(_){} try{ this.api.playSound(pid,"entity.ender_dragon.growl",0.8,0.8);}catch(_){} }
     this._rootBoss();
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
@@ -453,7 +453,7 @@ export class IceShard extends BossBase {
     // face
     try{ this._faceTarget(targetPos); }catch(_){}
     this._flying(players, [ic("Frozen",CI.ice), seg(" ",CI.ice), b("ICEBALL",CI.ice), seg(" !  Dodge or ",CI.white), b("freeze",CI.pale), seg(" ! ",CI.gold), ic("Frozen",CI.gold)], 1400);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.ice), b(" ",CI.ice), b("ICEBALL",CI.ice), seg(": ",CI.gray), seg("Incoming ",CI.white), b("freeze",CI.pale), seg(" — ",CI.gray), b("dodge",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.ice), b(" ",CI.ice), b("ICEBALL",CI.ice), seg(": ",CI.gray), seg("Incoming ",CI.white), b("freeze",CI.pale), seg(" - ",CI.gray), b("dodge",CI.aqua), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.snow.break",1,1.0);}catch(_){} try{ this.api.playSound(pid,"entity.snow_golem.shoot",1,0.9);}catch(_){} }
     this._rootBoss();
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
@@ -473,7 +473,7 @@ export class IceShard extends BossBase {
     this._smashPos=[...bossPos];
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-fire",CI.pale), seg(" ",CI.pale), b("ICE SMASH",CI.pale), seg(" !  Leave ",CI.white), b("WHITE",CI.white), seg(" ring",CI.white), seg(" ! ",CI.gold), ic("fa-solid fa-fire",CI.gold)], 1500);
-    for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.pale), b(" ",CI.pale), b("SMASH",CI.pale), seg(": ",CI.gray), b("White ring",CI.white), seg(" closing — ",CI.white), b("run out",CI.ice2), seg(" !",CI.gold)]); }catch(_){}
+    for(const _pid of players) try{ this.api.sendMessage(_pid, [ic("fa-solid fa-triangle-exclamation",CI.pale), b(" ",CI.pale), b("SMASH",CI.pale), seg(": ",CI.gray), b("White ring",CI.white), seg(" closing - ",CI.white), b("run out",CI.ice2), seg(" !",CI.gold)]); }catch(_){}
     for(const pid of players){ try{ this.api.playSound(pid,"block.anvil.land",0.8,1.2);}catch(_){} try{ this.api.playSound(pid,"entity.iron_golem.attack",0.8,0.7);}catch(_){} }
     this._rootBoss();
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
@@ -513,9 +513,9 @@ export class IceShard extends BossBase {
       }
       // dash trail + impact
       try{ iceDashImpactFX(this.api, endPos); }catch(_){}
-      // teleport boss forward — clamped & raycast so it never exits arena / goes through walls
+      // teleport boss forward - clamped & raycast so it never exits arena / goes through walls
       try{ this.api.setPosition(this.mobId, [endPos[0], bossPos[1], endPos[2]]); }catch(_){ try{ if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(this.mobId, dir[0]*2.0, 0.1, dir[2]*2.0); }catch(_){} }
-      // damage along corridor — clamped to actual traveled length (never through wall)
+      // damage along corridor - clamped to actual traveled length (never through wall)
       const dmg = this.phase===3?260 : this.phase===2?240 : 220;
       const dashLen = Math.hypot(endPos[0]-bossPos[0], endPos[2]-bossPos[2]);
       // pad a little for dash overshoot tolerance, but never beyond actual travel+1
@@ -542,7 +542,7 @@ export class IceShard extends BossBase {
           try{ this.api.playSound(pid, "block.glass.break", 0.9, 0.9); }catch(_){}
         }catch(_){}
       }
-      // trail particles along path — clamped length
+      // trail particles along path - clamped length
       const trailLen = Math.hypot(endPos[0]-bossPos[0], endPos[2]-bossPos[2]);
       for(let t=0; t<=1.0001; t+=0.25){
         const d = trailLen * t;

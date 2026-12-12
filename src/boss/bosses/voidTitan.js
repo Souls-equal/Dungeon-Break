@@ -1,17 +1,17 @@
 /**
- * Void Titan — Third Boss (Void)
- * Setup initial — scaffold jouable, kit à compléter
+ * Void Titan - Third Boss (Void)
+ * Setup initial - scaffold jouable, kit à compléter
  *
- * Fantasy: void titan that manipulates space — teleports, pulls, smashes.
+ * Fantasy: void titan that manipulates space - teleports, pulls, smashes.
  * Stats base solo:
  * - HP: 160 000
  * - Contact damage: 200
  * - Speed: 1.0
  *
  * Kit planned (scaffold):
- * 1. Void Rift — 10s — opens 2 rifts, explosion 5 blocks after 2s, 230 dmg
- * 2. Gravity Pull — 15s — pulls all players toward center 3s, then implosion 4 blocks 280 dmg
- * 3. Void Meteor — 20s — targeted meteor, AoE 3 blocks 250 dmg + slowness
+ * 1. Void Rift - 10s - opens 2 rifts, explosion 5 blocks after 2s, 230 dmg
+ * 2. Gravity Pull - 15s - pulls all players toward center 3s, then implosion 4 blocks 280 dmg
+ * 3. Void Meteor - 20s - targeted meteor, AoE 3 blocks 250 dmg + slowness
  */
 
 import { BossBase } from "./base.js";
@@ -169,7 +169,7 @@ export class VoidTitan extends BossBase {
     const playersKey=players.slice().sort().join(",");
     if(key===this._lastBarStr && playersKey===this._lastBarPlayers) return;
     this._lastBarStr=key; this._lastBarPlayers=playersKey; this._nextBarTick=t+10;
-    const phaseLabel=this.phase===1?"":this.phase===2?" — Void Overload":" — SINGULARITY";
+    const phaseLabel=this.phase===1?"":this.phase===2?" - Void Overload":" - SINGULARITY";
     for(const pid of players){ try{ this.api.setClientOption(pid,"middleTextTop",[{str:`${this.name}${phaseLabel} `,style:{color:nameColor,fontWeight:"bold"}},{str:bar,style:{color:barColor,fontWeight:"bold"}},{str:` ${pctStr}${hpStr}`,style:{color:"#FFFFFF",fontWeight:"bold"}}]); }catch(_){} }
   }
   clearForPlayer(playerId){ try{ this.api.setClientOption(playerId,"middleTextTop",[]);}catch(_){} try{ this.api.setClientOption(playerId,"middleTextUpper",[]);}catch(_){} try{ this.api.setClientOption(playerId,"middleTextLower",[]);}catch(_){} }
@@ -180,9 +180,9 @@ export class VoidTitan extends BossBase {
     if(this.phase===1 && hpPct < 0.60){
       this.phase=2;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, [ic("VoidJump",CV.void), seg(" ",CV.void), b("VOID OVERLOAD",CV.void), seg(" — ",CV.gray), b("Faster",CV.lilac), seg(" ! ",CV.gold), ic("VoidJump",CV.gold)], 2600);
+      this._flying(players, [ic("VoidJump",CV.void), seg(" ",CV.void), b("VOID OVERLOAD",CV.void), seg(" - ",CV.gray), b("Faster",CV.lilac), seg(" ! ",CV.gold), ic("VoidJump",CV.gold)], 2600);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [ic("fa-solid fa-caret-right",CV.void), b(" ",CV.void), b("PHASE 2",CV.void), seg(": ",CV.gray), b("Void",CV.void), seg(" fractures — ",CV.white), b("rifts",CV.lilac), seg(" & ",CV.white), b("gravity",CV.voidDark), seg(" accelerate",CV.white), seg(" !",CV.gold)]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("fa-solid fa-caret-right",CV.void), b(" ",CV.void), b("PHASE 2",CV.void), seg(": ",CV.gray), b("Void",CV.void), seg(" fractures - ",CV.white), b("rifts",CV.lilac), seg(" & ",CV.white), b("gravity",CV.voidDark), seg(" accelerate",CV.white), seg(" !",CV.gold)]); }catch(_){}
         try{ this.api.playSound(pid, "entity.wither.spawn", 1, 0.7);}catch(_){}
         try{ this.api.setClientOption(pid,"middleTextUpper",[ic("VoidJump",CV.void), b(" ",CV.void), b("VOID OVERLOAD",CV.void)]); }catch(_){}
         try{ this.api.setClientOption(pid,"middleTextLower",[b("Gravity",CV.lilac), seg(" intensifies",CV.white), seg(" !",CV.gold)]); }catch(_){}
@@ -192,9 +192,9 @@ export class VoidTitan extends BossBase {
     } else if(this.phase===2 && hpPct < 0.30){
       this.phase=3;
       const players=this.fight.getArenaPlayerIds();
-      this._flying(players, [ic("fa-solid fa-star",CV.voidDark), seg(" ",CV.voidDark), b("SINGULARITY",CV.voidDark), seg(" — ",CV.gray), b("No Escape",CV.red), seg(" ! ",CV.gold), ic("fa-solid fa-star",CV.gold)], 3000);
+      this._flying(players, [ic("fa-solid fa-star",CV.voidDark), seg(" ",CV.voidDark), b("SINGULARITY",CV.voidDark), seg(" - ",CV.gray), b("No Escape",CV.red), seg(" ! ",CV.gold), ic("fa-solid fa-star",CV.gold)], 3000);
       for(const pid of players){
-        try{ this.api.sendMessage(pid, [ic("fa-solid fa-star",CV.voidDark), b(" ",CV.voidDark), b("FINAL",CV.voidDark), seg(": ",CV.gray), b("SINGULARITY",CV.voidDark), seg(" — ",CV.gray), seg("all ",CV.white), b("cooldowns",CV.lilac), seg(" shortened",CV.white), seg(" !",CV.gold), seg("  Survive the ",CV.white), b("void",CV.void), seg(" !",CV.gold)]); }catch(_){}
+        try{ this.api.sendMessage(pid, [ic("fa-solid fa-star",CV.voidDark), b(" ",CV.voidDark), b("FINAL",CV.voidDark), seg(": ",CV.gray), b("SINGULARITY",CV.voidDark), seg(" - ",CV.gray), seg("all ",CV.white), b("cooldowns",CV.lilac), seg(" shortened",CV.white), seg(" !",CV.gold), seg("  Survive the ",CV.white), b("void",CV.void), seg(" !",CV.gold)]); }catch(_){}
         try{ this.api.playSound(pid, "entity.ender_dragon.growl", 1, 0.6);}catch(_){}
         try{ this.api.setClientOption(pid,"middleTextUpper",[ic("fa-solid fa-star",CV.voidDark), b(" ",CV.voidDark), b("SINGULARITY",CV.voidDark)]); }catch(_){}
         try{ this.api.setClientOption(pid,"middleTextLower",[b("THE VOID",CV.voidDark), seg(" CONSUMES",CV.pink), seg(" !",CV.gold)]); }catch(_){}
@@ -244,7 +244,7 @@ export class VoidTitan extends BossBase {
             try{
               const pp=this.api.getPosition(pid);
               if(!pp) continue;
-              // vérif arène — on tire seulement si dans l'arène
+              // vérif arène - on tire seulement si dans l'arène
               const dx=center[0]-pp[0], dy=center[1]-pp[1], dz=center[2]-pp[2];
               const dist=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
               // seuil: si déjà au centre (<1 bloc) on ne pousse plus
@@ -298,14 +298,14 @@ export class VoidTitan extends BossBase {
   }
   getBossPos(){ try{ const p=this.api.getPosition(this.mobId); if(p && p.length>=3) return p; }catch(_){} return BOSS_CONFIG.arena.bossSpawn; }
 
-  // ── Abilities — scaffold (télégraph + dégâts basiques, FX à enrichir) ──
+  // ── Abilities - scaffold (télégraph + dégâts basiques, FX à enrichir) ──
   startRift(){
     if(this.isCasting) return;
     this.isCasting=true; this.castType="rift"; this.castEndTick=this.fight.fightTick + 28; this._pulse=0;
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-arrows-rotate",CV.void), b(" ",CV.void), b("VOID RIFT",CV.void), seg(" !  Leave ",CV.white), b("purple",CV.lilac), seg(" circles",CV.white), seg(" ! ",CV.gold), ic("fa-solid fa-arrows-rotate",CV.gold)], 1400);
     for(const pid of players) try{ this.api.playSound(pid,"block.portal.travel",0.9,0.8);}catch(_){}
-    // Zone attack: do not root — keep moving while casting
+    // Zone attack: do not root - keep moving while casting
     try{ this._ensureCombatSpeed(); }catch(_){}
     // telegraph positions: 2 random near players
     this._riftPositions = [];
@@ -325,7 +325,7 @@ export class VoidTitan extends BossBase {
     const players=this.fight.getArenaPlayerIds();
     this._flying(players, [ic("fa-solid fa-cloud-bolt",CV.lilac), seg(" ",CV.lilac), b("GRAVITY PULL",CV.lilac), seg(" !  Resist the ",CV.white), b("center",CV.aqua), seg(" ! ",CV.gold), ic("fa-solid fa-cloud-bolt",CV.gold)], 1600);
     for(const pid of players) try{ this.api.playSound(pid,"entity.wither.spawn",0.7,1.1);}catch(_){}
-    // Zone attack: do not root — keep moving while casting
+    // Zone attack: do not root - keep moving while casting
     try{ this._ensureCombatSpeed(); }catch(_){}
     try{ clearTelegraphMeshes(this.api, this.activeMeshIds); this.activeMeshIds=[]; }catch(_){}
     try{ const center=BOSS_CONFIG.arena.center || this.getBossPos(); const ids=spawnVoidPullTelegraph(this.api, center); if(ids&&ids.length) this.activeMeshIds.push(...ids); voidPullTelegraphFX(this.api, center); voidPullVortexFX(this.api, center); }catch(_){}
