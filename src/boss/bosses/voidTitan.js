@@ -235,9 +235,33 @@ export class VoidTitan extends BossBase {
       if(this.castType==="rift" && this._pulse%8===0){
         for(const rp of (this._riftPositions||[])){ try{ voidRiftTelegraphFX(this.api, rp); }catch(_){} }
       }
-      if(this.castType==="pull" && this._pulse%6===0){
-        const center=BOSS_CONFIG.arena.center || this.getBossPos();
-        try{ voidPullVortexFX(this.api, center); }catch(_){}
+      if(this.castType==="pull"){
+        // Gravity Pull continu: tire chaque tick vers le centre via api.setVelocity
+        try{
+          const center=BOSS_CONFIG.arena.center || this.getBossPos();
+          const players=this.fight.getArenaPlayerIds();
+          for(const pid of players){
+            try{
+              const pp=this.api.getPosition(pid);
+              if(!pp) continue;
+              // vérif arène — on tire seulement si dans l'arène
+              const dx=center[0]-pp[0], dy=center[1]-pp[1], dz=center[2]-pp[2];
+              const dist=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
+              // seuil: si déjà au centre (<1 bloc) on ne pousse plus
+              if(dist < 1) continue;
+              // vecteur normalisé * force; force augmente avec le temps (pulse)
+              const strength = Math.min(14, 5 + this._pulse*0.45);
+              const vx=(dx/dist)*strength, vy=(dy/dist)*strength*0.35 + 0.4, vz=(dz/dist)*strength;
+              if(typeof this.api.setVelocity==="function") this.api.setVelocity(pid, vx, vy, vz);
+              else if(typeof this.api.setPlayerVelocity==="function") this.api.setPlayerVelocity(pid, vx, vy, vz);
+              else if(typeof this.api.applyImpulse==="function") this.api.applyImpulse(pid, vx*0.18, vy*0.18, vz*0.18);
+            }catch(_){}
+          }
+        }catch(_){}
+        if(this._pulse%6===0){
+          const center=BOSS_CONFIG.arena.center || this.getBossPos();
+          try{ voidPullVortexFX(this.api, center); }catch(_){}
+        }
       }
       if(this.castType==="meteor" && this._pulse%7===0){
         const mp=this._meteorPos||this.getBossPos();
