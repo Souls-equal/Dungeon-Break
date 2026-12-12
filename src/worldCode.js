@@ -68,27 +68,56 @@ import { refreshPassShop, initPassForPlayer, onPassBought, forgetPass } from "./
 import { createBossService } from "./boss/service.js";
 import { BOSS_CONFIG, isOnBossPlatform } from "./boss/config.js";
 const OWNER_NAME = "K4miNoK4mi";
+let _cachedOwnerId = null;
+let _ownerIdCacheTick = 0;
+let _lastErrorMsg = "";
+let _lastErrorTime = 0;
 function getOwnerId() {
-  if (typeof api.getPlayerId === "function") {
-    const id = api.getPlayerId(OWNER_NAME);
-    if (id) return id;
-  }
-  if (typeof api.getPlayerIds === "function") {
-    const ids = api.getPlayerIds();
-    for (const id of ids) {
-      if (String(id) === OWNER_NAME) return id;
-      if (typeof api.getEntityName === "function") {
-        try { const n = api.getEntityName(id); if (n === OWNER_NAME) return id; } catch(_) {}
+  // Throttle lookups: cache 5s to avoid spamming getPlayerId when too many chunks are loaded
+  try {
+    const now = typeof api.now === "function" ? api.now() : Date.now();
+    if (_cachedOwnerId && now - _ownerIdCacheTick < 5000) return _cachedOwnerId;
+    if (typeof api.getPlayerId === "function") {
+      try {
+        const id = api.getPlayerId(OWNER_NAME);
+        if (id) { _cachedOwnerId = id; _ownerIdCacheTick = now; return id; }
+      } catch (err) {
+        // "too many chunks are loaded" is transient — don't spam, don't throw
+        const m = err && err.message ? err.message : String(err);
+        if (m && m.toLowerCase().includes("too many chunks")) return _cachedOwnerId || null;
+        // rethrow for other cases? just ignore and try fallback
       }
     }
-  }
-  return null;
+    if (typeof api.getPlayerIds === "function") {
+      try {
+        const ids = api.getPlayerIds();
+        for (const id of ids) {
+          if (String(id) === OWNER_NAME) { _cachedOwnerId = id; _ownerIdCacheTick = now; return id; }
+          if (typeof api.getEntityName === "function") {
+            try { const n = api.getEntityName(id); if (n === OWNER_NAME) { _cachedOwnerId = id; _ownerIdCacheTick = now; return id; } } catch(_) {}
+          }
+        }
+      } catch (err) {
+        const m = err && err.message ? err.message : String(err);
+        if (m && m.toLowerCase().includes("too many chunks")) return _cachedOwnerId || null;
+      }
+    }
+  } catch(_) {}
+  return _cachedOwnerId || null;
 }
 function reportErrorToOwner(e) {
-  const ownerId = getOwnerId();
-  if (!ownerId) return;
-  const msg = e && e.message ? e.message : String(e);
-  api.sendMessage(ownerId, `[Error] ${msg}`);
+  try {
+    const msgRaw = e && e.message ? e.message : String(e);
+    // Never spam global log — owner only. Throttle identical messages 10s and suppress chunk-overload spam
+    const lower = String(msgRaw).toLowerCase();
+    if (lower.includes("too many chunks are loaded")) return;
+    const now = typeof api.now === "function" ? api.now() : Date.now();
+    if (msgRaw === _lastErrorMsg && now - _lastErrorTime < 10000) return;
+    _lastErrorMsg = msgRaw; _lastErrorTime = now;
+    const ownerId = getOwnerId();
+    if (!ownerId) return;
+    try { api.sendMessage(ownerId, `[Error] ${msgRaw}`); } catch(_) {}
+  } catch(_) {}
 }
 
 // expose presets for service helpers (avoid circular)
@@ -1146,7 +1175,7 @@ function refreshRanksShop(playerId) {
       sortPriority: 5,
       userInput: { type: "dropdown", dropdownOptions: uniq, shouldResetSelectionOnOptionsChange: false, initialValue: currentLabel },
     });
-  } catch(e){ try{ api.log(`[Ranks] shop failed ${e && e.message}`);} catch(e) { reportErrorToOwner(e); } }
+  } catch(e){ reportErrorToOwner(e); }
 }
 function handleRankUnlocks(playerId, newly) {
   if (!newly || newly.length===0) return;
@@ -1473,11 +1502,7 @@ function refreshBlessingTiles(playerId) {
 
 /** One log line per refused tile. A shop is a convenience; it is never a crash. */
 function logShopFailure(itemKey, error) {
-  try {
-    api.log(`[Dungeon] blessing item "${itemKey}" could not be created: ${error && error.message ? error.message : error}`);
-  } catch (_) {
-    // Nothing left to do.
-  }
+  reportErrorToOwner(error);
 }
 
 // ------------------------------------------------------- client options --
@@ -1569,15 +1594,31 @@ function stripInvalidClientOptions(opts) {
   // (e.g. auraPerLevel:"50" from a stringified config or a stale DB) makes the
   // *entire* setClientOptions call throw Invalid argument #2. Coerce numeric
   // strings to numbers and drop values that would still fail validation.
+  // Also handle numbers that arrived as strings due to JSON or DB corruption.
   for (const key of Object.keys(out)) {
     const val = out[key];
-    if (typeof val === "string") {
-      // Only coerce if the option is known numeric or the string is numeric — a
-      // stray string for a boolean/string option would be wrong to coerce.
-      if (NUMERIC_CLIENT_OPTIONS.has(key)) {
+    if (typeof val === "string" && NUMERIC_CLIENT_OPTIONS.has(key)) {
+      const trimmed = val.trim();
+      const num = Number(trimmed);
+      if (Number.isFinite(num)) {
+        // Mutate in place but ensure we don't keep string ref — create new object if needed
+        if (out === opts) out = { ...out };
+        out[key] = num;
+      } else {
+        if (out === opts) out = { ...out };
+        const { [key]: _drop, ...rest } = out;
+        out = rest;
+      }
+    } else if (NUMERIC_CLIENT_OPTIONS.has(key) && typeof val !== "number" && typeof val !== "boolean") {
+      // Non-number where number expected (e.g. null) — drop to avoid ApiError
+      if (val !== undefined && val !== null) {
+        // Try to coerce if it's a numeric-like value
         const num = Number(val);
-        if (Number.isFinite(num)) out[key] = num;
-        else {
+        if (Number.isFinite(num)) {
+          if (out === opts) out = { ...out };
+          out[key] = num;
+        } else {
+          if (out === opts) out = { ...out };
           const { [key]: _drop, ...rest } = out;
           out = rest;
         }
@@ -1585,13 +1626,70 @@ function stripInvalidClientOptions(opts) {
     }
   }
   // Ensure integer aura scale — Bloxd expects integers for these.
-  if ("auraPerLevel" in out && typeof out.auraPerLevel === "number") {
-    out = { ...out, auraPerLevel: Math.floor(out.auraPerLevel) };
+  if ("auraPerLevel" in out) {
+    const v = out.auraPerLevel;
+    const n = typeof v === "string" ? Number(v.trim()) : Number(v);
+    if (Number.isFinite(n)) {
+      if (out === opts) out = { ...out };
+      out.auraPerLevel = Math.floor(n);
+    } else {
+      if (out === opts) out = { ...out };
+      const { auraPerLevel: _d, ...rest } = out;
+      out = rest;
+    }
   }
-  if ("maxAuraLevel" in out && typeof out.maxAuraLevel === "number") {
-    out = { ...out, maxAuraLevel: Math.floor(out.maxAuraLevel) };
+  if ("maxAuraLevel" in out) {
+    const v = out.maxAuraLevel;
+    const n = typeof v === "string" ? Number(v.trim()) : Number(v);
+    if (Number.isFinite(n)) {
+      if (out === opts) out = { ...out };
+      out.maxAuraLevel = Math.floor(n);
+    } else {
+      if (out === opts) out = { ...out };
+      const { maxAuraLevel: _d, ...rest } = out;
+      out = rest;
+    }
   }
   return out;
+}
+function safeSetClientOptions(playerId, opts) {
+  const cleaned = stripInvalidClientOptions(opts);
+  try {
+    api.setClientOptions(playerId, cleaned);
+    return cleaned;
+  } catch (e) {
+    const msg = e && e.message ? e.message : String(e);
+    // If it's the known Invalid argument #2, try minimal fallback — aura values are often the culprit
+    if (msg.includes("Invalid argument") && msg.includes("setClientOptions")) {
+      try {
+        // Fallback: keep only known-good fields, force aura to numbers
+        const fallback = {};
+        for (const k of Object.keys(cleaned)) {
+          const v = cleaned[k];
+          if (NUMERIC_CLIENT_OPTIONS.has(k)) {
+            const n = typeof v === "string" ? Number(v.trim()) : Number(v);
+            if (Number.isFinite(n)) fallback[k] = k === "auraPerLevel" || k === "maxAuraLevel" ? Math.floor(n) : n;
+          } else if (typeof v === "boolean" || typeof v === "string" || Array.isArray(v)) {
+            // keep booleans/strings/arrays as is (e.g. canClimbWalls)
+            fallback[k] = v;
+          }
+        }
+        // Ensure aura defaults if they were dropped
+        if (!("auraPerLevel" in fallback)) fallback.auraPerLevel = 50;
+        if (!("maxAuraLevel" in fallback)) fallback.maxAuraLevel = 999;
+        if (!("secsToRespawn" in fallback)) fallback.secsToRespawn = 0;
+        api.setClientOptions(playerId, fallback);
+        reportErrorToOwner(new Error(`setClientOptions recovered via fallback after: ${msg} | original=${JSON.stringify(cleaned).slice(0,400)}`));
+        return fallback;
+      } catch (e2) {
+        reportErrorToOwner(e);
+        reportErrorToOwner(e2);
+      }
+    } else {
+      reportErrorToOwner(e);
+    }
+    throw e;
+  }
 }
 function applyBlessingOptions(playerId, base = {}) {
   const key = accountKeyOf(playerId);
@@ -1600,18 +1698,16 @@ function applyBlessingOptions(playerId, base = {}) {
     const baseSpeed = 1;
     const clampSpeed = Math.max(baseSpeed, spawnOpts.speedMultiplier ?? baseSpeed);
     spawnOpts = { ...spawnOpts, speedMultiplier: clampSpeed, runningSpeed: Math.max(7, spawnOpts.runningSpeed ?? 7), walkingSpeed: Math.max(4, spawnOpts.walkingSpeed ?? 4) };
-    spawnOpts = stripInvalidClientOptions(spawnOpts);
-    api.setClientOptions(playerId, spawnOpts);
-    refreshDamageCache(playerId, spawnOpts);
-    refreshWeaponStats(api, playerId, spawnOpts.dealingDamageMultiplier ?? 1);
-    return spawnOpts;
+    const applied = safeSetClientOptions(playerId, spawnOpts);
+    refreshDamageCache(playerId, applied);
+    refreshWeaponStats(api, playerId, applied.dealingDamageMultiplier ?? 1);
+    return applied;
   }
   const rawOptions = effects.optionsFrom(blessings().permanentOf(key), blessings().runOf(key), base);
-  const options = stripInvalidClientOptions(rawOptions);
-  api.setClientOptions(playerId, options);
-  refreshDamageCache(playerId, options);
-  refreshWeaponStats(api, playerId, options.dealingDamageMultiplier ?? 1);
-  return options;
+  const applied = safeSetClientOptions(playerId, rawOptions);
+  refreshDamageCache(playerId, applied);
+  refreshWeaponStats(api, playerId, applied.dealingDamageMultiplier ?? 1);
+  return applied;
 }
 
 /**
@@ -1653,7 +1749,7 @@ function applyRunEffect(playerId, effect) {
     return true;
   } catch (error) {
     try {
-      api.log(`[Dungeon] the ${effect.effectName} effect could not be applied: ${error && error.message ? error.message : error}`);
+      reportErrorToOwner(error);
     } catch(e) { reportErrorToOwner(e); }
     return false;
   }
@@ -1672,7 +1768,7 @@ function loadPermanent(playerId) {
     raw = api.getPlayerDbValue(playerId, BLESSING_DB_KEY);
   } catch (error) {
     try {
-      api.log(`[Dungeon] the blessings of ${playerId} could not be read: ${error && error.message ? error.message : error}`);
+      reportErrorToOwner(error);
     } catch (_) {
       // Nothing left to do: an empty stack is the safe answer.
     }
@@ -1688,7 +1784,7 @@ function savePermanent(playerId, counts) {
     return true;
   } catch (error) {
     try {
-      api.log(`[Dungeon] the blessings of ${playerId} could not be saved: ${error && error.message ? error.message : error}`);
+      reportErrorToOwner(error);
     } catch (_) {
       // The blessing still applies for this session; only the next one loses it.
     }
@@ -1937,7 +2033,7 @@ function closeShop(playerId) {
     api.openShop(playerId, true);
   } catch (error) {
     try {
-      api.log(`[Dungeon] the shop could not be closed for ${playerId}: ${error && error.message ? error.message : error}`);
+      reportErrorToOwner(error);
     } catch (_) {
       // Nothing left to do.
     }
@@ -2001,13 +2097,7 @@ function registerShopItems() {
     try {
       api.createShopItem(entry.category, entry.key, { ...entry.item });
     } catch (error) {
-      // A shop is a convenience: if the API is missing or refuses, the game keeps
-      // running and `/dbg` still works. It is logged rather than silenced.
-      try {
-        api.log(`[Dungeon] shop item "${entry.key}" could not be created: ${error && error.message ? error.message : error}`);
-      } catch (_) {
-        // Nothing left to do.
-      }
+      reportErrorToOwner(error);
     }
   }
   // Category display: id is already "Utilities" (capitalized), no translation needed
@@ -2049,7 +2139,7 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
       applyRankVisuals(playerId);
       refreshRanksShop(playerId);
       api.sendMessage(playerId, [cStr("Rank: ", MSG_COLORS.white), cStr(rank.prefix, rank.color)])
-    } catch(e){ try{ api.log(`[Ranks] select failed ${e && e.message}`);} catch(e) { reportErrorToOwner(e); } }
+    } catch(e){ reportErrorToOwner(e); }
     return;
   }
   // A blessing roll: the point is checked in the service, so a tile the game let
@@ -2066,17 +2156,13 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
         if (position >= 0) chooseBlessing(playerId, position);
       }
     } catch (error) {
-      try {
-        api.log(`[Dungeon] blessing failed: ${error && error.message ? error.message : error}`);
-      } catch (_) {
-        // Nothing left to do.
-      }
+      reportErrorToOwner(error);
     }
     return;
   }
   if (categoryKey === "Pass" || categoryKey === PASS_CATEGORY) {
     if (isInBossFight(playerId)) { try { hideBossShopsForPlayer(playerId); } catch(_){} try { api.sendMessage(playerId, [{ str: "Pass disabled during boss fight", style: { color: "#FF5555" } }]); } catch(_){} return; }
-    try { onPassBought(api, playerId, itemKey); } catch (e) { try { api.log(`[Pass] bought failed ${e && e.message}`); } catch(_){} }
+    try { onPassBought(api, playerId, itemKey); } catch (e) { reportErrorToOwner(e); }
     return;
   }
   if (categoryKey !== SHOP_CATEGORY || itemKey !== SPAWN_ITEM) return;
@@ -2124,7 +2210,7 @@ tick = () => {
   } catch (error) {
     // One failed tick must not stop the scheduler: the next one may be fine.
     try {
-      api.log(`[Dungeon] tick failed: ${error && error.message ? error.message : error}`);
+      reportErrorToOwner(error);
     } catch (_) {
       // Nothing left to do.
     }
@@ -2238,7 +2324,7 @@ onPlayerToggledShopMenu = (playerId, isOpen) => {
     refreshBlessingTiles(playerId);
   } catch (error) {
     try {
-      api.log(`[Dungeon] blessing tiles could not be refreshed: ${error && error.message ? error.message : error}`);
+      reportErrorToOwner(error);
     } catch (_) {
       // Nothing left to do.
     }
@@ -2366,7 +2452,7 @@ onPlayerClick = (playerId, wasAltClick, x, y, z, block, targetEId) => {
     service().clickPosition(playerId, [x, y, z]);
   } catch (error) {
     try {
-      api.log(`[Dungeon] chest failed: ${error && error.message ? error.message : error}`);
+      reportErrorToOwner(error);
     } catch (_) {
       // Nothing left to do.
     }
@@ -2386,9 +2472,7 @@ onPlayerKilledMob = (playerId, mobId) => {
   try {
     service().mobKilled(playerId, mobId);
   } catch (error) {
-    try {
-      api.log(`[Dungeon] mob kill failed: ${error && error.message ? error.message : error}`);
-    } catch(e) { reportErrorToOwner(e); }
+    reportErrorToOwner(error);
   }
   // XP mob : plus la difficulté est haute, plus le mob donne d'XP (3..6 aura)
   try {
