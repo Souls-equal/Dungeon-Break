@@ -1,16 +1,16 @@
 /**
- * Éclat Glacial — Second Boss (Ice, per proposition-boss-endgame.md §3)
+ * Ice Shard — Second Boss (Ice, per proposition-boss-endgame.md §3)
  *
- * Fantasy: golem de glace qui punit l'immobilité. Traverse l'arène.
+ * Fantasy: ice golem that punishes standing still. Crosses the arena.
  * Stats base solo:
  *  - HP: 120 000 (50-200k range)
- *  - Dégâts contact: 180 (4% de 4500 HP)
- *  - Vitesse: 1.0 (rattrapable en sprint)
+ *  - Contact damage: 180 (4% of 4500 HP)
+ *  - Speed: 1.0 (catchable by sprinting)
  *
  * Kit prévu (base only — impl détaillée à venir):
- * 1. Ice Dash — 12s — fonce 20 blocs vers top DPS, 220 dmg + slow 30% 2s
- * 2. Iceball — 8s — projectile 10 blocs/s, freeze 5s (attaques toujours possibles)
- * 3. Ice Smash — 18s si <6 blocs — saut AoE 4 blocs, 250 centre / 120 bordure, sol gelé 4s
+ * 1. Ice Dash — 12s — charges 20 blocks toward top DPS, 220 dmg + slow 30% 2s
+ * 2. Iceball — 8s — projectile 10 blocks/s, freeze 5s (attacks still possible)
+ * 3. Ice Smash — 18s if <6 blocks — jump AoE 4 blocks, 250 center / 120 edge, frozen ground 4s
  *
  * Cette base implémente lifecycle + déplacements + annonces visibles,
  * sans les dégâts finaux. Les telegraphs réutilisent les FX existants.
@@ -21,7 +21,7 @@ import { setTimeout as scheduleTimeout } from "../../utils/scheduler.js";
 import { BOSS_CONFIG } from "../config.js";
 
 export class IceShard extends BossBase {
-  get name() { return "Eclat Glacial"; }
+  get name() { return "Ice Shard"; }
   get mobType() { return "Draugr Knight"; }
   get maxHealth() { return 120000; }
   get introColor() { return "#7DD3FC"; }
@@ -209,8 +209,8 @@ export class IceShard extends BossBase {
     this.phase=1; this._nextBarTick=this.fight.fightTick + 5; this._lastBarStr="";
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
-      try{ this._flying(pid, "❄️ Eclat Glacial awakens! DODGE ice — keep moving! ❄️", "#7DD3FC", 3000); }catch(_){}
-      try{ this.api.sendMessage(pid, [{str:"BOSS FIGHT: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Eclat Glacial hunts the strongest! Dodge DASH (blue trail) — dodge ICEBALL (freeze) — flee SMASH (white ring)!",style:{color:"#FFFFFF"}}]); }catch(_){}
+      try{ this._flying(pid, "❄️ Ice Shard awakens! DODGE ice — keep moving! ❄️", "#7DD3FC", 3000); }catch(_){}
+      try{ this.api.sendMessage(pid, [{str:"BOSS FIGHT: ",style:{color:"#7DD3FC",fontWeight:"bold"}},{str:"Ice Shard hunts the strongest! Dodge DASH (blue trail) — dodge ICEBALL (freeze) — flee SMASH (white ring)!",style:{color:"#FFFFFF"}}]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextUpper",[{str:"FROST FIGHT!",style:{color:"#7DD3FC",fontWeight:"bold"}}]); }catch(_){}
       try{ this.api.setClientOption(pid,"middleTextLower",[{str:"Move & Hide!",style:{color:"#FFFFFF"}}]); }catch(_){}
       try{ scheduleTimeout(()=>{ try{ this.api.setClientOption(pid,"middleTextUpper",[]); this.api.setClientOption(pid,"middleTextLower",[]);}catch(_){} }, 40); }catch(_){}
@@ -321,7 +321,7 @@ export class IceShard extends BossBase {
     this._clearHealthBar();
     const players=this.fight.getArenaPlayerIds();
     for(const pid of players){
-      try{ this._flying(pid,"Eclat Glacial shattered!", "#7DD3FC", 2000); }catch(_){}
+      try{ this._flying(pid,"Ice Shard shattered!", "#7DD3FC", 2000); }catch(_){}
       try{ this.api.playSound(pid,"block.glass.break",1,1.2);}catch(_){}
       try{ this.api.playSound(pid,"entity.wither.death",1,0.9);}catch(_){}
     }
