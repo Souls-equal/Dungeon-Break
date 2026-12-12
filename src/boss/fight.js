@@ -256,6 +256,13 @@ export function createBossFight({ api, getState, onVictory, onWipe }) {
     emptyTicks = 0;
     activeBossId = bossEntry ? bossEntry.id : "golemGuardian";
 
+    // Enlarge boss x2 minimum — visible threat
+    try {
+      const scale = 2.5;
+      if (typeof api.setLifeformScale === "function") api.setLifeformScale(bossMobId, scale);
+      else if (typeof api.setMobSetting === "function") { try{ api.setMobSetting(bossMobId, "scale", scale); }catch(_){} try{ api.setMobSetting(bossMobId, "size", scale); }catch(_){} }
+    } catch(_){}
+
     // Health depuis config boss — SCALING 1/3 + buff par joueur selon puissance
     const cfg = bossEntry ? bossEntry.config : FIGHT_CONFIG;
     scalingBossEntry = bossEntry || scalingBossEntry;

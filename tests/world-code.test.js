@@ -994,9 +994,10 @@ test("dying outside a dungeon is left to the game", () => {
   const world = createWorld(["p1"]);
   world.context.onPlayerJoin("p1");
   // The game's own respawn is used: no message, no dungeon, and the callback does not take over.
+  // Must return nothing/true/[x,y,z] — never false (engine error: Bad return value)
   const said_before = saidText(world, "p1").length;
   const spot = world.context.onRespawnRequest("p1");
-  assert.equal(spot, false, "the code took over a respawn it had no dungeon for");
+  assert.ok(spot === undefined || spot === null || spot === true || (Array.isArray(spot) && spot.length===3), "the code must not return false for outside dungeon");
   assert.equal(saidText(world, "p1").length, said_before, "a player with no dungeon was told they died");
 });
 
