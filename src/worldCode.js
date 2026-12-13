@@ -1742,37 +1742,20 @@ function stripInvalidClientOptions(opts) {
 }
 function clampClientOptions(opts) {
   if (!opts || typeof opts !== "object") return opts;
-  const o = { ...opts };
-  // Bloxd limits empiriques observees sur end-game (6693 HP, 8.71 dmg etc. echouent). On serre pour que le set passe.
-  if (Number.isFinite(o.maxHealth)) o.maxHealth = Math.max(1, Math.min(2000, o.maxHealth));
-  if (Number.isFinite(o.dealingDamageMultiplier)) o.dealingDamageMultiplier = Math.max(0.1, Math.min(5, o.dealingDamageMultiplier));
-  if (Number.isFinite(o.receivingDamageMultiplier)) o.receivingDamageMultiplier = Math.max(0, Math.min(2, o.receivingDamageMultiplier));
-  if (Number.isFinite(o.speedMultiplier)) o.speedMultiplier = Math.max(0.2, Math.min(2, o.speedMultiplier));
-  if (Number.isFinite(o.healthRegenAmount)) o.healthRegenAmount = Math.max(0, Math.min(0.2, o.healthRegenAmount));
-  if (Number.isFinite(o.runningSpeed)) o.runningSpeed = Math.max(0, Math.min(12, o.runningSpeed));
-  if (Number.isFinite(o.walkingSpeed)) o.walkingSpeed = Math.max(0, Math.min(7, o.walkingSpeed));
-  if (Number.isFinite(o.gravityMultiplier)) o.gravityMultiplier = Math.max(0, Math.min(3, o.gravityMultiplier));
-  if (Number.isFinite(o.jumpAmount)) o.jumpAmount = Math.max(0, Math.min(20, o.jumpAmount));
-  if (Number.isFinite(o.bounciness)) o.bounciness = Math.max(0, Math.min(2, o.bounciness));
-  if (Number.isFinite(o.blockReach)) o.blockReach = Math.max(0, Math.min(10, o.blockReach));
-  if (Number.isFinite(o.auraPerLevel)) o.auraPerLevel = Math.max(1, Math.min(1000, Math.floor(o.auraPerLevel)));
-  if (Number.isFinite(o.maxAuraLevel)) o.maxAuraLevel = Math.max(0, Math.min(10000, Math.floor(o.maxAuraLevel)));
-  if (Number.isFinite(o.secsToRespawn)) o.secsToRespawn = Math.max(0, Math.min(60, o.secsToRespawn));
-  return o;
+  // Aucune limite Bloxd (confirme owner): on ne bride que pour eviter NaN/Infinity, pas pour gameplay
+  return { ...opts };
 }
 function tryClientOptionsIncremental(playerId, baseOpts) {
-  // Essaie le payload complet, sinon retire champ par champ pour isoler celui qui bloque (Bloxd ne dit pas lequel)
+  // Fallback silencieux si jamais Bloxd rejette encore: retire champ par champ
   const keysByRisk = ["maxHealth","dealingDamageMultiplier","receivingDamageMultiplier","speedMultiplier","runningSpeed","walkingSpeed","healthRegenAmount","bounciness","blockReach","gravityMultiplier","jumpAmount","airAccScale","airFrictionScale","groundFrictionScale"];
   let candidate = { ...baseOpts };
   const tryOnce = (obj) => { try { api.setClientOptions(playerId, obj); return true; } catch(_){ return false; } };
   if (tryOnce(candidate)) return candidate;
-  // retire les champs les plus risques un par un (priorite end-game)
   for (const k of keysByRisk) {
     if (!(k in candidate)) continue;
     const without = { ...candidate }; delete without[k];
     if (tryOnce(without)) return without;
   }
-  // dernier recours: ne garde que les 3 vitaux + canClimbWalls
   const minimalSafe = {};
   for (const k of ["secsToRespawn","auraPerLevel","maxAuraLevel","maxHealth","receivingDamageMultiplier","dealingDamageMultiplier","speedMultiplier","healthRegenAmount","canClimbWalls"]) if (k in candidate) minimalSafe[k] = candidate[k];
   if (Object.keys(minimalSafe).length && tryOnce(minimalSafe)) return minimalSafe;
