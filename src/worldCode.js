@@ -3041,8 +3041,8 @@ onPlayerOpenedChest = (playerId, x, y, z, isMoonstoneChest, isIronChest) => {
 
 // ----------------------------------------------------------- chest protection - allow take, never put (all chests except moonstone, especially spawn) --
 const CHEST_PROTECT_ENABLED = true;
-// Bloxd inventory: 0-46 = player (36 inv +5 armor + crafting/hand), 47+ = chest (36 slots). Source: r/bloxd moonstone 46 threshold + wiki 36 chest slots.
-const CHEST_INV_LAST = 46;
+// Bloxd inventory: 0-50 = player (36 inv +5 armor + crafting/hand + armor slots jusqu'a 50), 51+ = chest (36 slots).
+const CHEST_INV_LAST = 50;
 function _isChestIdx(idx){ return Number.isFinite(idx) && idx > CHEST_INV_LAST; }
 function _isPlayerIdx(idx){ return Number.isFinite(idx) && idx >= 0 && idx <= CHEST_INV_LAST; }
 function _chestPutShouldBlock(playerId){
