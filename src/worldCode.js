@@ -1743,24 +1743,40 @@ function stripInvalidClientOptions(opts) {
 function clampClientOptions(opts) {
   if (!opts || typeof opts !== "object") return opts;
   const o = { ...opts };
-  // Bloxd limits (empiriques): au dela ca throw Invalid argument #2. On clamp pour garder les benedictions.
-  if (Number.isFinite(o.maxHealth)) o.maxHealth = Math.max(1, Math.min(10000, o.maxHealth));
-  if (Number.isFinite(o.dealingDamageMultiplier)) o.dealingDamageMultiplier = Math.max(0.1, Math.min(20, o.dealingDamageMultiplier));
-  if (Number.isFinite(o.receivingDamageMultiplier)) o.receivingDamageMultiplier = Math.max(0, Math.min(5, o.receivingDamageMultiplier));
-  if (Number.isFinite(o.speedMultiplier)) o.speedMultiplier = Math.max(0.2, Math.min(5, o.speedMultiplier));
-  if (Number.isFinite(o.healthRegenAmount)) o.healthRegenAmount = Math.max(0, Math.min(1, o.healthRegenAmount));
-  if (Number.isFinite(o.runningSpeed)) o.runningSpeed = Math.max(0, Math.min(30, o.runningSpeed));
-  if (Number.isFinite(o.walkingSpeed)) o.walkingSpeed = Math.max(0, Math.min(30, o.walkingSpeed));
-  if (Number.isFinite(o.gravityMultiplier)) o.gravityMultiplier = Math.max(0, Math.min(5, o.gravityMultiplier));
-  if (Number.isFinite(o.jumpAmount)) o.jumpAmount = Math.max(0, Math.min(50, o.jumpAmount));
-  if (Number.isFinite(o.bounciness)) o.bounciness = Math.max(0, Math.min(5, o.bounciness));
-  if (Number.isFinite(o.blockReach)) o.blockReach = Math.max(0, Math.min(20, o.blockReach));
+  // Bloxd limits empiriques observees sur end-game (6693 HP, 8.71 dmg etc. echouent). On serre pour que le set passe.
+  if (Number.isFinite(o.maxHealth)) o.maxHealth = Math.max(1, Math.min(2000, o.maxHealth));
+  if (Number.isFinite(o.dealingDamageMultiplier)) o.dealingDamageMultiplier = Math.max(0.1, Math.min(5, o.dealingDamageMultiplier));
+  if (Number.isFinite(o.receivingDamageMultiplier)) o.receivingDamageMultiplier = Math.max(0, Math.min(2, o.receivingDamageMultiplier));
+  if (Number.isFinite(o.speedMultiplier)) o.speedMultiplier = Math.max(0.2, Math.min(2, o.speedMultiplier));
+  if (Number.isFinite(o.healthRegenAmount)) o.healthRegenAmount = Math.max(0, Math.min(0.2, o.healthRegenAmount));
+  if (Number.isFinite(o.runningSpeed)) o.runningSpeed = Math.max(0, Math.min(12, o.runningSpeed));
+  if (Number.isFinite(o.walkingSpeed)) o.walkingSpeed = Math.max(0, Math.min(7, o.walkingSpeed));
+  if (Number.isFinite(o.gravityMultiplier)) o.gravityMultiplier = Math.max(0, Math.min(3, o.gravityMultiplier));
+  if (Number.isFinite(o.jumpAmount)) o.jumpAmount = Math.max(0, Math.min(20, o.jumpAmount));
+  if (Number.isFinite(o.bounciness)) o.bounciness = Math.max(0, Math.min(2, o.bounciness));
+  if (Number.isFinite(o.blockReach)) o.blockReach = Math.max(0, Math.min(10, o.blockReach));
   if (Number.isFinite(o.auraPerLevel)) o.auraPerLevel = Math.max(1, Math.min(1000, Math.floor(o.auraPerLevel)));
   if (Number.isFinite(o.maxAuraLevel)) o.maxAuraLevel = Math.max(0, Math.min(10000, Math.floor(o.maxAuraLevel)));
   if (Number.isFinite(o.secsToRespawn)) o.secsToRespawn = Math.max(0, Math.min(60, o.secsToRespawn));
-  // Bloxd prefere speedMultiplier seul: si on envoie les 3, on les garde coherents (running/walking derives de multiplier)
-  // mais on ne drop pas - le clamp suffit. Si besoin on pourrait drop running/walking.
   return o;
+}
+function tryClientOptionsIncremental(playerId, baseOpts) {
+  // Essaie le payload complet, sinon retire champ par champ pour isoler celui qui bloque (Bloxd ne dit pas lequel)
+  const keysByRisk = ["maxHealth","dealingDamageMultiplier","receivingDamageMultiplier","speedMultiplier","runningSpeed","walkingSpeed","healthRegenAmount","bounciness","blockReach","gravityMultiplier","jumpAmount","airAccScale","airFrictionScale","groundFrictionScale"];
+  let candidate = { ...baseOpts };
+  const tryOnce = (obj) => { try { api.setClientOptions(playerId, obj); return true; } catch(_){ return false; } };
+  if (tryOnce(candidate)) return candidate;
+  // retire les champs les plus risques un par un (priorite end-game)
+  for (const k of keysByRisk) {
+    if (!(k in candidate)) continue;
+    const without = { ...candidate }; delete without[k];
+    if (tryOnce(without)) return without;
+  }
+  // dernier recours: ne garde que les 3 vitaux + canClimbWalls
+  const minimalSafe = {};
+  for (const k of ["secsToRespawn","auraPerLevel","maxAuraLevel","maxHealth","receivingDamageMultiplier","dealingDamageMultiplier","speedMultiplier","healthRegenAmount","canClimbWalls"]) if (k in candidate) minimalSafe[k] = candidate[k];
+  if (Object.keys(minimalSafe).length && tryOnce(minimalSafe)) return minimalSafe;
+  return null;
 }
 function safeSetClientOptions(playerId, opts) {
   const cleanedRaw = stripInvalidClientOptions(opts);
@@ -1771,6 +1787,9 @@ function safeSetClientOptions(playerId, opts) {
   } catch (e) {
     const msg = e && e.message ? e.message : String(e);
     if (msg.includes("Invalid argument") && msg.includes("setClientOptions")) {
+      // essai incremental silencieux: trouve le sous-ensemble qui passe et preserve le max de stats
+      const incremental = tryClientOptionsIncremental(playerId, cleaned);
+      if (incremental) return incremental;
       const tryFallback = (fallback) => {
         try { api.setClientOptions(playerId, clampClientOptions(fallback)); return true; } catch(_){ return false; }
       };
@@ -1783,7 +1802,6 @@ function safeSetClientOptions(playerId, opts) {
         else if (s.includes(",")) s = s.replace(/,/g, ".");
         return Number(s);
       };
-      // 1) fallback avec toutes les cles mais clamp + numerique
       try {
         const fallback = {};
         for (const k of Object.keys(cleaned)) {
@@ -1800,7 +1818,6 @@ function safeSetClientOptions(playerId, opts) {
         if (!("secsToRespawn" in fallback)) fallback.secsToRespawn = 0;
         if (tryFallback(fallback)) return fallback;
       } catch (_e2) {}
-      // 2) minimal avec valeurs safe (pas de 6693 qui depasse peut etre limite)
       try {
         const minimal = {
           secsToRespawn: 0,
@@ -1817,7 +1834,6 @@ function safeSetClientOptions(playerId, opts) {
         };
         if (tryFallback(minimal)) return minimal;
       } catch (_e3) {}
-      // 3) ultra-minimal (que aura) - ne log plus en boucle, juste silent
       try {
         const ultraMinimal = { secsToRespawn: 0, auraPerLevel: 50, maxAuraLevel: 999 };
         if (tryFallback(ultraMinimal)) return ultraMinimal;
