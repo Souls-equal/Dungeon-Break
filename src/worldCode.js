@@ -2902,31 +2902,20 @@ onRespawnRequest = (playerId) => {
   return LOBBY_POSITION;
 };
 
-// ----------------------------------------------------------- prevent breaking - aucun bloc cassable par un joueur --
+// ----------------------------------------------------------- prevent breaking - aucun bloc modifiable par un joueur (casser, placer, portes, trapdoors) --
 onPlayerAttemptChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
   try {
-    if (toBlock === "Air") return "preventChange";
-    // Prevent placing chests at spawn (spawn spam / storage bypass) - moonstone chest is exempt (player must be able to place it)
-    if (typeof toBlock === "string" && toBlock.includes("Chest") && !toBlock.includes("Moonstone")) {
-      let inSpawn = false;
-      try { inSpawn = isAtSpawn(playerId) || isInSpawnPosition(playerId); } catch(_){}
-      if (!inSpawn) {
-        try {
-          const dx = x - SPAWN_CENTER[0], dy = y - SPAWN_CENTER[1], dz = z - SPAWN_CENTER[2];
-          if (Math.sqrt(dx*dx+dy*dy+dz*dz) <= SPAWN_RADIUS) inSpawn = true;
-        } catch(_){}
-      }
-      if (inSpawn) {
-        try { api.sendMessage(playerId, [cStr("You cannot place chests at spawn.", MSG_COLORS.red)]); } catch(_){}
-        return "preventChange";
-      }
-    }
+    // Bloquer TOUS les changements joueurs - c'est aussi pour empecher d'ouvrir les portes et tourner les trapdoors
+    // fromBlock->toBlock couvre: break (to Air), place (from Air), door open/close, trapdoor toggle
+    return "preventChange";
   } catch(_) {}
+  return "preventChange";
 };
 onPlayerChangeBlock = (playerId, x, y, z, fromBlock, toBlock) => {
   try {
-    if (toBlock === "Air") return "preventChange";
+    return "preventChange";
   } catch(_) {}
+  return "preventChange";
 };
 
 // ----------------------------------------------------------- crate lock - prevent stealing (only roller can open, no exceptions) --
