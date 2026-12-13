@@ -1770,9 +1770,6 @@ function safeSetClientOptions(playerId, opts) {
   } catch (e) {
     const msg = e && e.message ? e.message : String(e);
     if (msg.includes("Invalid argument") && msg.includes("setClientOptions")) {
-      // essai incremental silencieux: trouve le sous-ensemble qui passe et preserve le max de stats
-      const incremental = tryClientOptionsIncremental(playerId, cleaned);
-      if (incremental) return incremental;
       const tryFallback = (fallback) => {
         try { api.setClientOptions(playerId, clampClientOptions(fallback)); return true; } catch(_){ return false; }
       };
@@ -1785,6 +1782,11 @@ function safeSetClientOptions(playerId, opts) {
         else if (s.includes(",")) s = s.replace(/,/g, ".");
         return Number(s);
       };
+      const incremental = tryClientOptionsIncremental(playerId, cleaned);
+      if (incremental) {
+        try { reportErrorToOwner(new Error(`setClientOptions incremental recovered after: ${msg} | kept=${Object.keys(incremental).join(",")}`)); } catch(_){}
+        return incremental;
+      }
       try {
         const fallback = {};
         for (const k of Object.keys(cleaned)) {
@@ -1799,8 +1801,11 @@ function safeSetClientOptions(playerId, opts) {
         if (!("auraPerLevel" in fallback)) fallback.auraPerLevel = 50;
         if (!("maxAuraLevel" in fallback)) fallback.maxAuraLevel = 999;
         if (!("secsToRespawn" in fallback)) fallback.secsToRespawn = 0;
-        if (tryFallback(fallback)) return fallback;
-      } catch (_e2) {}
+        if (tryFallback(fallback)) {
+          try { reportErrorToOwner(new Error(`setClientOptions fallback1 recovered after: ${msg} | original=${JSON.stringify(cleaned).slice(0,400)}`)); } catch(_){}
+          return fallback;
+        }
+      } catch (_e2) { try { reportErrorToOwner(_e2); } catch(_){} }
       try {
         const minimal = {
           secsToRespawn: 0,
@@ -1815,12 +1820,19 @@ function safeSetClientOptions(playerId, opts) {
           walkingSpeed: 4,
           canClimbWalls: !!cleaned.canClimbWalls,
         };
-        if (tryFallback(minimal)) return minimal;
-      } catch (_e3) {}
+        if (tryFallback(minimal)) {
+          try { reportErrorToOwner(new Error(`setClientOptions minimal recovered after: ${msg}`)); } catch(_){}
+          return minimal;
+        }
+      } catch (_e3) { try { reportErrorToOwner(_e3); } catch(_){} }
       try {
         const ultraMinimal = { secsToRespawn: 0, auraPerLevel: 50, maxAuraLevel: 999 };
-        if (tryFallback(ultraMinimal)) return ultraMinimal;
-      } catch (_e4) {}
+        if (tryFallback(ultraMinimal)) {
+          try { reportErrorToOwner(new Error(`setClientOptions ultra-minimal recovered after: ${msg}`)); } catch(_){}
+          return ultraMinimal;
+        }
+      } catch (_e4) { try { reportErrorToOwner(_e4); } catch(_){} }
+      try { reportErrorToOwner(e); } catch(_){}
       return cleaned;
     } else {
       reportErrorToOwner(e);
