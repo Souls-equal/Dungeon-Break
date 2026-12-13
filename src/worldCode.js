@@ -1561,6 +1561,11 @@ try {
   };
 } catch(_){}
 
+// Whitelist stricte = seules les client options listees par Bloxd existent, le reste fait Invalid argument #2
+const VALID_CLIENT_OPTIONS = new Set([
+  "airAccScale","airFrictionScale","airJumpCount","airMomentumConservation","ambientLightColourOverride","arrowPotionEffectDuration","auraPerLevel","autoRespawn","blockReach","bounciness","bunnyhopMaxMultiplier","cameraPositionOffset","cameraRoll","cameraRollTransitionMs","cameraRotationOffset","cameraTint","canAltAction","canChange","canClimbWalls","canCraft","canCrouch","canCustomiseChar","canFish","canPickBlocks","canPickUpItems","canRecordReplays","canSeeNametagsThroughWalls","cantBreakError","cantBuildError","cantChangeError","canUseZoomKey","chatChannels","compassTarget","creative","crosshairText","crouchingSpeed","crouchMobDetectionRadiusMultiplier","customButtons","customVariationTitle","dealingDamageDefaultMultiplier","dealingDamageHeadMultiplier","dealingDamageLegMultiplier","dealingDamageMultiplier","defaultBlock","dialogue","droppedItemScale","effectDamageDuration","effectDamageReductionDuration","effectHealthRegenDuration","effectSpeedDuration","ezBridging","ezBridgingGrowMs","ezTowering","ezToweringGrowMs","fallDamage","fillBrokenBlocksWithWater","flySpeedMultiplier","fogBlockDistanceOverride","fogChunkDistanceOverride","fogColourOverride","fogOnSkybox","forcedCameraDirection","forcedCameraDirectionTransitionMs","gameCamera","gravityMultiplier","groundArrowPath","groundFrictionScale","gunshotOrigin","headerChips","healthRegenAmount","healthRegenInterval","healthRegenStartAfter","heldLightColourOverride","heldLightConeAngleOverride","heldLightRangeOverride","hideCoordinates","highlightedHotbarSlots","horizontalKnockbackMultiplier","initialHealth","initialShield","inventoryColourOverride","inventoryItemsMoveable","invincible","isReceivingDamageCooldownGlobal","jumpAmount","jumpHoldThrust","killstreakDuration","lightingOverride","lobbyLeaderboardInfo","maxAuraLevel","maxHealth","maxPlayerZoom","maxShield","middleTextLower","middleTextTop","middleTextUpper","minChunkAddDist","movementBasedFovScale","music","musicVolumeLevel","numClosestPlayersVisible","playerZoom","potionEffectDuration","predictDroppedItems","preserveProtectedFluidSources","proximityFadeDistance","proximityFadeMinOpacity","receivingDamageMultiplier","respawnButtonText","RightInfoText","runningSpeed","secsToRespawn","showBasicMovementControls","showChatBubbles","showKillfeed","showPlayersInUnloadedChunks","showProgressBar","skyBox","skyLightColourOverride","spectatingPlayer","speedMultiplier","splashPotionEffectDuration","stompDamageMultiplier","stompDamageRadius","strictFluidBuckets","touchscreenActionButton","ttbMultiplier","useFullInventory","useInventory","usePlayAgainButton","useRespawnButton","verticalKnockbackMultiplier","visionMinLightColour","walkingSpeed","zoomOutDistance",
+]);
+
 const NUMERIC_CLIENT_OPTIONS = new Set([
   "secsToRespawn",
   "auraPerLevel",
@@ -1579,17 +1584,68 @@ const NUMERIC_CLIENT_OPTIONS = new Set([
   "airFrictionScale",
   "groundFrictionScale",
   "blockReach",
+  "airJumpCount",
+  "arrowPotionEffectDuration",
+  "blockReach",
+  "bunnyhopMaxMultiplier",
+  "cameraRoll",
+  "cameraRollTransitionMs",
+  "crouchingSpeed",
+  "crouchMobDetectionRadiusMultiplier",
+  "droppedItemScale",
+  "effectDamageDuration",
+  "effectDamageReductionDuration",
+  "effectHealthRegenDuration",
+  "effectSpeedDuration",
+  "flySpeedMultiplier",
+  "fogBlockDistanceOverride",
+  "fogChunkDistanceOverride",
+  "healthRegenInterval",
+  "healthRegenStartAfter",
+  "horizontalKnockbackMultiplier",
+  "initialHealth",
+  "initialShield",
+  "jumpAmount",
+  "killstreakDuration",
+  "maxAuraLevel",
+  "maxHealth",
+  "maxPlayerZoom",
+  "maxShield",
+  "movementBasedFovScale",
+  "musicVolumeLevel",
+  "playerZoom",
+  "potionEffectDuration",
+  "proximityFadeDistance",
+  "proximityFadeMinOpacity",
+  "secsToRespawn",
+  "splashPotionEffectDuration",
+  "stompDamageMultiplier",
+  "stompDamageRadius",
+  "ttbMultiplier",
+  "verticalKnockbackMultiplier",
+  "zoomOutDistance",
 ]);
 
 function stripInvalidClientOptions(opts) {
-  // Handle stringified payload (DB corruption) - try parse
   if (typeof opts === "string") {
     try { const parsed = JSON.parse(opts); if (parsed && typeof parsed === "object") opts = parsed; } catch(_){ return {}; }
   }
   if (!opts || typeof opts !== "object") return opts;
   let out = opts;
-  if ("luck" in out) {
+  // Whitelist: drop any key not in VALID_CLIENT_OPTIONS (Bloxd envoie Invalid argument #2 sinon)
+  let needsWhitelist = false;
+  for (const k of Object.keys(out)) if (!VALID_CLIENT_OPTIONS.has(k)) { needsWhitelist = true; break; }
+  if (needsWhitelist) {
+    const filtered = {};
+    for (const k of Object.keys(out)) if (VALID_CLIENT_OPTIONS.has(k)) filtered[k] = out[k];
+    out = filtered;
+    if (Object.keys(out).length === 0 && Object.keys(opts).length > 0) return {};
+  } else if ("luck" in out) {
     const { luck, ...rest } = out;
+    out = rest;
+  }
+  if ("luck" in out) {
+    const { luck: _l, ...rest } = out;
     out = rest;
   }
   const parseNumericString = (v) => {
