@@ -1582,25 +1582,35 @@ const NUMERIC_CLIENT_OPTIONS = new Set([
 ]);
 
 function stripInvalidClientOptions(opts) {
+  // Handle stringified payload (DB corruption) - try parse
+  if (typeof opts === "string") {
+    try { const parsed = JSON.parse(opts); if (parsed && typeof parsed === "object") opts = parsed; } catch(_){ return {}; }
+  }
   if (!opts || typeof opts !== "object") return opts;
   let out = opts;
-  // `luck` is NOT a Bloxd client option (https://bloxd.io/docs/client-options) - sending it
-  // makes the whole setClientOptions call fail with ApiError #2 (seen onPlayerJoin).
   if ("luck" in out) {
     const { luck, ...rest } = out;
     out = rest;
   }
-  // Bloxd validates every field's type strictly: a numeric option sent as a string
-  // (e.g. auraPerLevel:"50" from a stringified config or a stale DB) makes the
-  // *entire* setClientOptions call throw Invalid argument #2. Coerce numeric
-  // strings to numbers and drop values that would still fail validation.
-  // End-game payload seen: {"auraPerLevel":"50","maxAuraLevel":"999","maxHealth":"6693.58","receivingDamageMultiplier":"0.6","dealingDamageMultiplier":"8.71","speedMultiplier":"1.934","healthRegenAmount":"0.05"} - all strings
-  // Also handle comma decimals (fr locale) and stray spaces.
   const parseNumericString = (v) => {
-    if (typeof v !== "string") return Number(v);
-    // Remove all whitespace, replace comma with dot for fr locale, trim
-    const cleaned = v.trim().replace(/\s+/g, "").replace(",", ".");
-    return Number(cleaned);
+    if (typeof v === "number") return v;
+    if (typeof v === "boolean") return v ? 1 : 0;
+    if (v === null || v === undefined) return NaN;
+    let s = String(v).trim();
+    if (!s) return NaN;
+    // Remove all whitespace inc NBSP, narrow NBSP (fr thousand sep "6 693,58")
+    s = s.replace(/[\s\u00a0\u202f\u2000-\u200a\ufeff]+/g, "");
+    // Handle both locales: "6,693.58" (us) vs "6693,58" (fr)
+    if (s.includes(",") && s.includes(".")) {
+      // us thousand comma: "6,693.58" -> remove commas
+      s = s.replace(/,/g, "");
+    } else if (s.includes(",")) {
+      // fr decimal comma: "6693,58" -> "6693.58"
+      s = s.replace(/,/g, ".");
+    }
+    // After cleanup, must be numeric
+    const n = Number(s);
+    return n;
   };
   for (const key of Object.keys(out)) {
     const val = out[key];
@@ -1616,7 +1626,6 @@ function stripInvalidClientOptions(opts) {
           out = rest;
         }
       } else if (typeof val !== "number" && typeof val !== "boolean") {
-        // Non-number where number expected (e.g. null, undefined) - try coerce then drop
         if (val !== undefined && val !== null) {
           const num = parseNumericString(val);
           if (Number.isFinite(num)) {
@@ -1628,15 +1637,27 @@ function stripInvalidClientOptions(opts) {
             out = rest;
           }
         } else {
-          // null/undefined - drop
           if (out === opts) out = { ...out };
           const { [key]: _drop, ...rest } = out;
           out = rest;
         }
       }
+    } else if (typeof val === "string") {
+      // Aggressive: any string that looks numeric but key not in set? coerce if pure numeric string and key hints numeric
+      // e.g. payload could have unknown numeric option - try to coerce to avoid type error
+      const trimmed = String(val).trim();
+      if (trimmed !== "" && /^[-+]?\d*\.?\d+(e[-+]?\d+)?$/i.test(trimmed.replace(",", ".").replace(/[\s\u00a0\u202f]+/g, ""))) {
+        const num = parseNumericString(val);
+        if (Number.isFinite(num)) {
+          // only coerce if key looks numeric-ish (contains Health, Multiplier, Speed, Level, etc.)
+          if (/health|multiplier|speed|aura|secsto|gravity|jump|bounc|air|friction|block/i.test(key)) {
+            if (out === opts) out = { ...out };
+            out[key] = num;
+          }
+        }
+      }
     }
   }
-  // Ensure integer aura scale - Bloxd expects integers for these.
   if ("auraPerLevel" in out) {
     const v = out.auraPerLevel;
     const n = parseNumericString(v);
@@ -1670,20 +1691,25 @@ function safeSetClientOptions(playerId, opts) {
     return cleaned;
   } catch (e) {
     const msg = e && e.message ? e.message : String(e);
-    // If it's the known Invalid argument #2, try fallbacks - never propagate ApiError to player (seen for end-game with string numbers)
     if (msg.includes("Invalid argument") && msg.includes("setClientOptions")) {
       const tryFallback = (fallback) => {
         try { api.setClientOptions(playerId, fallback); return true; } catch(_){ return false; }
       };
-      // Fallback 1: keep only known-good fields, force numeric coercion with locale handling
+      const parseNum = (v) => {
+        if (typeof v === "number") return v;
+        if (typeof v === "boolean") return v ? 1 : 0;
+        if (v === null || v === undefined) return NaN;
+        let s = String(v).trim().replace(/[\s\u00a0\u202f\u2000-\u200a\ufeff]+/g, "");
+        if (s.includes(",") && s.includes(".")) s = s.replace(/,/g, "");
+        else if (s.includes(",")) s = s.replace(/,/g, ".");
+        return Number(s);
+      };
       try {
         const fallback = {};
         for (const k of Object.keys(cleaned)) {
           const v = cleaned[k];
           if (NUMERIC_CLIENT_OPTIONS.has(k)) {
-            let n;
-            if (typeof v === "string") n = Number(v.trim().replace(/\s+/g, "").replace(",", "."));
-            else n = Number(v);
+            const n = parseNum(v);
             if (Number.isFinite(n)) fallback[k] = k === "auraPerLevel" || k === "maxAuraLevel" ? Math.floor(n) : n;
           } else if (typeof v === "boolean" || typeof v === "string" || Array.isArray(v)) {
             fallback[k] = v;
@@ -1693,17 +1719,16 @@ function safeSetClientOptions(playerId, opts) {
         if (!("maxAuraLevel" in fallback)) fallback.maxAuraLevel = 999;
         if (!("secsToRespawn" in fallback)) fallback.secsToRespawn = 0;
         if (tryFallback(fallback)) {
-          reportErrorToOwner(new Error(`setClientOptions recovered via fallback1 after: ${msg} | original=${JSON.stringify(cleaned).slice(0,400)}`));
+          try { api.log(`[silent] setClientOptions fallback1 recovered`); } catch(_){}
           return fallback;
         }
-      } catch (e2) { reportErrorToOwner(e2); }
-      // Fallback 2: minimal blessing-related options only
+      } catch (_e2) {}
       try {
         const minimal = {
           secsToRespawn: 0,
           auraPerLevel: 50,
           maxAuraLevel: 999,
-          maxHealth: Number.isFinite(cleaned.maxHealth) ? Number(cleaned.maxHealth) : 100,
+          maxHealth: Number.isFinite(parseNum(cleaned.maxHealth)) ? parseNum(cleaned.maxHealth) : 100,
           receivingDamageMultiplier: 1,
           dealingDamageMultiplier: 1,
           speedMultiplier: 1,
@@ -1712,7 +1737,6 @@ function safeSetClientOptions(playerId, opts) {
           walkingSpeed: 4,
           canClimbWalls: !!cleaned.canClimbWalls,
         };
-        // Sanitize minimal: ensure numbers are finite, drop NaNs
         for (const k of Object.keys(minimal)) {
           const v = minimal[k];
           if (NUMERIC_CLIENT_OPTIONS.has(k) && !Number.isFinite(v)) {
@@ -1723,25 +1747,23 @@ function safeSetClientOptions(playerId, opts) {
           }
         }
         if (tryFallback(minimal)) {
-          reportErrorToOwner(new Error(`setClientOptions recovered via minimal fallback after: ${msg}`));
+          try { api.log(`[silent] setClientOptions minimal recovered`); } catch(_){}
           return minimal;
         }
-      } catch (e3) { reportErrorToOwner(e3); }
-      // Fallback 3: absolute minimal (only aura) - should always succeed
+      } catch (_e3) {}
       try {
         const ultraMinimal = { secsToRespawn: 0, auraPerLevel: 50, maxAuraLevel: 999 };
         if (tryFallback(ultraMinimal)) {
-          reportErrorToOwner(new Error(`setClientOptions recovered via ultra-minimal fallback after: ${msg}`));
+          try { api.log(`[silent] setClientOptions ultra-minimal recovered`); } catch(_){}
           return ultraMinimal;
         }
-      } catch (e4) { reportErrorToOwner(e4); }
-      reportErrorToOwner(e);
-      // Do NOT throw - swallow ApiError to avoid player-facing red error (especially onPlayerJoin / onPlayerBoughtShopItem)
+      } catch (_e4) {}
+      // Final: log silently once, never spam owner chat
+      try { api.log(`[silent] setClientOptions failed even ultra-minimal: ${msg.slice(0,200)}`); } catch(_){}
       return cleaned;
     } else {
       reportErrorToOwner(e);
     }
-    // For non-Invalid-argument errors, still swallow to avoid red spam on join, but log
     return cleaned;
   }
 }
