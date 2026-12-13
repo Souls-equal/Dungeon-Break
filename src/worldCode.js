@@ -1740,8 +1740,31 @@ function stripInvalidClientOptions(opts) {
   }
   return out;
 }
+function clampClientOptions(opts) {
+  if (!opts || typeof opts !== "object") return opts;
+  const o = { ...opts };
+  // Bloxd limits (empiriques): au dela ca throw Invalid argument #2. On clamp pour garder les benedictions.
+  if (Number.isFinite(o.maxHealth)) o.maxHealth = Math.max(1, Math.min(10000, o.maxHealth));
+  if (Number.isFinite(o.dealingDamageMultiplier)) o.dealingDamageMultiplier = Math.max(0.1, Math.min(20, o.dealingDamageMultiplier));
+  if (Number.isFinite(o.receivingDamageMultiplier)) o.receivingDamageMultiplier = Math.max(0, Math.min(5, o.receivingDamageMultiplier));
+  if (Number.isFinite(o.speedMultiplier)) o.speedMultiplier = Math.max(0.2, Math.min(5, o.speedMultiplier));
+  if (Number.isFinite(o.healthRegenAmount)) o.healthRegenAmount = Math.max(0, Math.min(1, o.healthRegenAmount));
+  if (Number.isFinite(o.runningSpeed)) o.runningSpeed = Math.max(0, Math.min(30, o.runningSpeed));
+  if (Number.isFinite(o.walkingSpeed)) o.walkingSpeed = Math.max(0, Math.min(30, o.walkingSpeed));
+  if (Number.isFinite(o.gravityMultiplier)) o.gravityMultiplier = Math.max(0, Math.min(5, o.gravityMultiplier));
+  if (Number.isFinite(o.jumpAmount)) o.jumpAmount = Math.max(0, Math.min(50, o.jumpAmount));
+  if (Number.isFinite(o.bounciness)) o.bounciness = Math.max(0, Math.min(5, o.bounciness));
+  if (Number.isFinite(o.blockReach)) o.blockReach = Math.max(0, Math.min(20, o.blockReach));
+  if (Number.isFinite(o.auraPerLevel)) o.auraPerLevel = Math.max(1, Math.min(1000, Math.floor(o.auraPerLevel)));
+  if (Number.isFinite(o.maxAuraLevel)) o.maxAuraLevel = Math.max(0, Math.min(10000, Math.floor(o.maxAuraLevel)));
+  if (Number.isFinite(o.secsToRespawn)) o.secsToRespawn = Math.max(0, Math.min(60, o.secsToRespawn));
+  // Bloxd prefere speedMultiplier seul: si on envoie les 3, on les garde coherents (running/walking derives de multiplier)
+  // mais on ne drop pas - le clamp suffit. Si besoin on pourrait drop running/walking.
+  return o;
+}
 function safeSetClientOptions(playerId, opts) {
-  const cleaned = stripInvalidClientOptions(opts);
+  const cleanedRaw = stripInvalidClientOptions(opts);
+  const cleaned = clampClientOptions(cleanedRaw);
   try {
     api.setClientOptions(playerId, cleaned);
     return cleaned;
@@ -1749,7 +1772,7 @@ function safeSetClientOptions(playerId, opts) {
     const msg = e && e.message ? e.message : String(e);
     if (msg.includes("Invalid argument") && msg.includes("setClientOptions")) {
       const tryFallback = (fallback) => {
-        try { api.setClientOptions(playerId, fallback); return true; } catch(_){ return false; }
+        try { api.setClientOptions(playerId, clampClientOptions(fallback)); return true; } catch(_){ return false; }
       };
       const parseNum = (v) => {
         if (typeof v === "number") return v;
@@ -1760,6 +1783,7 @@ function safeSetClientOptions(playerId, opts) {
         else if (s.includes(",")) s = s.replace(/,/g, ".");
         return Number(s);
       };
+      // 1) fallback avec toutes les cles mais clamp + numerique
       try {
         const fallback = {};
         for (const k of Object.keys(cleaned)) {
@@ -1767,24 +1791,22 @@ function safeSetClientOptions(playerId, opts) {
           if (NUMERIC_CLIENT_OPTIONS.has(k)) {
             const n = parseNum(v);
             if (Number.isFinite(n)) fallback[k] = k === "auraPerLevel" || k === "maxAuraLevel" ? Math.floor(n) : n;
-          } else if (typeof v === "boolean" || typeof v === "string" || Array.isArray(v)) {
+          } else if (VALID_CLIENT_OPTIONS.has(k) && (typeof v === "boolean" || typeof v === "string" || Array.isArray(v))) {
             fallback[k] = v;
           }
         }
         if (!("auraPerLevel" in fallback)) fallback.auraPerLevel = 50;
         if (!("maxAuraLevel" in fallback)) fallback.maxAuraLevel = 999;
         if (!("secsToRespawn" in fallback)) fallback.secsToRespawn = 0;
-        if (tryFallback(fallback)) {
-          try { api.log(`[silent] setClientOptions fallback1 recovered`); } catch(_){}
-          return fallback;
-        }
+        if (tryFallback(fallback)) return fallback;
       } catch (_e2) {}
+      // 2) minimal avec valeurs safe (pas de 6693 qui depasse peut etre limite)
       try {
         const minimal = {
           secsToRespawn: 0,
           auraPerLevel: 50,
           maxAuraLevel: 999,
-          maxHealth: Number.isFinite(parseNum(cleaned.maxHealth)) ? parseNum(cleaned.maxHealth) : 100,
+          maxHealth: 100,
           receivingDamageMultiplier: 1,
           dealingDamageMultiplier: 1,
           speedMultiplier: 1,
@@ -1793,29 +1815,13 @@ function safeSetClientOptions(playerId, opts) {
           walkingSpeed: 4,
           canClimbWalls: !!cleaned.canClimbWalls,
         };
-        for (const k of Object.keys(minimal)) {
-          const v = minimal[k];
-          if (NUMERIC_CLIENT_OPTIONS.has(k) && !Number.isFinite(v)) {
-            if (k === "auraPerLevel") minimal[k]=50;
-            else if (k === "maxAuraLevel") minimal[k]=999;
-            else if (k === "secsToRespawn") minimal[k]=0;
-            else delete minimal[k];
-          }
-        }
-        if (tryFallback(minimal)) {
-          try { api.log(`[silent] setClientOptions minimal recovered`); } catch(_){}
-          return minimal;
-        }
+        if (tryFallback(minimal)) return minimal;
       } catch (_e3) {}
+      // 3) ultra-minimal (que aura) - ne log plus en boucle, juste silent
       try {
         const ultraMinimal = { secsToRespawn: 0, auraPerLevel: 50, maxAuraLevel: 999 };
-        if (tryFallback(ultraMinimal)) {
-          try { api.log(`[silent] setClientOptions ultra-minimal recovered`); } catch(_){}
-          return ultraMinimal;
-        }
+        if (tryFallback(ultraMinimal)) return ultraMinimal;
       } catch (_e4) {}
-      // Final: log silently once, never spam owner chat
-      try { api.log(`[silent] setClientOptions failed even ultra-minimal: ${msg.slice(0,200)}`); } catch(_){}
       return cleaned;
     } else {
       reportErrorToOwner(e);
