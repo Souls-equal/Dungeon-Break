@@ -1594,30 +1594,41 @@ function stripInvalidClientOptions(opts) {
   // (e.g. auraPerLevel:"50" from a stringified config or a stale DB) makes the
   // *entire* setClientOptions call throw Invalid argument #2. Coerce numeric
   // strings to numbers and drop values that would still fail validation.
-  // Also handle numbers that arrived as strings due to JSON or DB corruption.
+  // End-game payload seen: {"auraPerLevel":"50","maxAuraLevel":"999","maxHealth":"6693.58","receivingDamageMultiplier":"0.6","dealingDamageMultiplier":"8.71","speedMultiplier":"1.934","healthRegenAmount":"0.05"} - all strings
+  // Also handle comma decimals (fr locale) and stray spaces.
+  const parseNumericString = (v) => {
+    if (typeof v !== "string") return Number(v);
+    // Remove all whitespace, replace comma with dot for fr locale, trim
+    const cleaned = v.trim().replace(/\s+/g, "").replace(",", ".");
+    return Number(cleaned);
+  };
   for (const key of Object.keys(out)) {
     const val = out[key];
-    if (typeof val === "string" && NUMERIC_CLIENT_OPTIONS.has(key)) {
-      const trimmed = val.trim();
-      const num = Number(trimmed);
-      if (Number.isFinite(num)) {
-        // Mutate in place but ensure we don't keep string ref - create new object if needed
-        if (out === opts) out = { ...out };
-        out[key] = num;
-      } else {
-        if (out === opts) out = { ...out };
-        const { [key]: _drop, ...rest } = out;
-        out = rest;
-      }
-    } else if (NUMERIC_CLIENT_OPTIONS.has(key) && typeof val !== "number" && typeof val !== "boolean") {
-      // Non-number where number expected (e.g. null) - drop to avoid ApiError
-      if (val !== undefined && val !== null) {
-        // Try to coerce if it's a numeric-like value
-        const num = Number(val);
+    if (NUMERIC_CLIENT_OPTIONS.has(key)) {
+      if (typeof val === "string") {
+        const num = parseNumericString(val);
         if (Number.isFinite(num)) {
           if (out === opts) out = { ...out };
           out[key] = num;
         } else {
+          if (out === opts) out = { ...out };
+          const { [key]: _drop, ...rest } = out;
+          out = rest;
+        }
+      } else if (typeof val !== "number" && typeof val !== "boolean") {
+        // Non-number where number expected (e.g. null, undefined) - try coerce then drop
+        if (val !== undefined && val !== null) {
+          const num = parseNumericString(val);
+          if (Number.isFinite(num)) {
+            if (out === opts) out = { ...out };
+            out[key] = num;
+          } else {
+            if (out === opts) out = { ...out };
+            const { [key]: _drop, ...rest } = out;
+            out = rest;
+          }
+        } else {
+          // null/undefined - drop
           if (out === opts) out = { ...out };
           const { [key]: _drop, ...rest } = out;
           out = rest;
@@ -1628,7 +1639,7 @@ function stripInvalidClientOptions(opts) {
   // Ensure integer aura scale - Bloxd expects integers for these.
   if ("auraPerLevel" in out) {
     const v = out.auraPerLevel;
-    const n = typeof v === "string" ? Number(v.trim()) : Number(v);
+    const n = parseNumericString(v);
     if (Number.isFinite(n)) {
       if (out === opts) out = { ...out };
       out.auraPerLevel = Math.floor(n);
@@ -1640,7 +1651,7 @@ function stripInvalidClientOptions(opts) {
   }
   if ("maxAuraLevel" in out) {
     const v = out.maxAuraLevel;
-    const n = typeof v === "string" ? Number(v.trim()) : Number(v);
+    const n = parseNumericString(v);
     if (Number.isFinite(n)) {
       if (out === opts) out = { ...out };
       out.maxAuraLevel = Math.floor(n);
@@ -1659,36 +1670,79 @@ function safeSetClientOptions(playerId, opts) {
     return cleaned;
   } catch (e) {
     const msg = e && e.message ? e.message : String(e);
-    // If it's the known Invalid argument #2, try minimal fallback - aura values are often the culprit
+    // If it's the known Invalid argument #2, try fallbacks - never propagate ApiError to player (seen for end-game with string numbers)
     if (msg.includes("Invalid argument") && msg.includes("setClientOptions")) {
+      const tryFallback = (fallback) => {
+        try { api.setClientOptions(playerId, fallback); return true; } catch(_){ return false; }
+      };
+      // Fallback 1: keep only known-good fields, force numeric coercion with locale handling
       try {
-        // Fallback: keep only known-good fields, force aura to numbers
         const fallback = {};
         for (const k of Object.keys(cleaned)) {
           const v = cleaned[k];
           if (NUMERIC_CLIENT_OPTIONS.has(k)) {
-            const n = typeof v === "string" ? Number(v.trim()) : Number(v);
+            let n;
+            if (typeof v === "string") n = Number(v.trim().replace(/\s+/g, "").replace(",", "."));
+            else n = Number(v);
             if (Number.isFinite(n)) fallback[k] = k === "auraPerLevel" || k === "maxAuraLevel" ? Math.floor(n) : n;
           } else if (typeof v === "boolean" || typeof v === "string" || Array.isArray(v)) {
-            // keep booleans/strings/arrays as is (e.g. canClimbWalls)
             fallback[k] = v;
           }
         }
-        // Ensure aura defaults if they were dropped
         if (!("auraPerLevel" in fallback)) fallback.auraPerLevel = 50;
         if (!("maxAuraLevel" in fallback)) fallback.maxAuraLevel = 999;
         if (!("secsToRespawn" in fallback)) fallback.secsToRespawn = 0;
-        api.setClientOptions(playerId, fallback);
-        reportErrorToOwner(new Error(`setClientOptions recovered via fallback after: ${msg} | original=${JSON.stringify(cleaned).slice(0,400)}`));
-        return fallback;
-      } catch (e2) {
-        reportErrorToOwner(e);
-        reportErrorToOwner(e2);
-      }
+        if (tryFallback(fallback)) {
+          reportErrorToOwner(new Error(`setClientOptions recovered via fallback1 after: ${msg} | original=${JSON.stringify(cleaned).slice(0,400)}`));
+          return fallback;
+        }
+      } catch (e2) { reportErrorToOwner(e2); }
+      // Fallback 2: minimal blessing-related options only
+      try {
+        const minimal = {
+          secsToRespawn: 0,
+          auraPerLevel: 50,
+          maxAuraLevel: 999,
+          maxHealth: Number.isFinite(cleaned.maxHealth) ? Number(cleaned.maxHealth) : 100,
+          receivingDamageMultiplier: 1,
+          dealingDamageMultiplier: 1,
+          speedMultiplier: 1,
+          healthRegenAmount: 0.05,
+          runningSpeed: 7,
+          walkingSpeed: 4,
+          canClimbWalls: !!cleaned.canClimbWalls,
+        };
+        // Sanitize minimal: ensure numbers are finite, drop NaNs
+        for (const k of Object.keys(minimal)) {
+          const v = minimal[k];
+          if (NUMERIC_CLIENT_OPTIONS.has(k) && !Number.isFinite(v)) {
+            if (k === "auraPerLevel") minimal[k]=50;
+            else if (k === "maxAuraLevel") minimal[k]=999;
+            else if (k === "secsToRespawn") minimal[k]=0;
+            else delete minimal[k];
+          }
+        }
+        if (tryFallback(minimal)) {
+          reportErrorToOwner(new Error(`setClientOptions recovered via minimal fallback after: ${msg}`));
+          return minimal;
+        }
+      } catch (e3) { reportErrorToOwner(e3); }
+      // Fallback 3: absolute minimal (only aura) - should always succeed
+      try {
+        const ultraMinimal = { secsToRespawn: 0, auraPerLevel: 50, maxAuraLevel: 999 };
+        if (tryFallback(ultraMinimal)) {
+          reportErrorToOwner(new Error(`setClientOptions recovered via ultra-minimal fallback after: ${msg}`));
+          return ultraMinimal;
+        }
+      } catch (e4) { reportErrorToOwner(e4); }
+      reportErrorToOwner(e);
+      // Do NOT throw - swallow ApiError to avoid player-facing red error (especially onPlayerJoin / onPlayerBoughtShopItem)
+      return cleaned;
     } else {
       reportErrorToOwner(e);
     }
-    throw e;
+    // For non-Invalid-argument errors, still swallow to avoid red spam on join, but log
+    return cleaned;
   }
 }
 function applyBlessingOptions(playerId, base = {}) {
