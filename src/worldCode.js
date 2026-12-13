@@ -1738,6 +1738,18 @@ function stripInvalidClientOptions(opts) {
       out = rest;
     }
   }
+  if ("maxHealth" in out) {
+    const v = out.maxHealth;
+    const n = parseNumericString(v);
+    if (Number.isFinite(n)) {
+      if (out === opts) out = { ...out };
+      out.maxHealth = Math.floor(n);
+    } else {
+      if (out === opts) out = { ...out };
+      const { maxHealth: _d, ...rest } = out;
+      out = rest;
+    }
+  }
   return out;
 }
 function clampClientOptions(opts) {
