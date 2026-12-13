@@ -1327,6 +1327,13 @@ function statsDescriptionOf(playerId) {
     const regenBase = base.healthRegenAmount;
     const regenCol = regen > regenBase ? green : regen < regenBase ? red : gray;
     lines.push({str:`Health Regen: ${regen}\n`, style:{color: regenCol}});
+    // Luck (separee des client options - Bloxd n'a pas de luck, on l'affiche quand meme)
+    try {
+      const luck = effects.luckFrom(blessings().permanentOf(key), blessings().runOf(key));
+      const luckPct = Math.round(luck*100);
+      const luckCol = luck > 0 ? green : luck < 0 ? red : gray;
+      lines.push({str:`Luck: ${luckPct}%\n`, style:{color: luckCol}});
+    } catch(_){}
     // Wall climb (bonus rare)
     if (cur.canClimbWalls) lines.push({str:`Wall Climb: ON\n`, style:{color: gold}});
     else if (base.canClimbWalls) lines.push({str:`Wall Climb: OFF\n`, style:{color: gray}});
