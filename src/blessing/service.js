@@ -50,9 +50,10 @@ export function createBlessingService(options = {}) {
   function accountOf(playerKey) {
     let account = accounts.get(playerKey);
     if (!account) {
-      account = { spent: 0, reserved: 0, offer: [], history: [] };
+      account = { spent: 0, reserved: 0, offer: [], history: [], bonus: 0 };
       accounts.set(playerKey, account);
     }
+    if (!Number.isFinite(account.bonus)) account.bonus = 0;
     return account;
   }
 
@@ -71,10 +72,28 @@ export function createBlessingService(options = {}) {
     return found ? { blessing: found, rarity: rarityOf(found.rarity) } : null;
   }
 
-  /** Points this player has not spent and has not promised. */
+  /** Points this player has not spent and has not promised. Includes S2 bonus points. */
   function pointsFor(playerKey, level) {
     const account = accountOf(playerKey);
-    return pointsLeft(level, account.spent + account.reserved);
+    const bonus = Number.isFinite(account.bonus) ? account.bonus : 0;
+    return Math.max(0, pointsLeft(level, account.spent + account.reserved) + bonus);
+  }
+
+  /** Add/clear bonus points (Pass S2 etc.). */
+  function addBonusPoints(playerKey, amount) {
+    const account = accountOf(playerKey);
+    const cur = Number.isFinite(account.bonus) ? account.bonus : 0;
+    account.bonus = Math.max(0, cur + (Number(amount)||0));
+    return account.bonus;
+  }
+  function setBonusPoints(playerKey, amount) {
+    const account = accountOf(playerKey);
+    account.bonus = Math.max(0, Number(amount)||0);
+    return account.bonus;
+  }
+  function getBonusPoints(playerKey) {
+    const account = accountOf(playerKey);
+    return Number.isFinite(account.bonus) ? account.bonus : 0;
   }
 
   /** The account's offer, as draws: what the shop shows. */
@@ -285,5 +304,8 @@ export function createBlessingService(options = {}) {
     addTimed,
     pruneTimed,
     clearRun,
+    addBonusPoints,
+    setBonusPoints,
+    getBonusPoints,
   };
 }
