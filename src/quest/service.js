@@ -38,8 +38,7 @@ import {
   todayDateUTC,
 } from "./config.js";
 import { track } from "../utils/analytics.js";
-import { rollQuestPassXp } from "../pass/config.js";
-import { addPassXp } from "../pass/service.js";
+import { rollQuestPassXp } from "../pass/s2config.js";
 import { addPassS2Xp, hasS2XpBoost, isHoldingS2Weapon, clearS2XpBoost } from "../pass/s2service.js";
 
 let npcId = null;
@@ -263,7 +262,6 @@ function giveReward(api, playerId, state) {
       if (hasS2XpBoost(playerId)) { boostedPassXp = Math.round(boostedPassXp * 2); boostLabel += " x2"; }
       if (isHoldingS2Weapon(api, playerId)) { boostedPassXp = Math.round(boostedPassXp * 1.5); boostLabel += " x1.5"; }
     } catch(_){}
-    addPassXp(api, playerId, boostedPassXp);
     try { addPassS2Xp(api, playerId, boostedPassXp); } catch(_){}
     // show Pass XP gain in chat alongside quest reward
     try {

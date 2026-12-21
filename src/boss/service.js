@@ -21,9 +21,11 @@ import { BOSS_REGISTRY, getBossEntry, getFirstBoss, getEnabledBosses } from "./b
 function bossHideShopsFor(api, playerId) {
   try { if (typeof globalThis !== "undefined" && typeof globalThis.__hideBossShopsForPlayer === "function") { globalThis.__hideBossShopsForPlayer(playerId); return; } } catch(_){}
   try {
-    const BLESS_CAT="Blessings", PASS_CAT="Pass";
+    const BLESS_CAT="Blessings", PASS_CAT="Pass S2";
     for (const k of ["Roll a Blessing","Stats","Reroll","Choice 1","Choice 2","Choice 3"]) try{ api.resetShopItemForPlayer(playerId, BLESS_CAT, k);}catch(_){}
-    for (let t=1;t<=20;t++){ try{ api.resetShopItemForPlayer(playerId, PASS_CAT, `Pass T${t} Reward`);}catch(_){} try{ api.resetShopItemForPlayer(playerId, PASS_CAT, `Pass T${t} Info`);}catch(_){} }
+    for (let t=1;t<=100;t++){ try{ api.resetShopItemForPlayer(playerId, PASS_CAT, `S2 T${t} Reward`);}catch(_){} try{ api.resetShopItemForPlayer(playerId, PASS_CAT, `S2 T${t} Info`);}catch(_){} }
+    // legacy S1 cleanup
+    try { for(let t=1;t<=20;t++){ try{ api.resetShopItemForPlayer(playerId, "Pass", `Pass T${t} Reward`);}catch(_){} try{ api.resetShopItemForPlayer(playerId, "Pass", `Pass T${t} Info`);}catch(_){} } api.configureShopCategoryForPlayer(playerId, "Pass", { customTitle:"Pass", redDot:false }); } catch(_){}
   } catch(_){}
 }
 function bossRestoreShopsFor(api, playerId) {

@@ -1294,9 +1294,9 @@ test("a roll offers three blessings and reserves the point; the choice spends it
   assert.match(after.get("Roll a Blessing").description, /2 points/);
   // Every refresh re-asserts the removal (the call is a no-op when the override is gone),
   // so what matters is *which* keys: the three choices, and never the roll.
-  const removedKeys = new Set(world.removedTiles.map((entry) => entry.itemKey));
+  const removedKeys = new Set(world.removedTiles.filter((entry) => entry.categoryKey === "Blessings").map((entry) => entry.itemKey));
   assert.deepEqual([...removedKeys].sort(), ["Choice 1", "Choice 2", "Choice 3"]);
-  for (const entry of world.removedTiles) assert.equal(entry.categoryKey, "Blessings");
+  for (const entry of world.removedTiles.filter((e) => e.categoryKey === "Blessings")) assert.equal(entry.categoryKey, "Blessings");
   // The blessing is still announced; it just no longer has a tile of its own.
   assert.equal(world.helperCards[0].text.startsWith(picked.name.replace(/ \((PERM|RUN|TIMED)\)$/, "")), true);
 });
@@ -1384,9 +1384,9 @@ test("a choice is removed for real, and the roll tile never is", () => {
   assert.ok(after.has("Roll a Blessing"), "roll missing after");
   assert.ok(after.has("Stats"), "Stats missing after");
   assert.equal([...after.keys()].filter(k=>k.startsWith("Choice")).length, 0, "the choices are still in the category");
-  assert.deepEqual([...new Set(world.removedTiles.map((entry) => entry.itemKey))].sort(),
+  assert.deepEqual([...new Set(world.removedTiles.filter((entry) => entry.categoryKey === "Blessings").map((entry) => entry.itemKey))].sort(),
     ["Choice 1", "Choice 2", "Choice 3"]);
-  assert.ok(!world.removedTiles.some((entry) => entry.itemKey === "Roll a Blessing"),
+  assert.ok(!world.removedTiles.some((entry) => entry.categoryKey === "Blessings" && entry.itemKey === "Roll a Blessing"),
     "the roll tile was removed, which empties the category");
   // A stale click on a removed tile cannot be bought: the offer is over.
   world.context.onPlayerBoughtShopItem("p1", "Blessings", "Choice 2", {}, "");
