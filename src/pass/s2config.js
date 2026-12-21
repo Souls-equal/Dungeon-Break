@@ -9,11 +9,11 @@ export const PASS_S2_DB_KEY = "dungeonBreak.pass.s2.v1";
 export const PASS_S2_XP_PER_TIER = 500;
 export const PASS_S2_MAX_TIER = 100;
 
-// Matériaux pool
+// Matériaux pool — uniquement des noms vérifiés dans src/data/item-names.txt (images valides)
 const MATS_S2 = [
   "Amethite Fragment", "Magmasteel Fragment", "Rubellite Fragment", "Sanguine Shard",
-  "Spectral Shard", "Geo Shard", "Astral Shard", "Iron Bar", "Diamond", "Nova Alloy",
-  "Obsidian Shard", "Frost Fragment", "Ember Core", "Void Essence", "Sunstone Fragment"
+  "Spectral Shard", "Geo Shard", "Astral Shard", "Iron Bar", "Diamond", "Nova Shard",
+  "Comet Shard", "Frost Shard", "Moonstone", "Voltite Dust", "Gold Bar"
 ];
 
 export const PASS_S2_TIERS = (() => {
@@ -47,7 +47,7 @@ export const PASS_S2_TIERS = (() => {
       extraDesc = "1 Point de Blessing pour tes builds.";
     } else if (isXpBoostTier) {
       title = `x2 XP Boost + ${gold} Gold`;
-      icon = "Experience Bottle";
+      icon = "Aura XP Orb";
       rewards.push({ type: "xpBoost", duration: "untilLeave" });
       rewards.push({ type: "gold", amount: gold });
       extraDesc = "x2 XP quêtes jusqu'à quitter le serveur.";
@@ -79,4 +79,23 @@ export function totalRequirementS2() {
 }
 export function getS2Tier(xp) {
   return Math.min(PASS_S2_MAX_TIER, Math.floor((xp|0) / PASS_S2_XP_PER_TIER) + 1);
+}
+
+/**
+ * Pass XP for a quest - random in [x-100, x+100] where x is based on difficulty.
+ * Gardé ici après suppression S1, utilisé par quest/service.
+ */
+export function rollQuestPassXp(template, power) {
+  const base = (template && Number.isFinite(template.passXpBase)) ? template.passXpBase : 250;
+  const p = Number.isFinite(power) ? Math.max(0, Math.min(8, power|0)) : 0;
+  const x = base + p * 20;
+  const min = Math.max(50, x - 100);
+  const max = x + 100;
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+export function questPassXpRange(template, power) {
+  const base = (template && Number.isFinite(template.passXpBase)) ? template.passXpBase : 250;
+  const p = Number.isFinite(power) ? Math.max(0, Math.min(8, power|0)) : 0;
+  const x = base + p * 20;
+  return { x, min: Math.max(50, x - 100), max: x + 100 };
 }

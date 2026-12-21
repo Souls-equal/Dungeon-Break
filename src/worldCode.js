@@ -63,8 +63,6 @@ import { initQuestSystem, onQuestPlayerJoin, onQuestTick, onQuestMobKilled, onQu
 import { QUEST_NPC_POS } from "./quest/config.js";
 import { onDamaged as onArmorDamaged, onDealingDamage as onArmorDealingDamage, onMobKilled as onArmorMobKilled, tick as tickArmors, forgetPlayer as forgetArmorAbility, getTemporaryDefense as armorTempDefense, refreshArmorDescriptions, getArmorLevel as getArmorLevelForHeat } from "./armor/service.js";
 import { shouldRunTutorial, onTutorialJoin, onTutorialCrateOpened, onTutorialDungeonEntered, tickTutorialHighlight } from "./tutorial/service.js";
-import { PASS_CATEGORY } from "./pass/config.js";
-import { refreshPassShop, initPassForPlayer, onPassBought, forgetPass } from "./pass/service.js";
 import { PASS_S2_CATEGORY } from "./pass/s2config.js";
 import { refreshPassS2Shop, initPassS2ForPlayer, onPassS2Bought, forgetPassS2, loadPassS2State } from "./pass/s2service.js";
 import { createBossService } from "./boss/service.js";
@@ -1067,13 +1065,6 @@ function hideBlessingCategoryForPlayer(playerId) {
   for (const k of keys) { try { api.resetShopItemForPlayer(playerId, BLESSING_CATEGORY, k); } catch (_) {} }
   try { api.configureShopCategoryForPlayer(playerId, BLESSING_CATEGORY, { customTitle: "Blessings", redDot: false }); } catch (_) {}
 }
-function hidePassCategoryForPlayer(playerId) {
-  for (let t = 1; t <= 20; t++) {
-    try { api.resetShopItemForPlayer(playerId, PASS_CATEGORY, `Pass T${t} Reward`); } catch (_) {}
-    try { api.resetShopItemForPlayer(playerId, PASS_CATEGORY, `Pass T${t} Info`); } catch (_) {}
-  }
-  try { api.configureShopCategoryForPlayer(playerId, PASS_CATEGORY, { customTitle: "Pass", redDot: false }); } catch (_) {}
-}
 function hidePassS2CategoryForPlayer(playerId) {
   for (let t = 1; t <= 100; t++) {
     try { api.resetShopItemForPlayer(playerId, PASS_S2_CATEGORY, `S2 T${t} Reward`); } catch (_) {}
@@ -1081,15 +1072,21 @@ function hidePassS2CategoryForPlayer(playerId) {
   }
   try { api.configureShopCategoryForPlayer(playerId, PASS_S2_CATEGORY, { customTitle: "Pass S2", redDot: false }); } catch (_) {}
 }
+// Retrait définitif S1: nettoie l'ancienne catégorie "Pass" si elle traine chez un ancien joueur
+function clearLegacyPassCategory(playerId) {
+  try { api.configureShopCategoryForPlayer(playerId, "Pass", { customTitle: "Pass", redDot: false }); } catch(_){}
+  for (let t=1; t<=20; t++) {
+    try { api.resetShopItemForPlayer(playerId, "Pass", `Pass T${t} Reward`); } catch(_){}
+    try { api.resetShopItemForPlayer(playerId, "Pass", `Pass T${t} Info`); } catch(_){}
+  }
+}
 function hideBossShopsForPlayer(playerId) {
   try { hideBlessingCategoryForPlayer(playerId); } catch (_) {}
-  try { hidePassCategoryForPlayer(playerId); } catch (_) {}
   try { hidePassS2CategoryForPlayer(playerId); } catch (_) {}
 }
 function restoreBossShopsForPlayer(playerId) {
   if (isInBossFight(playerId)) { hideBossShopsForPlayer(playerId); return; }
   try { refreshBlessingTiles(playerId); } catch (_) {}
-  try { refreshPassShop(api, playerId); } catch (_) {}
   try { refreshPassS2Shop(api, playerId); } catch (_) {}
 }
 // expose for boss service (avoid circular import)
@@ -2369,11 +2366,6 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
     }
     return;
   }
-  if (categoryKey === "Pass" || categoryKey === PASS_CATEGORY) {
-    if (isInBossFight(playerId)) { try { hideBossShopsForPlayer(playerId); } catch(_){} try { api.sendMessage(playerId, [{ str: "Pass disabled during boss fight", style: { color: "#FF5555" } }]); } catch(_){} return; }
-    try { onPassBought(api, playerId, itemKey); } catch (e) { reportErrorToOwner(e); }
-    return;
-  }
   if (categoryKey === "Pass S2" || categoryKey === PASS_S2_CATEGORY) {
     if (isInBossFight(playerId)) { try { hideBossShopsForPlayer(playerId); } catch(_){} try { api.sendMessage(playerId, [{ str: "Pass S2 disabled during boss fight", style: { color: "#FF5555" } }]); } catch(_){} return; }
     try { onPassS2Bought(api, playerId, itemKey); } catch (e) { reportErrorToOwner(e); }
@@ -2487,7 +2479,7 @@ onPlayerJoin = (playerId) => {
   try { applyMusic(playerId); } catch(e) { reportErrorToOwner(e); }
   try { applyRankVisuals(playerId); } catch(e) { reportErrorToOwner(e); }
   try { refreshRanksShop(playerId); } catch(e) { reportErrorToOwner(e); }
-  try { initPassForPlayer(api, playerId); } catch(e) { reportErrorToOwner(e); }
+  try { clearLegacyPassCategory(playerId); } catch(e) { reportErrorToOwner(e); }
   try { initPassS2ForPlayer(api, playerId); } catch(e) { reportErrorToOwner(e); }
   try { syncS2BlessingBonus(playerId); } catch(e) { reportErrorToOwner(e); }
   try { onQuestPlayerJoin(api, playerId); } catch(e) { reportErrorToOwner(e); }
@@ -2546,7 +2538,6 @@ onPlayerToggledShopMenu = (playerId, isOpen) => {
     }
   }
   try { refreshRanksShop(playerId); } catch(e) { reportErrorToOwner(e); }
-  try { refreshPassShop(api, playerId); } catch(e) { reportErrorToOwner(e); }
   try { refreshPassS2Shop(api, playerId); } catch(e) { reportErrorToOwner(e); }
 };
 
@@ -2592,7 +2583,6 @@ onPlayerLeave = (playerId) => {
   try { forgetCombatFx(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetWeaponAbility(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetArmorAbility(playerId); } catch(e) { reportErrorToOwner(e); }
-  try { forgetPass(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetPassS2(playerId); } catch(e) { reportErrorToOwner(e); }
   // Clear per-player shop overrides so no tiles linger for a disconnected player.
   for (const key of CHOICE_KEYS) {
@@ -3054,7 +3044,6 @@ onRespawnRequest = (playerId) => {
   try { forgetCombatFx(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetWeaponAbility(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetArmorAbility(playerId); } catch(e) { reportErrorToOwner(e); }
-  try { forgetPass(playerId); } catch(e) { reportErrorToOwner(e); }
   try { syncS2BlessingBonus(playerId); } catch(e) { reportErrorToOwner(e); }
   try {
     const lvl = auraLevelOf(playerId);
