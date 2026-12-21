@@ -40,6 +40,7 @@ import {
 import { track } from "../utils/analytics.js";
 import { rollQuestPassXp } from "../pass/config.js";
 import { addPassXp } from "../pass/service.js";
+import { addPassS2Xp, hasS2XpBoost, isHoldingS2Weapon, clearS2XpBoost } from "../pass/s2service.js";
 
 let npcId = null;
 let npcSpawnTries = 0;
@@ -253,21 +254,29 @@ function giveReward(api, playerId, state) {
     }
   } catch (_) {}
   // Pass XP - random in [x-100, x+100] where x depends on quest difficulty (template + power scaling)
+  // S2 boosts: x2 until leave + x1.5 while holding Apex Shears
   try {
-    const passXp = rollQuestPassXp(tpl, state.power);
-    addPassXp(api, playerId, passXp);
+    const basePassXp = rollQuestPassXp(tpl, state.power);
+    let boostedPassXp = basePassXp;
+    let boostLabel = "";
+    try {
+      if (hasS2XpBoost(playerId)) { boostedPassXp = Math.round(boostedPassXp * 2); boostLabel += " x2"; }
+      if (isHoldingS2Weapon(api, playerId)) { boostedPassXp = Math.round(boostedPassXp * 1.5); boostLabel += " x1.5"; }
+    } catch(_){}
+    addPassXp(api, playerId, boostedPassXp);
+    try { addPassS2Xp(api, playerId, boostedPassXp); } catch(_){}
     // show Pass XP gain in chat alongside quest reward
     try {
       if (typeof api.sendMessage === "function") {
         api.sendMessage(playerId, [
-          { str: `+${passXp} Pass XP`, style: { color: "#55FFFF", fontWeight: "bold" } },
-          { str: ` (Tier progress)`, style: { color: "#AAAAAA" } },
+          { str: `+${boostedPassXp} Pass XP`, style: { color: "#55FFFF", fontWeight: "bold" } },
+          { str: ` (Tier progress${boostLabel?` ${boostLabel}`:""})`, style: { color: "#AAAAAA" } },
         ]);
       }
     } catch (_) {}
     try {
       if (typeof api.sendFlyingMiddleMessage === "function") {
-        api.sendFlyingMiddleMessage(playerId, [{ str: `+${passXp} Pass XP`, style: { color: "#55FFFF" } }], 500, 800);
+        api.sendFlyingMiddleMessage(playerId, [{ str: `+${boostedPassXp} Pass XP`, style: { color: "#55FFFF" } }], 500, 800);
       }
     } catch (_) {}
   } catch (_) {}
@@ -512,6 +521,8 @@ export function onQuestPlayerLeave(api, playerId) {
     clearSidebar(api, playerId);
     questCache.delete(String(playerId));
     lastPosMap.delete(String(playerId));
+    // S2 x2 until leave - clear in-memory boost
+    try { if (typeof clearS2XpBoost === "function") clearS2XpBoost(playerId); } catch(_){}
   } catch (_) {}
 }
 

@@ -65,6 +65,8 @@ import { onDamaged as onArmorDamaged, onDealingDamage as onArmorDealingDamage, o
 import { shouldRunTutorial, onTutorialJoin, onTutorialCrateOpened, onTutorialDungeonEntered, tickTutorialHighlight } from "./tutorial/service.js";
 import { PASS_CATEGORY } from "./pass/config.js";
 import { refreshPassShop, initPassForPlayer, onPassBought, forgetPass } from "./pass/service.js";
+import { PASS_S2_CATEGORY } from "./pass/s2config.js";
+import { refreshPassS2Shop, initPassS2ForPlayer, onPassS2Bought, forgetPassS2, loadPassS2State } from "./pass/s2service.js";
 import { createBossService } from "./boss/service.js";
 import { BOSS_CONFIG, isOnBossPlatform } from "./boss/config.js";
 const OWNER_NAME = "K4miNoK4mi";
@@ -1072,14 +1074,23 @@ function hidePassCategoryForPlayer(playerId) {
   }
   try { api.configureShopCategoryForPlayer(playerId, PASS_CATEGORY, { customTitle: "Pass", redDot: false }); } catch (_) {}
 }
+function hidePassS2CategoryForPlayer(playerId) {
+  for (let t = 1; t <= 100; t++) {
+    try { api.resetShopItemForPlayer(playerId, PASS_S2_CATEGORY, `S2 T${t} Reward`); } catch (_) {}
+    try { api.resetShopItemForPlayer(playerId, PASS_S2_CATEGORY, `S2 T${t} Info`); } catch (_) {}
+  }
+  try { api.configureShopCategoryForPlayer(playerId, PASS_S2_CATEGORY, { customTitle: "Pass S2", redDot: false }); } catch (_) {}
+}
 function hideBossShopsForPlayer(playerId) {
   try { hideBlessingCategoryForPlayer(playerId); } catch (_) {}
   try { hidePassCategoryForPlayer(playerId); } catch (_) {}
+  try { hidePassS2CategoryForPlayer(playerId); } catch (_) {}
 }
 function restoreBossShopsForPlayer(playerId) {
   if (isInBossFight(playerId)) { hideBossShopsForPlayer(playerId); return; }
   try { refreshBlessingTiles(playerId); } catch (_) {}
   try { refreshPassShop(api, playerId); } catch (_) {}
+  try { refreshPassS2Shop(api, playerId); } catch (_) {}
 }
 // expose for boss service (avoid circular import)
 try { globalThis.__hideBossShopsForPlayer = hideBossShopsForPlayer; globalThis.__restoreBossShopsForPlayer = restoreBossShopsForPlayer; globalThis.__isInBossFight = isInBossFight; } catch (_) {}
@@ -1111,6 +1122,36 @@ function blessings() {
   if (!blessingService) blessingService = createBlessingService({});
   return blessingService;
 }
+function syncS2BlessingBonus(playerId) {
+  try {
+    const state = loadPassS2State(api, playerId);
+    const bonus = (state.claimed||[]).filter(t=> Number(t)%10===0).length;
+    const key = accountKeyOf(playerId);
+    try { blessings().setBonusPoints(key, bonus); } catch(_){}
+    try {
+      const lvl = auraLevelOf(playerId);
+      const pts = blessings().pointsFor(key, lvl);
+      showPoints(playerId, pts);
+      refreshBlessingTiles(playerId);
+    } catch(_){}
+    return bonus;
+  } catch(e) { reportErrorToOwner(e); return 0; }
+}
+// expose for Pass S2 service
+try {
+  globalThis.__BLESSING_S2_GIVE_POINT = (playerId, amount) => {
+    try {
+      const key = accountKeyOf(playerId);
+      blessings().addBonusPoints(key, Number(amount)||1);
+      const lvl = auraLevelOf(playerId);
+      const pts = blessings().pointsFor(key, lvl);
+      showPoints(playerId, pts);
+      refreshBlessingTiles(playerId);
+      try { api.sendMessage(playerId, [{ str: `+${amount} Blessing Point! `, style:{color:"#55FF55", fontWeight:"bold"} }, { str:`(${pts} available)`, style:{color:"#AAAAAA"}}]); } catch(_){}
+    } catch(e){ reportErrorToOwner(e); }
+  };
+  globalThis.__SYNC_S2_BLESSING_BONUS = syncS2BlessingBonus;
+} catch(_){}
 
 // ------------------------------- ranks ------------------------------------
 let ranksService = null;
@@ -2333,6 +2374,11 @@ onPlayerBoughtShopItem = (playerId, categoryKey, itemKey, itemOrInput, userInput
     try { onPassBought(api, playerId, itemKey); } catch (e) { reportErrorToOwner(e); }
     return;
   }
+  if (categoryKey === "Pass S2" || categoryKey === PASS_S2_CATEGORY) {
+    if (isInBossFight(playerId)) { try { hideBossShopsForPlayer(playerId); } catch(_){} try { api.sendMessage(playerId, [{ str: "Pass S2 disabled during boss fight", style: { color: "#FF5555" } }]); } catch(_){} return; }
+    try { onPassS2Bought(api, playerId, itemKey); } catch (e) { reportErrorToOwner(e); }
+    return;
+  }
   if (categoryKey !== SHOP_CATEGORY || itemKey !== SPAWN_ITEM) return;
   // Teleport and forget are one call, so the tick can never see a player at spawn
   // with a dungeon: `teleportToSpawn` moves first, then drops the record.
@@ -2442,6 +2488,8 @@ onPlayerJoin = (playerId) => {
   try { applyRankVisuals(playerId); } catch(e) { reportErrorToOwner(e); }
   try { refreshRanksShop(playerId); } catch(e) { reportErrorToOwner(e); }
   try { initPassForPlayer(api, playerId); } catch(e) { reportErrorToOwner(e); }
+  try { initPassS2ForPlayer(api, playerId); } catch(e) { reportErrorToOwner(e); }
+  try { syncS2BlessingBonus(playerId); } catch(e) { reportErrorToOwner(e); }
   try { onQuestPlayerJoin(api, playerId); } catch(e) { reportErrorToOwner(e); }
   // Tutoriel: premier join → clé + flèche rouge crate, remplace welcome
   try {
@@ -2499,6 +2547,7 @@ onPlayerToggledShopMenu = (playerId, isOpen) => {
   }
   try { refreshRanksShop(playerId); } catch(e) { reportErrorToOwner(e); }
   try { refreshPassShop(api, playerId); } catch(e) { reportErrorToOwner(e); }
+  try { refreshPassS2Shop(api, playerId); } catch(e) { reportErrorToOwner(e); }
 };
 
 onPlayerLeave = (playerId) => {
@@ -2544,6 +2593,7 @@ onPlayerLeave = (playerId) => {
   try { forgetWeaponAbility(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetArmorAbility(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetPass(playerId); } catch(e) { reportErrorToOwner(e); }
+  try { forgetPassS2(playerId); } catch(e) { reportErrorToOwner(e); }
   // Clear per-player shop overrides so no tiles linger for a disconnected player.
   for (const key of CHOICE_KEYS) {
     try {
@@ -3005,6 +3055,7 @@ onRespawnRequest = (playerId) => {
   try { forgetWeaponAbility(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetArmorAbility(playerId); } catch(e) { reportErrorToOwner(e); }
   try { forgetPass(playerId); } catch(e) { reportErrorToOwner(e); }
+  try { syncS2BlessingBonus(playerId); } catch(e) { reportErrorToOwner(e); }
   try {
     const lvl = auraLevelOf(playerId);
     const pts = blessings().pointsFor(accountKeyOf(playerId), lvl);
