@@ -249,30 +249,7 @@ function syncPlayerSpawnState(playerId) {
   if (wasSpawn === shouldSpawn) return;
   spawnMode.set(String(playerId), shouldSpawn);
   try { applyMusic(playerId); } catch (_) {}
-  if (shouldSpawn) {
-    applyBlessingOptions(playerId, baseClientOptions());
-    const k = accountKeyOf(playerId);
-    for (const e of effects.runEffects(blessings().runOf(k))) api.removeEffect(playerId, e.effectName);
-    for (const ent of blessings().timedOf(k)) {
-      const ef = effects.timedEffectOf(ent.blessing);
-      if (ef) api.removeEffect(playerId, ef.effectName);
-    }
-  } else {
-    // gamemode stays survivalAdventure - dungeon re-enables run blessings
-    applyBlessingOptions(playerId, baseClientOptions());
-    const k = accountKeyOf(playerId);
-    for (const ef of effects.runEffects(blessings().runOf(k))) applyRunEffect(playerId, ef);
-    for (const ent of blessings().timedOf(k)) {
-      const ef = effects.timedEffectOf(ent.blessing);
-      if (!ef) continue;
-      const remainingTicks = ent.endsAtTick - tickNow();
-      if (remainingTicks <= 0) continue;
-      const remainingMs = remainingTicks * 50;
-      const shouldTrack = !hadEffectBefore(playerId, ef.effectName);
-      api.applyEffect(playerId, ef.effectName, remainingMs, { inbuiltLevel: ef.level });
-      if (shouldTrack) rememberSessionEffect(playerId, ef.effectName);
-    }
-  }
+  // Blessings are now fully active at spawn (same as dungeon) - no effect stripping
 }
 function tickSpawnCheck() {
   for (const pid of [...spawnMode.keys()]) syncPlayerSpawnState(pid);
@@ -1422,19 +1399,8 @@ function refreshBlessingTiles(playerId) {
   const account = blessings().accountOf(key);
   const offer = account.offer;
   showPoints(playerId, points);
-  const atSpawn = spawnMode.get(String(playerId)) === true;
 
   try {
-    if (atSpawn) {
-      api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, ROLL_ITEM, {
-        image: "Beacon",
-        customTitle: "Blessings disabled at spawn",
-        description: "Enter a dungeon to roll Blessings · " + blessingSummary(playerId, level),
-        canBuy: false,
-        redDot: false,
-        sortPriority: 10,
-      });
-    } else {
     // One tile, two states, **one line of text**: the level and the points. While an offer
     // is live the same tile says so and cannot be bought - a roll would cost a second point.
     api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, ROLL_ITEM, offer.length > 0
@@ -1457,7 +1423,6 @@ function refreshBlessingTiles(playerId) {
         sortPriority: 10,
         onBoughtMessage: "Rolling...",
       });
-    }
   } catch (error) {
     logShopFailure(ROLL_ITEM, error);
   }
@@ -1465,10 +1430,6 @@ function refreshBlessingTiles(playerId) {
   // **The choices second**, after the roll tile above: `createShopItemForPlayer` is what
   // creates the category, so resetting a key in a category that does not exist yet is an
   // avoidable edge. The screen order is `sortPriority`, not creation order.
-  // At spawn, blessings cannot be chosen - hide stale choice tiles.
-  if (atSpawn) {
-    CHOICE_KEYS.forEach((itemKey) => removePlayerTile(playerId, itemKey));
-  } else {
   CHOICE_KEYS.forEach((itemKey, position) => {
     const draw = offer[position];
     if (!draw) {
@@ -1481,7 +1442,6 @@ function refreshBlessingTiles(playerId) {
       logShopFailure(itemKey, error);
     }
   });
-  }
   // Stats - simple bonus/malus display, always visible
   try {
     api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, STATS_ITEM, {
@@ -1502,7 +1462,7 @@ function refreshBlessingTiles(playerId) {
     const cost = rerollGoldCost(spent);
     const gold = getGoldAmount(playerId);
     const hasGold = gold === null ? true : (Number.isFinite(gold) && gold >= cost);
-    const canReroll = !atSpawn && offer.length > 0 && hasGold;
+    const canReroll = offer.length > 0 && hasGold;
     api.createShopItemForPlayer(playerId, BLESSING_CATEGORY, REROLL_ITEM, {
       image: "Compass",
       customTitle: "Reroll Blessings",
@@ -1528,17 +1488,10 @@ function refreshBlessingTiles(playerId) {
   }
 
   try {
-    if (atSpawn) {
-      api.configureShopCategoryForPlayer(playerId, BLESSING_CATEGORY, {
-        customTitle: "Blessings (disabled at spawn)",
-        redDot: false,
-      });
-    } else {
     api.configureShopCategoryForPlayer(playerId, BLESSING_CATEGORY, {
       customTitle: offer.length > 0 ? "Select one" : "Blessings",
       redDot: offer.length > 0 || points > 0,
     });
-    }
   } catch (_) {
     // The title is a nicety; the tiles are the feature.
   }
@@ -1899,16 +1852,6 @@ function safeSetClientOptions(playerId, opts) {
 }
 function applyBlessingOptions(playerId, base = {}) {
   const key = accountKeyOf(playerId);
-  if (spawnMode.get(String(playerId)) === true) {
-    let spawnOpts = effects.optionsFrom(blessings().permanentOf(key), [], base);
-    const baseSpeed = 1;
-    const clampSpeed = Math.max(baseSpeed, spawnOpts.speedMultiplier ?? baseSpeed);
-    spawnOpts = { ...spawnOpts, speedMultiplier: clampSpeed, runningSpeed: Math.max(7, spawnOpts.runningSpeed ?? 7), walkingSpeed: Math.max(4, spawnOpts.walkingSpeed ?? 4) };
-    const applied = safeSetClientOptions(playerId, spawnOpts);
-    refreshDamageCache(playerId, applied);
-    refreshWeaponStats(api, playerId, applied.dealingDamageMultiplier ?? 1);
-    return applied;
-  }
   const rawOptions = effects.optionsFrom(blessings().permanentOf(key), blessings().runOf(key), base);
   const applied = safeSetClientOptions(playerId, rawOptions);
   refreshDamageCache(playerId, applied);
@@ -1933,9 +1876,6 @@ function baseClientOptions() {
 
 /** Puts a timed blessing on the player, through the engine's own effect timer. Uses api.applyEffect - visible icon + timer, as requested. */
 function applyTimedEffect(playerId, blessing) {
-  // Allow in spawn except Speed (would re-introduce slowdown navigation issue)
-  const effectProbe = effects.timedEffectOf(blessing);
-  if (effectProbe && effectProbe.effectName === "Speed" && spawnMode.get(String(playerId)) === true) return false;
   const effect = effects.timedEffectOf(blessing);
   if (!effect) return false;
   // Remember only if it wasn't already there - we must not clear a pre-existing effect later
@@ -1947,7 +1887,6 @@ function applyTimedEffect(playerId, blessing) {
 
 /** Puts a run's lasting potion effect on the player (Thorns). Indefinite until we clear it. */
 function applyRunEffect(playerId, effect) {
-  if (effect && effect.effectName === "Speed" && spawnMode.get(String(playerId)) === true) return false;
   const shouldTrack = !hadEffectBefore(playerId, effect.effectName);
   try {
     api.applyEffect(playerId, effect.effectName, null, { inbuiltLevel: effect.level });
@@ -2122,11 +2061,6 @@ function rollBlessing(playerId) {
     try { hideBossShopsForPlayer(playerId); } catch(_){}
     return false;
   }
-  if (isAtSpawn(playerId)) {
-    try { api.sendMessage(playerId, [cStr("Cannot roll Blessings at spawn - enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
-    try { refreshBlessingTiles(playerId); } catch(_){}
-    return false;
-  }
   const key = accountKeyOf(playerId);
   const level = auraLevelOf(playerId);
   const offer = blessings().roll(key, level);
@@ -2145,11 +2079,6 @@ function rerollBlessing(playerId) {
   if (isInBossFight(playerId)) {
     try { api.sendMessage(playerId, [cStr("Blessings disabled during boss fight", MSG_COLORS.red)]); } catch(_){}
     try { hideBossShopsForPlayer(playerId); } catch(_){}
-    return false;
-  }
-  if (isAtSpawn(playerId)) {
-    try { api.sendMessage(playerId, [cStr("Cannot reroll Blessings at spawn - enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
-    try { refreshBlessingTiles(playerId); } catch(_){}
     return false;
   }
   const key = accountKeyOf(playerId);
@@ -2196,11 +2125,6 @@ function chooseBlessing(playerId, position) {
   if (isInBossFight(playerId)) {
     try { api.sendMessage(playerId, [cStr("Blessings disabled during boss fight", MSG_COLORS.red)]); } catch(_){}
     try { hideBossShopsForPlayer(playerId); } catch(_){}
-    return false;
-  }
-  if (isAtSpawn(playerId)) {
-    try { api.sendMessage(playerId, [cStr("Cannot select Blessings at spawn - enter a dungeon first", MSG_COLORS.red)]); } catch(_){}
-    try { refreshBlessingTiles(playerId); } catch(_){}
     return false;
   }
   const key = accountKeyOf(playerId);
@@ -3163,26 +3087,15 @@ onPlayerSwapInvenSlots = (playerId, i, j) => {
     if (cross) { _notifyChestPutBlocked(playerId); return "preventChange"; }
   } catch(e){ reportErrorToOwner(e); }
 };
-// Fallback: if a chest was updated by a player (bypass), log and at spawn try to revert spam
+// Fallback: if a chest was updated by a player (bypass) - keep moonstone flag in sync, no spam
 onChestUpdated = (initiatorEId, isMoonstoneChest, x, y, z) => {
   try {
     if (!CHEST_PROTECT_ENABLED) return;
-    // Moonstone chest is exempt (fully allowed)
     if (isMoonstoneChest) { try { _setMoonstoneOpen(initiatorEId, true); } catch(_){} return; }
-    // keep moonstone flag in sync when standard chest updated
     try { _setMoonstoneOpen(initiatorEId, false); } catch(_){}
-    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
-      let inSpawn = false;
-      try { const dx=x-SPAWN_CENTER[0], dy=y-SPAWN_CENTER[1], dz=z-SPAWN_CENTER[2]; if (Math.sqrt(dx*dx+dy*dy+dz*dz) <= SPAWN_RADIUS) inSpawn = true; } catch(_){}
-      if (inSpawn) {
-        // spam log to owner only; do not auto-clear crate-owned chests (they have crateOwnerId)
-        try {
-          let d=null; try{ d=api.getBlockData(x,y,z);}catch(_){}
-          if (d && d.crateOwnerId) return; // crate system owns it
-          api.sendMessage(initiatorEId, [cStr("Chests at spawn cannot be used for storage.", MSG_COLORS.red)]);
-        } catch(_){}
-      }
-    }
+    // No "Chests at spawn cannot be used for storage." spam on open - storage is already
+    // blocked via inventory move handlers, and crate chests would otherwise trigger this
+    // just by being opened at spawn.
   } catch(e){ reportErrorToOwner(e); }
 };
 
