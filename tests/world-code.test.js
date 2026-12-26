@@ -1162,8 +1162,6 @@ function blessingTiles(world, playerId = "p1") {
  */
 function joinAtLevel(world, level, playerId = "p1") {
   world.context.onPlayerJoin(playerId);
-  // Blessings disabled at spawn - enter a dungeon before rolling (new spawn guard)
-  try { startDungeon(world, playerId); } catch (_) {}
   world.setAuraLevel(playerId, level);
   // Opening the shop is what redraws the tiles with the new count.
   world.context.onPlayerToggledShopMenu(playerId, true);
@@ -1192,9 +1190,9 @@ test("a join offers the roll, and a fresh player has nothing to spend", () => {
   assert.ok(tiles, "the Blessings category was not created");
   const roll = tiles.get("Roll a Blessing");
   assert.ok(roll, "the roll tile was not offered");
-  // At spawn Blessings are disabled - tile shows disabled state, still 0 points
+  // Blessings work at spawn same as dungeon
   assert.equal(roll.canBuy, false, "a level-1 player was offered a free roll");
-  assert.match(roll.description, /Aura level 1 · 0 points|disabled at spawn/i);
+  assert.match(roll.description, /Aura level 1 · 0 points/i);
   // **Two numbers, one line**: the owner had the odds taken off the tile, which is the only
   // tile a player reads before spending. They are still in `/dbg blessings`.
   assert.ok(!/Common \d+%/.test(roll.description), "the odds are back on the roll tile");
