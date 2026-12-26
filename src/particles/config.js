@@ -524,6 +524,37 @@ export const PRESETS = {
       { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"), 0.8], maxColor: [...hexToRgb("#00FFFF"), 0] },
     ],
   }),
+  // ── Apex Shears (Pass S2 final weapon) - yellow-green ──────────────
+  // Hit: small burst on the mob
+  apexShearsHit: () => ({
+    texture: PARTICLE_TEXTURES.spark,
+    minLifeTime: 0.3, maxLifeTime: 0.55,
+    minEmitPower: 1.0, maxEmitPower: 2.0,
+    minSize: 0.18, maxSize: 0.32,
+    gravity: [0, 1.5, 0],
+    blendMode: 1,
+    manualEmitCount: 12,
+    colorGradients: [
+      { timeFraction: 0, minColor: [...hexToRgb("#BFFF00"), 1], maxColor: [...hexToRgb("#D4FF32"), 1] },
+      { timeFraction: 0.5, minColor: [...hexToRgb("#9ACD32"), 1], maxColor: [...hexToRgb("#ADFF2F"), 1] },
+      { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"), 0.7], maxColor: [...hexToRgb("#BFFF00"), 0] },
+    ],
+  }),
+  // Kill: bigger explosion
+  apexShearsKill: () => ({
+    texture: PARTICLE_TEXTURES.star,
+    minLifeTime: 0.5, maxLifeTime: 0.9,
+    minEmitPower: 1.8, maxEmitPower: 3.4,
+    minSize: 0.32, maxSize: 0.62,
+    gravity: [0, 0.8, 0],
+    blendMode: 1,
+    manualEmitCount: 32,
+    colorGradients: [
+      { timeFraction: 0, minColor: [...hexToRgb("#BFFF00"), 1], maxColor: [...hexToRgb("#E0FF60"), 1] },
+      { timeFraction: 0.45, minColor: [...hexToRgb("#9ACD32"), 1], maxColor: [...hexToRgb("#ADFF2F"), 1] },
+      { timeFraction: 1, minColor: [...hexToRgb("#FFFFFF"), 0.6], maxColor: [...hexToRgb("#7FFF00"), 0] },
+    ],
+  }),
   // ── Armor sets - Amethite
   amethiteWave: () => ({
     texture: PARTICLE_TEXTURES.magic, minLifeTime: 0.5, maxLifeTime: 0.9, minEmitPower: 0.6, maxEmitPower: 1.6, minSize: 0.30, maxSize: 0.55, gravity: [0,0.3,0], blendMode: 1, manualEmitCount: 22,
