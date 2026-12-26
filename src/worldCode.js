@@ -2618,6 +2618,8 @@ onPlayerKilledMob = (playerId, mobId) => {
   // Weapon abilities on kill (PvE) - Rubellite stack, Spectral vacuum, Geo mines, Astral glowing
   try { onMobKilled(api, playerId, mobId); } catch(e) { reportErrorToOwner(e); }
   try { onArmorMobKilled(api, playerId, mobId); } catch(e) { reportErrorToOwner(e); }
+  // Apex Shears: bigger yellow-green burst when mob eliminated
+  try { if (isHoldingApexShears(api, playerId)) spawnApexKill(api, playerId, mobId); } catch(e) { reportErrorToOwner(e); }
   // Loot léger des mobs - max 2 items différents (comme crates mais léger)
   try {
     const d = service().dungeonOf(playerId);
@@ -2691,6 +2693,48 @@ onPlayerCrouch = (playerId, isCrouching) => {
   try { onNovaCrouchChange(api, playerId, isCrouching); } catch(e) { reportErrorToOwner(e); }
 };
 
+// ── Apex Shears particles (yellow-green) ───────────────────────────
+function isHoldingApexShears(api, playerId) {
+  try {
+    if (typeof api.getHeldItem === "function") {
+      const h = api.getHeldItem(playerId);
+      if (h && h.name && String(h.name).includes("Shears")) return true;
+    }
+    if (typeof api.getSelectedInventorySlotI === "function" && typeof api.getItemSlot === "function") {
+      const idx = api.getSelectedInventorySlotI(playerId);
+      if (Number.isFinite(idx) && idx >= 0 && idx < 10) {
+        const it = api.getItemSlot(playerId, idx);
+        if (it && it.name && String(it.name).includes("Shears")) return true;
+      }
+    }
+  } catch (_) {}
+  return false;
+}
+function spawnApexHit(api, playerId, mobId) {
+  try {
+    let pos = null;
+    try { pos = api.getPosition(mobId); } catch (_) {}
+    if (!pos || !Array.isArray(pos)) try { pos = api.getPosition(playerId); } catch (_) {}
+    if (!pos) return;
+    const fn = PRESETS.apexShearsHit;
+    if (!fn) return;
+    const preset = fn();
+    spawnParticles(api, pos, preset, { radius: 0.5, height: 0.8, dir1: [-0.6, 0.3, -0.6], dir2: [0.6, 1.2, 0.6] });
+  } catch (_) {}
+}
+function spawnApexKill(api, playerId, mobId) {
+  try {
+    let pos = null;
+    try { pos = api.getPosition(mobId); } catch (_) {}
+    if (!pos || !Array.isArray(pos)) try { pos = api.getPosition(playerId); } catch (_) {}
+    if (!pos) return;
+    const fn = PRESETS.apexShearsKill;
+    if (!fn) return;
+    const preset = fn();
+    spawnParticles(api, pos, preset, { radius: 0.8, height: 1.2, dir1: [-1, 0.2, -1], dir2: [1, 1.5, 1] });
+  } catch (_) {}
+}
+
 // Prevent all PvP in the game - explicitly requested
 onPlayerDamagingOtherPlayer = (attackingPlayer, damagedPlayer, damageDealt, withItem, bodyPartHit, damagerDbId, damageInfo) => {
   return "preventDamage";
@@ -2755,6 +2799,9 @@ onPlayerDamagingMob = (playerId, mobId, damageDealt, ...rest) => {
       extra = visualResult.ability.extraDamage;
     }
   } catch(e) { reportErrorToOwner(e); }
+
+  // Apex Shears: yellow-green particles on hit
+  try { if (isHoldingApexShears(api, playerId)) spawnApexHit(api, playerId, mobId); } catch(e) { reportErrorToOwner(e); }
 
   if (extra && Number.isFinite(extra) && extra !== 0) {
     const finalBase = Number.isFinite(armorScaled) ? armorScaled : (Number.isFinite(scaled) ? scaled : (hasBase ? baseDmg : 0));
