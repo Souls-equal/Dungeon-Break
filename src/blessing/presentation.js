@@ -82,15 +82,9 @@ export function oddsOfTable() {
  * markup - so it carries the name, the rarity, the scope and the family on separate lines.
  */
 export function cardFor(blessing, rarity) {
-  const category = categoryOf(blessing.category);
-  const mult = multOf(blessing);
-  const effDesc = effectDescription(blessing);
-  const multNote = hasMult(mult) ? ` (×${fmtMult(mult)})` : "";
-  // Keep original description for test compatibility, plus scaled effect
-  const descLine = hasMult(mult) ? `${blessing.description}${multNote} - ${effDesc}` : blessing.description;
   return {
     icon: blessing.cardIcon,
-    text: `${blessing.name}\n[${(() => { const s = scopeShortOf(blessing); return s === "TIMED" ? "TEMP" : s; })()}] ${rarity.label} · ${scopeLabelOf(blessing)} · ${category ? category.label : "Unknown"}${multNote}\n${descLine}`,
+    text: blessing.name,
     opts: {
       duration: 6,
       color: rgbOf(rarity.colour),
