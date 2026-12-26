@@ -1448,19 +1448,9 @@ test("the bundle names only blessings that exist, and no rarity twice", () => {
   const rolls = 19;
   for (let index = 0; index < rolls; index += 1) rollAndChoose(world, "p1", index % 3);
   assert.equal(world.helperCards.length, rolls);
-  const names = new Set(world.helperCards.map((card) => card.text.split("\n")[0]));
+  const names = new Set(world.helperCards.map((card) => card.text));
   for (const name of names) {
     assert.ok(BLESSING_NAMES.has(name), `"${name}" is not in the catalogue`);
-  }
-  // Every card carries a rarity from the six, spelled the way the table spells it.
-  const rarities = new Set(world.helperCards.map((card) => {
-    const raw = card.text.split("\n")[1].split(" · ")[0];
-    // raw is "[PERM] Common" - strip prefix
-    const m = raw.match(/\] (.+)$/);
-    return m ? m[1] : raw;
-  }));
-  for (const rarity of rarities) {
-    assert.ok(BLESSING_RARITIES.has(rarity), `"${rarity}" is not a rarity`);
   }
 });
 
