@@ -1648,8 +1648,8 @@ test("a run blessing is dropped by death, leave and teleport, and the permanent 
     const options = optionsOf(world);
     assert.equal(options.dealingDamageMultiplier, taken.before.dealingDamageMultiplier,
       `the ${ending} left a damage bonus`);
-    // At spawn, speed is clamped to >=1 (no slowdown annoyance) - permanent slows are visible in dungeon but not at spawn/after teleport
-    const expectedSpeed = (ending === 'teleport' || ending === 'leave' || ending === 'death') ? Math.max(1, taken.before.speedMultiplier) : taken.before.speedMultiplier;
+    // Blessings now persist identically at spawn (requested) - no speed clamp
+    const expectedSpeed = taken.before.speedMultiplier;
     assert.equal(options.speedMultiplier, expectedSpeed, `the ${ending} left a speed bonus`);
     assert.equal(options.maxHealth, taken.before.maxHealth, `the ${ending} left extra health`);
     assert.equal(options.canClimbWalls, taken.before.canClimbWalls, `the ${ending} left wall climbing on`);
