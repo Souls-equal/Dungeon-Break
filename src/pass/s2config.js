@@ -10,6 +10,10 @@ export const PASS_S2_XP_PER_TIER = 500;
 export const PASS_S2_MAX_TIER = 100;
 
 // Materials pool — only names verified in src/data/item-names.txt (valid images)
+// Nova Shard does not exist as a base item: we give Star Alloy and rename it via customDisplayName.
+const RENAMED_MATS = {
+  "Nova Shard": { base: "Star Alloy", displayName: "Nova Shard" },
+};
 const MATS_S2 = [
   "Amethite Fragment", "Magmasteel Fragment", "Rubellite Fragment", "Sanguine Shard",
   "Spectral Shard", "Geo Shard", "Astral Shard", "Iron Bar", "Diamond", "Nova Shard",
@@ -52,11 +56,14 @@ export const PASS_S2_TIERS = (() => {
       rewards.push({ type: "gold", amount: gold });
       extraDesc = "x2 Quest XP until you leave the server.";
     } else if (isMatTier) {
-      const mat = MATS_S2[(tier * 13) % MATS_S2.length];
+      const matKey = MATS_S2[(tier * 13) % MATS_S2.length];
+      const renamed = RENAMED_MATS[matKey];
+      const baseName = renamed ? renamed.base : matKey;
+      const displayName = renamed ? renamed.displayName : matKey;
       const amt = 4 + (tier % 5);
-      title = `${mat} x${amt}`;
-      icon = mat;
-      rewards.push({ type: "item", name: mat, amount: amt });
+      title = `${displayName} x${amt}`;
+      icon = baseName; // use base item image (Star Alloy for Nova Shard)
+      rewards.push(renamed ? { type: "item", name: baseName, amount: amt, customName: displayName } : { type: "item", name: matKey, amount: amt });
       rewards.push({ type: "gold", amount: gold });
       extraDesc = "S2 Material.";
     } else {
